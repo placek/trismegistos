@@ -19,7 +19,7 @@ ExecStart=@DOCKER@ run --rm --name trismegistos-llama \
     @IMAGE@ \
     --host 0.0.0.0 --port 8080 \
     --models-preset /etc/trismegistos/presets.ini \
-    --models-max 2
+    --models-max 1
 ExecStop=@DOCKER@ stop --time 60 trismegistos-llama
 Restart=on-failure
 RestartSec=10

@@ -6,24 +6,18 @@
 # provides the Nvidia driver, Docker and nvidia-container-toolkit.
 #
 #   make install        build/link everything (idempotent)
-#   make enable         start the llama.cpp router and the Julia-1 judge, now and at login
-#   make check          prove the installed stack is wired (plugins, tools, router, judge)
+#   make enable         start the llama.cpp router and the effort shim, now and at login
+#   make check          prove the installed stack is wired (plugins, tools, router, shim)
 #   make tui            open the agent
 #   make bump [REV=…]   move Hermes to a new revision, keep it only if `check` passes
-#   make report         what the ledger says about the routing goals, the rungs and the judge
-#   make bakeoff MODELS=a,b [TASKS=10]   replay recent tasks on candidate OpenRouter models
-#   make julia          build the Julia-1 shadow judge image (part of install)
 #   make test           unit tests and the presets/config consistency rules (no Hermes needed)
 #
-#   SPIKE (effort/README.md), in this order:
-#   make qwen-ready     can this box start it? flags, display, VRAM, model files
-#   make qwen-model     download both Qwen3.8 GGUFs (the MTP one and the evaluated one)
-#   make qwen-up        model + restart llama.cpp onto the Qwen preset
-#   make qwen-logs      what llama.cpp said about context, KV size and MTP at startup
-#   make qwen-shim      run the effort shim (EFFORT=xhigh|medium|low, foreground)
-#   make qwen-laya      the shim with Laya choosing the effort (builds effort/.venv)
-#   make qwen-verify    measure the claims in effort/README.md
-#   make qwen-down      put Laguna's preset back and restart
+#   The model and its effort shim (effort/README.md):
+#   make model          download the Qwen3.8 GGUFs (part of install)
+#   make ready          can this box run it? flags, display, VRAM, model files
+#   make effort-run     run the shim in the foreground (EFFORT=xhigh|medium|low|auto)
+#   make effort-logs    what llama.cpp said about context, KV size and MTP
+#   make effort-verify  measure what effort/README.md claims
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
@@ -44,14 +38,27 @@ GPU_ARGS    ?= --device=nvidia.com/gpu=all
 DOCKER      ?= $(shell command -v docker)
 LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 SANDBOX_IMAGE := trismegistos-sandbox:local
-# Julia-1, one of the two judges (routing.yaml: judge, julia). The weights hash is SupersonicLabs/Julia-1's
-# model.safetensors: the build fails if upstream changes it. Pin JULIA_REVISION to the commit
-# `make status` reports once you trust it.
-JULIA_IMAGE          := trismegistos-julia:local
-JULIA_PORT           ?= 8089
-JULIA_REPO           ?= SupersonicLabs/Julia-1
-JULIA_REVISION       ?= main
-JULIA_WEIGHTS_SHA256 ?= df853bf7fe424420011f3d0c47a05d7341aa9eefa7fb9f203ea4aada4ad95b72
+# Laya's checkpoints are the only thing that uses this cache; the GGUFs go
+# straight to $(MODELS) with `hf download --local-dir`.
+HF_HOME     ?= $(HOME)/.cache/huggingface
+
+# The one model. The -mtp file is what the preset loads; upstream never evaluated
+# it ("evaluated": false, null KLD in release-manifest.json), so the plain file
+# comes down too and `make effort-verify` can measure one against the other.
+QWEN_REPO   ?= ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+QWEN_MTP    ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf
+QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
+# The shim's port and its venv. EFFORT only affects `make effort-run`; the unit
+# runs auto.
+EFFORT      ?= auto
+EFFORT_PORT ?= 8090
+EFFORT_VENV := effort/.venv
+# The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs,
+# so a failed install would leave a target make considers up to date and silently
+# skip the install next time -- which is how a venv with torch but no
+# typing-extensions got built. The version is in the name, so a bump reinstalls.
+LAYA_VERSION ?= 0.4.12
+EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
 
 # ddgs: keyless search backend (web/ddgs in config.yaml).
 HERMES_EXTRAS    ?= ddgs
@@ -68,26 +75,26 @@ GRAFT_DIR     := $(PREFIX)/tools/graft
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
 LLAMA_IMAGE    = $(shell cat llama/image.lock)
 
-PROFILE_FILES := config.yaml SOUL.md routing.yaml
+PROFILE_FILES := config.yaml SOUL.md
 PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
 DIR_LINKS     := $(HERMES_HOME)/skills $(HERMES_HOME)/plugins
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
-JULIA_UNIT    := $(UNIT_DIR)/trismegistos-julia.service
-UNITS         := trismegistos-llama.service trismegistos-julia.service
+EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
+UNITS         := trismegistos-llama.service trismegistos-effort.service
 WRAPPER       := $(BIN_DIR)/trismegistos
 
 CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_PRESETS=$(REPO)/llama/presets.ini TRISMEGISTOS_SANDBOX_IMAGE=$(SANDBOX_IMAGE) \
             TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH
 
-.PHONY: help install hermes profile llama julia sandbox defuddle graft wrapper enable disable restart \
-        status logs check check-offline test bump tui report bakeoff pin-llama uninstall \
-        qwen-ready qwen-model qwen-up qwen-logs qwen-shim qwen-laya qwen-verify qwen-down
+.PHONY: help install hermes profile llama effort sandbox defuddle graft wrapper enable disable restart \
+        status logs check check-offline test bump tui pin-llama uninstall \
+        model ready effort-run effort-logs effort-verify
 
 help:
 	@sed -n 's/^#   make /  make /p' Makefile
 
-install: hermes profile defuddle graft sandbox llama julia wrapper
+install: hermes profile defuddle graft sandbox llama model effort wrapper
 	@echo "installed. next: make enable && make check"
 
 # -- Hermes: pinned checkout + uv venv ------------------------------------------
@@ -143,21 +150,22 @@ $(STATE)/sandbox-$(GRAFT_VERSION).stamp: sandbox/Dockerfile
 	$(DOCKER) build --quiet --build-arg GRAFT_VERSION=$(GRAFT_VERSION) --tag $(SANDBOX_IMAGE) sandbox
 	@mkdir -p $(STATE) && rm -f $(STATE)/sandbox*.stamp && touch $@
 
-# -- Julia-1 shadow judge (CPU) ------------------------------------------------------------
-julia: $(JULIA_UNIT) $(STATE)/julia.stamp
+# -- The effort shim: Laya picks the level, Qwen obeys ------------------------------------
+# Hermes' model.base_url points here, not at llama.cpp, because Qwen3.8 reads
+# reasoning_effort out of chat_template_kwargs and nothing in Hermes can put it there.
+effort: $(EFFORT_UNIT) $(EFFORT_STAMP)
 
-# The build downloads the model, verifies the weights and answers a self-test.
-$(STATE)/julia.stamp: julia/Dockerfile julia/fetch.py julia/server.py Makefile
-	$(DOCKER) build --quiet --build-arg JULIA_REPO=$(JULIA_REPO) --build-arg JULIA_REVISION=$(JULIA_REVISION) \
-	    --build-arg JULIA_WEIGHTS_SHA256=$(JULIA_WEIGHTS_SHA256) --tag $(JULIA_IMAGE) julia
-	@if systemctl --user is-active --quiet trismegistos-julia; then \
-	    echo "julia image rebuilt: restarting trismegistos-julia"; systemctl --user restart trismegistos-julia; fi
-	@mkdir -p $(STATE) && touch $@
-
-$(JULIA_UNIT): systemd/trismegistos-julia.service.in Makefile | $(UNIT_DIR)
-	sed -e 's|@REPO@|$(REPO)|g' -e 's|@DOCKER@|$(DOCKER)|g' -e 's|@JULIA_PORT@|$(JULIA_PORT)|g' \
-	    -e 's|@IMAGE@|$(JULIA_IMAGE)|g' $< > $@
-	systemctl --user daemon-reload
+$(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/laya_judge.py Makefile | $(UNIT_DIR)
+	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
+	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run make inside the nix shell"; \
+	    echo "(direnv allow, or nix-shell). The unit bakes the path in, so torch"; \
+	    echo "can find libstdc++ without a shell being active."; exit 2; }
+	sed -e 's|@REPO@|$(REPO)|g' -e 's|@EFFORT_PORT@|$(EFFORT_PORT)|g' -e 's|@PORT@|$(PORT)|g' \
+	    -e 's|@HF_HOME@|$(HF_HOME)|g' -e 's|@VENV_PY@|$(REPO)/$(EFFORT_VENV)/bin/python|g' \
+	    -e 's|@WHEEL_LIBS@|$(TRISMEGISTOS_WHEEL_LIBS)|g' $< > $@
+	@if systemctl --user is-active --quiet trismegistos-effort; then \
+	    echo "effort unit changed: restarting trismegistos-effort"; \
+	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort; fi
 
 # -- llama.cpp router ---------------------------------------------------------------
 llama: $(LLAMA_UNIT) $(STATE)/presets.stamp | $(STATE)/llama-cache
@@ -205,11 +213,12 @@ status:
 	@for u in $(UNITS); do systemctl --user --no-pager status $$u | head -3 || true; done
 	@curl -fsS http://127.0.0.1:$(PORT)/v1/models | python3 -c \
 	    'import json,sys; print("presets:", [m["id"] for m in json.load(sys.stdin)["data"]])' || true
-	@curl -fsS http://127.0.0.1:$(JULIA_PORT)/health | python3 -c \
-	    'import json,sys; h=json.load(sys.stdin); print("julia:", h.get("repo"), h.get("commit"))' || true
+	@code=$$(curl -sS -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:$(EFFORT_PORT)/v1/models || true); \
+	    if [ "$$code" = 200 ]; then echo "effort shim: answering on $(EFFORT_PORT)"; \
+	    else echo "effort shim: NOT answering on $(EFFORT_PORT) (code $$code) -- Hermes has no model"; fi
 
 logs:
-	journalctl --user -u trismegistos-llama.service -u trismegistos-julia.service -f
+	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -f
 
 tui:
 	@exec $(WRAPPER)
@@ -230,45 +239,21 @@ bump:
 	scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
 	cp hermes.rev $(HERMES_STAMP)
 
-report:
-	@HERMES_HOME=$(HERMES_HOME) $(HERMES_PY) scripts/report.py
-
-# Replay recent delegated tasks on candidate OpenRouter models: make bakeoff MODELS=a,b [TASKS=10]
-bakeoff:
-	@test -n "$(MODELS)" || { echo "usage: make bakeoff MODELS=model-a,model-b [TASKS=10]"; exit 2; }
-	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
-	    HERMES_HOME=$(HERMES_HOME) $(HERMES_PY) scripts/bakeoff.py --models $(MODELS) --tasks $(or $(TASKS),10)
-
 # Removes what `install` placed outside the repo. State (the Hermes home with
-# sessions, memories and the routing ledger) survives unless PURGE=1.
+# sessions and memories) survives unless PURGE=1.
 uninstall:
 	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(JULIA_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS)
+	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS)
 	systemctl --user daemon-reload
 	rm -rf $(PREFIX)
 	$(if $(PURGE),rm -rf $(STATE))
 
-# -- SPIKE: Qwen3.8-27B as the one model, Laya choosing the reasoning effort -------------
-# Throwaway. What each claim is worth, and what is only measured rather than known,
-# is in effort/README.md. `make qwen-down` puts Laguna back.
-QWEN_REPO   ?= ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
-# The -mtp file is what the preset loads. Upstream never evaluated it
-# ("evaluated": false, null KLD in release-manifest.json); the plain file is the
-# one with numbers, so both are downloaded and the A/B is possible.
-QWEN_MTP    ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf
-QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
-EFFORT      ?= xhigh
-EFFORT_PORT ?= 8090
-EFFORT_VENV := effort/.venv
-# The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs,
-# so a failed install would leave a target make considers up to date and silently
-# skip the install next time -- which is how a venv with torch but no
-# typing-extensions got built. The version is in the name, so a bump reinstalls.
-LAYA_VERSION ?= 0.4.12
-EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
+# -- Operating the model and its shim --------------------------------------------------
+# What each of the claims behind this setup is worth, and which are measured rather
+# than assumed, is in effort/README.md.
 
 # Everything that can go wrong before a single token is generated.
-qwen-ready:
+ready:
 	@effort/verify.sh flags
 	@echo
 	@echo "=== can this box load the preset ==="
@@ -280,43 +265,28 @@ qwen-ready:
 	@echo "  display to the integrated GPU buys that back -- enough to try q8_0 -- but"
 	@echo "  it is not a precondition for q4_0."
 	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
-	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make qwen-model)"; fi; \
+	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make model)"; fi; \
 	done
 
-qwen-model: $(MODELS)/$(QWEN_MTP) $(MODELS)/$(QWEN_PLAIN)
+model: $(MODELS)/$(QWEN_MTP) $(MODELS)/$(QWEN_PLAIN)
 
-# Real file targets: already-downloaded weights are not downloaded again.
+# Real file targets: weights already on disk are not fetched again, so a resumed
+# install does not re-download 24 GB.
 $(MODELS)/$(QWEN_MTP):
 	hf download $(QWEN_REPO) $(QWEN_MTP) --local-dir $(MODELS)
 
 $(MODELS)/$(QWEN_PLAIN):
 	hf download $(QWEN_REPO) $(QWEN_PLAIN) --local-dir $(MODELS)
 
-# `llama` restarts the router when presets.ini is newer than its stamp, which is
-# what swaps the model. It kills whatever the orchestrator was doing: finish first.
-qwen-up: qwen-model
-	@echo "restarting the router onto $(QWEN_MTP); any running session ends here"
-	@$(MAKE) --no-print-directory llama
-	@echo "now: make qwen-logs   (the 'KV self size' line is the real KV figure)"
-
-qwen-logs:
-	@journalctl --user -u trismegistos-llama.service --since "-1h" --no-pager \
-	    | grep -i -E "KV self size|n_ctx|draft|nextn|mtp|error|failed" | tail -30 \
-	    || echo "nothing in the last hour; is trismegistos-llama running?"
-
-# Foreground, so its one effort= line per request is in front of you. Point
-# profile/config.yaml's model.base_url at http://127.0.0.1:$(EFFORT_PORT)/v1 to use it.
-qwen-shim:
-	EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) python3 effort/server.py
-
-# Same shim, Laya picking the level. Baseline with a fixed EFFORT first: if quality
-# looks wrong with auto on, you cannot tell Qwen from the MTP head from Laya's picks.
-qwen-laya: $(EFFORT_STAMP)
+# The unit runs the shim; this is for driving it by hand, in the foreground, with
+# one effort= line per request in front of you. Stop the unit first or it has the
+# port: EFFORT=medium make effort-run EFFORT_PORT=8091 to run beside it instead.
+effort-run: $(EFFORT_STAMP)
 	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
 	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run this inside the nix shell"; \
 	    echo "(direnv allow, or nix-shell), or torch dies on libstdc++.so.6."; exit 2; }
-	EFFORT=auto EFFORT_PORT=$(EFFORT_PORT) LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS \
-	    $(EFFORT_VENV)/bin/python effort/server.py
+	EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS \
+	    HF_HOME=$(HF_HOME) $(EFFORT_VENV)/bin/python effort/server.py
 
 # Throwaway and gitignored: laya pulls torch and the CUDA wheels, ~5.6 GB, which
 # belong in neither the repo nor shell.nix. Not --quiet: when this fails, the
@@ -326,13 +296,12 @@ $(EFFORT_STAMP):
 	$(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
 	touch $@
 
-qwen-verify:
+effort-logs:
+	@journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service \
+	    --since "-1h" --no-pager \
+	    | grep -i -E "KV self size|n_ctx_slot|common_speculative|draft acceptance|effort=|error|failed" \
+	    | grep -v "Unexpected reasoning effort" | tail -30 \
+	    || echo "nothing in the last hour; are the units running?"
+
+effort-verify:
 	@effort/verify.sh
-
-# Restores the preset from main and restarts onto Laguna. It leaves presets.ini
-# modified in the working tree: `git checkout llama/presets.ini` to get the spike
-# preset back, or commit the restore if the spike is over.
-qwen-down:
-	git checkout main -- llama/presets.ini
-	@$(MAKE) --no-print-directory llama
-

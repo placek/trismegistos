@@ -1,4 +1,4 @@
-"""The settings that must agree across llama/presets.ini, profile/config.yaml and routing.yaml.
+"""The settings that must agree between llama/presets.ini and profile/config.yaml.
 
 None of these mismatches fails where it is made. Hermes rejects a model whose context it
 believes too small; a delegate_task child queues for a slot that does not exist; a hand-set
@@ -23,9 +23,6 @@ PLACEMENT = {
     "override-tensor", "ot",
     "tensor-split", "ts", "LLAMA_ARG_TENSOR_SPLIT",
 }
-# The judges route() can ask; keep in step with routing/tools.py (JUDGES, NO_SHADOW).
-JUDGES = ("semif", "julia")
-NO_SHADOW = "none"
 # Preset-only keys: the router consumes them and does not echo them back as options.
 PRESET_ONLY = {"load-on-startup"}
 DEFAULTS_SECTION = "*"
@@ -68,7 +65,7 @@ def _off(value: Optional[str]) -> bool:
     return str(value).strip().lower() in ("off", "false", "0", "no", "disabled")
 
 
-def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str] = None) -> List[str]:
+def problems(presets: Presets, config: dict, effort_port: Optional[int] = None) -> List[str]:
     """Every disagreement found, as sentences that say what to change. Empty when consistent."""
     found: List[str] = []
     names = set(models(presets))
@@ -109,31 +106,23 @@ def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str
         for name in sorted(n for n in listed if n and n not in names):
             found.append(f"the {provider['name']} provider lists model {name!r}, which is not a preset")
 
-    choice = routing.get("judge") or {}
-    # The fallbacks are routing/settings.py's defaults; callers normally pass settings already merged.
-    backend, shadow = choice.get("backend", "semif"), choice.get("shadow", "julia")
-    if "shadow_judge" in routing:
-        found.append("routing.yaml still has shadow_judge, which is no longer read: the judges are "
-                     "judge.backend and judge.shadow now, and Julia-1's service is julia.base_url")
-    if backend not in JUDGES:
-        found.append(f"judge.backend is {backend!r}; it must be one of {', '.join(JUDGES)}")
-    if shadow not in (*JUDGES, NO_SHADOW):
-        found.append(f"judge.shadow is {shadow!r}; it must be one of {', '.join(JUDGES)} or {NO_SHADOW}")
-    elif shadow == backend:
-        found.append(f"judge.shadow is the routing judge ({backend}): its verdicts would only agree with "
-                     f"themselves; set it to the other judge or {NO_SHADOW}")
-
-    # The SemIf judge's preset matters only while it is asked; with Julia-1 alone it may go.
-    if "semif" in (backend, shadow):
-        judge = ((routing.get("llama") or {}).get("judge_model")) or "judge"
-        if judge not in names:
-            found.append(f"llama.judge_model is {judge!r}, which is not a preset in llama/presets.ini")
-        elif judge in (orchestrator, child):
-            found.append(f"llama.judge_model is {judge!r}, a single-slot model the agent runs on: every judge "
-                         "query would evict its KV cache")
-        elif _int(effective(presets, judge).get("n-gpu-layers")) != 0:
-            found.append(f"the {judge} preset must set n-gpu-layers = 0: the judge runs on the CPU and leaves "
-                         "the VRAM to the orchestrator")
+    # Hermes must talk to the effort shim, not to llama.cpp. Pointed straight at the
+    # router everything still works -- and the reasoning effort silently becomes whatever
+    # the preset's server-wide default is, with Laya never asked. Nothing else notices.
+    urls = {"model.base_url": model.get("base_url"),
+            "delegation.base_url": delegation.get("base_url")}
+    for provider in config.get("custom_providers") or []:
+        if provider.get("name") == model.get("provider"):
+            urls[f"the {provider['name']} provider's base_url"] = provider.get("base_url")
+    distinct = {u for u in urls.values() if u}
+    if len(distinct) > 1:
+        found.append("these must be the same URL, or some turns bypass the effort shim: "
+                     + ", ".join(f"{k} = {v}" for k, v in sorted(urls.items())))
+    elif effort_port is not None and distinct:
+        url = distinct.pop()
+        if f":{effort_port}" not in url:
+            found.append(f"{url} does not point at the effort shim on port {effort_port}: the reasoning "
+                         "effort would be the preset's server-wide default and Laya would never be asked")
 
     for name in sorted(names):
         opts = effective(presets, name)
@@ -153,13 +142,6 @@ def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str
                 found.append(f"{', '.join(hand_set)} in [{section}] makes --fit step aside for {name}: drop it, "
                              "or set fit = off and place the layers by hand")
 
-    if worker is not None and child in names:
-        ctx = _int(effective(presets, child).get("ctx-size"))
-        if ctx and f"{ctx // 1024}k context" not in worker:
-            found.append(f"the judge's WORKER text does not say '{ctx // 1024}k context' ({child}'s ctx-size)")
-        steps = delegation.get("max_iterations")
-        if steps is not None and f"at most {steps} steps" not in worker:
-            found.append(f"the judge's WORKER text does not say 'at most {steps} steps' (delegation.max_iterations)")
     return found
 
 
