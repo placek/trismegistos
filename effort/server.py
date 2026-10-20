@@ -39,7 +39,14 @@ PORT = int(os.environ.get("EFFORT_PORT", "8090"))
 MAX_BODY = 32 << 20  # a 128k-token context of JSON, with room to spare
 # Headers that describe this hop and must not be replayed on the next one.
 HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade",
-       "proxy-authorization", "proxy-authenticate", "content-length", "host"}
+       "proxy-authorization", "proxy-authenticate"}
+# On the way out, Content-Length is ours to recompute (the body may have grown by a
+# chat_template_kwargs key) and Host belongs to the next hop. On the way back it is
+# the opposite: dropping the response's Content-Length without putting a
+# Transfer-Encoding in its place leaves the client with no end-of-body at all, so it
+# reads until it times out. Two sets, because the same header is not hop-by-hop in
+# both directions.
+HOP_OUT = HOP | {"content-length", "host"}
 
 if MODE not in LEVELS and MODE != "auto":
     raise SystemExit(f"EFFORT={MODE!r}: expected auto or one of {', '.join(LEVELS)}")
@@ -65,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write("%s %s\n" % (self.command, fmt % args))
 
     def _forward(self, body: bytes | None) -> None:
-        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_OUT}
         if body is not None:
             headers["Content-Length"] = str(len(body))
         req = urllib.request.Request(UPSTREAM + self.path, data=body,
@@ -83,15 +90,17 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(payload)
             return
         with resp:
+            # Content-Length is kept when upstream sent one, and chunked framing is
+            # added when it did not (a streamed completion). One or the other must be
+            # present or the client never learns the body ended.
+            chunked = resp.headers.get("Content-Length") is None
             self.send_response(resp.status)
             for k, v in resp.headers.items():
                 if k.lower() not in HOP:
                     self.send_header(k, v)
-            # Length is unknown for a stream and already copied above when it is known.
-            if resp.headers.get("Content-Length") is None:
+            if chunked:
                 self.send_header("Transfer-Encoding", "chunked")
             self.end_headers()
-            chunked = resp.headers.get("Content-Length") is None
             while True:
                 chunk = resp.read(8192)
                 if not chunk:
