@@ -50,9 +50,14 @@ TAIL_CHARS = 3000
 class LayaEffort:
     def __init__(self) -> None:
         from laya import Router
+        # device="cpu" is not a preference, it is required. The wheel is a CUDA build
+        # and torch.cuda.is_available() is true here, so the default would put a 421M
+        # fp32 model on the card that Qwen already fills to within ~1.8 GB. The CPU is
+        # the right home anyway: a dense 27B leaves no experts there to compete with.
+        #
         # preload: a cold build is seconds, and with max_loaded=1 a switch costs a 7.4s
         # median reload on CPU. The orchestrator is waiting on every one of these.
-        self.router = Router(preload=True)
+        self.router = Router(preload=True, device="cpu")
 
     def state(self, messages) -> str:
         """The last user turn, which is what the effort applies to."""
