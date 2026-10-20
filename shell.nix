@@ -40,5 +40,14 @@ pkgs.mkShell {
     # rather than under $HOME on root. /srv/data/models/.cache already exists.
     export MODELS=''${MODELS:-/srv/data/models}
     export HF_HOME=''${HF_HOME:-$MODELS/.cache/huggingface}
+
+    # PyPI wheels are manylinux binaries that dlopen a libstdc++ the loader cannot
+    # find on NixOS: torch in effort/.venv dies with
+    # "libstdc++.so.6: cannot open shared object file" without this.
+    #
+    # Exported for the one target that needs it (make qwen-laya) rather than set as
+    # LD_LIBRARY_PATH here, which would hand these libraries to every nix binary in
+    # the shell as well -- they carry their own RPATH and do not want them.
+    export TRISMEGISTOS_WHEEL_LIBS="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}:/run/opengl-driver/lib"
   '';
 }

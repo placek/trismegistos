@@ -260,6 +260,12 @@ QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
 EFFORT      ?= xhigh
 EFFORT_PORT ?= 8090
 EFFORT_VENV := effort/.venv
+# The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs,
+# so a failed install would leave a target make considers up to date and silently
+# skip the install next time -- which is how a venv with torch but no
+# typing-extensions got built. The version is in the name, so a bump reinstalls.
+LAYA_VERSION ?= 0.4.12
+EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
 
 # Everything that can go wrong before a single token is generated.
 qwen-ready:
@@ -305,14 +311,20 @@ qwen-shim:
 
 # Same shim, Laya picking the level. Baseline with a fixed EFFORT first: if quality
 # looks wrong with auto on, you cannot tell Qwen from the MTP head from Laya's picks.
-qwen-laya: $(EFFORT_VENV)/bin/python
-	EFFORT=auto EFFORT_PORT=$(EFFORT_PORT) $(EFFORT_VENV)/bin/python effort/server.py
+qwen-laya: $(EFFORT_STAMP)
+	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
+	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run this inside the nix shell"; \
+	    echo "(direnv allow, or nix-shell), or torch dies on libstdc++.so.6."; exit 2; }
+	EFFORT=auto EFFORT_PORT=$(EFFORT_PORT) LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS \
+	    $(EFFORT_VENV)/bin/python effort/server.py
 
-# Throwaway and gitignored: laya pulls torch, which belongs in neither the repo
-# nor shell.nix.
-$(EFFORT_VENV)/bin/python:
+# Throwaway and gitignored: laya pulls torch and the CUDA wheels, ~5.6 GB, which
+# belong in neither the repo nor shell.nix. Not --quiet: when this fails, the
+# reason is the only useful thing on screen.
+$(EFFORT_STAMP):
 	python3 -m venv $(EFFORT_VENV)
-	$(EFFORT_VENV)/bin/pip install --quiet laya==0.4.12
+	$(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
+	touch $@
 
 qwen-verify:
 	@effort/verify.sh
