@@ -6,8 +6,8 @@
 # nix-shell copy would shadow something that has to match the host:
 #
 #   - the Nvidia driver and nvidia-smi, which must match the kernel module;
-#   - docker and nvidia-container-toolkit, which run the llama.cpp and Julia
-#     images (the Makefile header says the same);
+#   - docker and nvidia-container-toolkit, which run the llama.cpp image
+#     (the Makefile header says the same);
 #   - systemd, for the --user units `make enable` installs.
 #
 # Also not here: torch and laya. The effort shim's auto mode needs them, and
@@ -23,7 +23,7 @@ pkgs.mkShell {
     git
 
     uv # `make test`, and Hermes' own venv in `make bump`
-    python3 # scripts/, plugins/, julia/server.py, effort/server.py
+    python3 # scripts/, plugins/, effort/server.py
     nodejs # npm, for the pinned graft and defuddle under $(PREFIX)/tools
 
     curl # `make check`, `make status`, effort/verify.sh

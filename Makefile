@@ -128,7 +128,7 @@ $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)
 # Secrets stay out of the repo: created once from the template, never overwritten.
 $(HERMES_HOME)/.env: | $(HERMES_HOME)
 	install -m 600 profile/env.example $@
-	@echo "fill in $@ (OPENROUTER_API_KEY)"
+	@echo "fill in $@ (optional: TAVILY_API_KEY, FIRECRAWL_API_KEY)"
 
 # -- Tools the host-side plugins call -------------------------------------------
 defuddle: $(DEFUDDLE_BIN)
@@ -137,7 +137,7 @@ $(DEFUDDLE_BIN):
 	npm install --silent --no-audit --no-fund --prefix $(PREFIX)/tools/defuddle defuddle@$(DEFUDDLE_VERSION)
 	test -x $@
 
-# Graft on the host: route() wires projects with it, and Claude Code's MCP server runs it.
+# Graft on the host: graft_wire runs it, and a project's MCP server runs it too.
 graft: $(GRAFT_STAMP)
 
 $(GRAFT_STAMP):

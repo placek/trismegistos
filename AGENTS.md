@@ -12,23 +12,22 @@ the routing plugin. See [README.md](./README.md) for how the parts fit.
 | `skills/` | the running agent's skills — a saved `SKILL.md` is live next time it loads |
 | `plugins/` | Hermes loads these; a Python change needs a new session |
 | `profile/config.yaml`, `profile/SOUL.md` | take effect **next session**, not this one |
-| `profile/routing.yaml` | re-read on every routing tool call |
 | `llama/presets.ini` | read at router start; `make install` restarts a running router |
 
 So a broken `SKILL.md`, `plugin.yaml` or plugin module breaks the agent editing
 it. After touching any of them:
 
 ```sh
-make test           # routing plugin, report, bake-off and stack-consistency tests
+make test           # the graft plugin and the stack-consistency rules
 make check-offline  # plugins load in the pinned Hermes, tools visible, profile wired
 ```
 
 Couplings a change must keep in step:
 
-- `llama/presets.ini`, `profile/config.yaml` and `profile/routing.yaml` agree
-  on the context size, slot count, judge preset, KV cache types and `--fit`
-  placement, and the judge's `WORKER` text describes the model
-  `delegation.model` names. `scripts/stack.py` holds the rules; `make test`
+- `llama/presets.ini` and `profile/config.yaml` agree on the context size,
+  slot count, KV cache types, `--fit` placement, and that every `base_url`
+  names the effort shim's port rather than llama.cpp's.
+  `scripts/stack.py` holds the rules; `make test`
   runs them on the repo, `make check` on the install. A mismatch there fails
   only at runtime, often silently, so fix what they report rather than
   loosening a rule.

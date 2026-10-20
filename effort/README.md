@@ -1,15 +1,16 @@
-# Spike: Swift 1.5 Qwen3.8-27B, with Laya picking the reasoning effort
+# The effort shim: Laya picks the level, Qwen obeys
 
-**Throwaway.** This branch exists to test the claims below on this machine. It has no
-tests beyond `verify.sh`, and keeping any of it is a separate decision.
+Hermes' `model.base_url` points at `server.py`, not at llama.cpp, because Qwen3.8 reads
+`reasoning_effort` out of `chat_template_kwargs` and nothing in Hermes can put it there.
+The shim adds it on the way past; `laya_judge.py` decides what to add.
 
-Qwen replaces Laguna S 2.1 as the one GPU model, as both planner and worker. The `coder`
-rung is not used, and Claude Code, the routing ladder and `route()` are untouched and
-unexercised — nothing here has to be undone to go back.
+This file is the evidence behind that setup: which of its claims were measured, which came
+from upstream, and which are still assumptions. `make effort-verify` reproduces the
+measurements.
 
-## The claims, and what is already known about them
+## The claims, and what each is worth
 
-Verified against upstream before running anything (2026-10-20):
+Checked against upstream before anything ran (2026-10-20), then measured on the box:
 
 | Claim | Status |
 |---|---|
@@ -86,34 +87,18 @@ model and checked. The 512-token KLD upstream published says nothing about 128k.
 
 ## Running it
 
+`make install` builds the venv and the unit; `make enable` starts it. The repo README's
+[install](../README.md#install) section is the whole sequence. To drive it by hand instead:
+
 ```bash
-# 1. The model, under $MODELS (default /srv/data/models).
-#    Both files: the A/B against the evaluated variant is the point.
-huggingface-cli download ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF \
-    Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf \
-    --local-dir "$MODELS"
-
-# 2. Check the pinned llama.cpp takes the preset's flags BEFORE restarting anything:
-#    an unsupported flag is a server that will not start.
-effort/verify.sh flags
-
-# 3. Move the display to the integrated GPU, then bring the stack up.
-make install && make enable
-
-# 4. The shim. Fixed levels need nothing but Python:
-EFFORT=medium python effort/server.py          # or xhigh, for the A/B
-
-#    EFFORT=auto asks Laya, and needs its deps:
-python3 -m venv effort/.venv && effort/.venv/bin/pip install laya==0.4.12
-EFFORT=auto effort/.venv/bin/python effort/server.py
-
-# 5. Point Hermes at the shim — the one manual edit, reverted by putting 8088 back:
-#      profile/config.yaml: model.base_url -> http://127.0.0.1:8090/v1
-#    Hermes has no model to talk to while the shim is down, so start it first.
-
-# 6. Measure.
-effort/verify.sh
+make ready                      # flags, display, VRAM, model files
+systemctl --user stop trismegistos-effort
+EFFORT=medium make effort-run    # or xhigh, or low, or auto
+make effort-verify               # measure
 ```
+
+A fixed `EFFORT` needs nothing but the standard library. Only `auto` loads Laya, which is
+why `effort/.venv` (torch, ~5.6 GB) is built lazily and gitignored.
 
 ## Reading the effort decisions
 
@@ -131,14 +116,15 @@ calibration does not transfer. Collect a few dozen of those lines, see where the
 actually falls on your turns, and set `HARD_THRESHOLD` there. The relative ordering is
 the signal; the absolute number is not.
 
-## Open questions this spike does not answer
+## Open questions this does not answer
 
-- **Sampling.** `temperature`/`top-p`/`top-k` in the preset are Poolside's numbers for
-  Laguna, carried over unverified. Find Qwen's recommendation for this model before
-  reading anything into a quality result.
-- **Whether a 27B at IQ3_S is good enough to be the orchestrator.** Ticket 09 chose
-  Laguna S deliberately, "for results over speed". This spike measures speed and fit;
-  it does not measure whether the planning and gate-keeping still hold up.
+- **Sampling.** `temperature`/`top-p`/`top-k` in the preset belong to the model this
+  replaced, carried over unverified. Find Qwen's own recommendation before reading
+  anything into a quality result.
+- **Whether a 27B at IQ3_S is good enough to be the orchestrator.** The model this
+  replaced was chosen deliberately for results over speed. What is measured here is
+  speed and fit; nothing measures whether the planning, reviewing and gate-keeping
+  still hold up, and there is no longer a stronger rung to catch it when they do not.
 - **What asking Laya on every turn costs.** 193–464 ms on CPU, preloaded, in front of
   every orchestrator turn. The CPU is free now that the model is dense, but the latency
   is still on the critical path.

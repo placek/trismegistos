@@ -32,7 +32,8 @@ QUESTION = {
             "Does this turn need careful, extended reasoning to get right?"
         ),
         # Described outcomes, not the bare words: decision models of this family score
-        # described options markedly better (Julia-1 measures 0.805 against 0.652).
+        # described options markedly better: 0.805 against 0.652 on the one published
+        # ablation of exactly this (Supersonic Labs' Julia-1, same question types).
         "criteria": {
             "false": "routine: a small or mechanical change, an obvious next step, or a question with a direct answer",
             "true": "demanding: design judgement, several files, an unfamiliar API, or a debugging trace to follow",
