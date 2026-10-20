@@ -22,7 +22,8 @@ say() { printf '\n=== %s ===\n' "$1"; }
 say "1. does the pinned llama.cpp accept the flags this preset uses"
 # An unsupported flag is a server that never starts, so this is the first thing to know.
 # The pinned digest is what trismegistos-llama.service runs; --help comes from that image.
-HELP=$($DOCKER run --rm --entrypoint llama-server "$IMAGE" --help 2>&1) || {
+# The binary is at /app/llama-server; it is not on PATH in this image.
+HELP=$($DOCKER run --rm --entrypoint /app/llama-server "$IMAGE" --help 2>&1) || {
     echo "could not run the image; is $DOCKER available and the digest pulled?"; HELP=""; }
 if [ -n "$HELP" ]; then
     for flag in --spec-type --spec-draft-n-max --spec-draft-model --reasoning-effort --reasoning-budget; do
