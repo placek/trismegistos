@@ -56,11 +56,23 @@ else
     echo "  nvidia-smi not found"
 fi
 
-say "4. the real KV cache size, from the server's own startup log"
-# The preset's arithmetic says 2.42 GB at 128k q4_0. This is the figure that settles it.
+say "4. context and MTP, from the server's own log"
+# This image logs at a level that never prints the "KV self size" lines, so the KV
+# figure comes from section 3's nvidia-smi delta, not from here. What the log does
+# say is the context it actually initialised and whether the MTP draft context was
+# built -- which is the only proof that --spec-type did anything.
 journalctl --user -u trismegistos-llama.service --since "-24h" --no-pager 2>/dev/null \
-    | grep -i -E "KV self size|n_ctx|kv cache|draft|nextn|mtp" | tail -25 | sed 's/^/  /' \
-    || echo "  no journal for trismegistos-llama.service"
+    | grep -i -E "n_ctx_slot|common_speculative|load: +(--spec|draft-|/models/)|error|failed" \
+    | tail -15 | sed 's/^/  /' || echo "  no journal for trismegistos-llama.service"
+
+say "4b. draft acceptance -- what MTP is actually buying"
+# Acceptance x mean accepted length bounds the speedup: at 0.80 and 2.6 the model
+# is getting roughly two tokens per target-model forward pass instead of one.
+journalctl --user -u trismegistos-llama.service --since "-24h" --no-pager 2>/dev/null \
+    | grep -E "draft acceptance" | tail -6 | sed 's/^/  /' \
+    || echo "  none yet: generate something first, then look again"
+echo "  Nothing here means MTP is not running. To price it, comment spec-type out"
+echo "  of the preset, make llama, and compare section 6's decode column."
 
 say "5. is the effort dial actually reaching the template"
 # A wrong level fails the request outright, which is the cheap proof that the template
@@ -79,30 +91,24 @@ echo "  Qwen's template raises). If high and max also succeed, the template is i
 echo "  the value and the whole dial is a no-op."
 
 say "6. decode speed at medium against xhigh"
-# Same prompt, same server, one variable. Through llama.cpp directly, so the shim is
-# not in the measurement.
-bench() {
-    local level=$1 out
-    out=$(curl -sS "$LLAMA/v1/chat/completions" -H 'Content-Type: application/json' \
-        -d "{\"model\":\"orchestrator\",\"max_tokens\":512,\"messages\":[{\"role\":\"user\",\"content\":\"Write a Python function that merges two sorted lists, then explain why it is O(n+m).\"}],\"chat_template_kwargs\":{\"reasoning_effort\":\"$level\"}}")
-    python3 -c '
-import json,sys
-try: d = json.load(sys.stdin)
-except ValueError: print("  '"$level"'    unparseable response"); raise SystemExit
-t = d.get("timings") or {}
-u = d.get("usage") or {}
-print(f"  '"$level"'    {u.get(\"completion_tokens\",\"?\")} tok  "
-      f"{t.get(\"predicted_per_second\",float(\"nan\")):.1f} tok/s decode  "
-      f"{t.get(\"prompt_per_second\",float(\"nan\")):.1f} tok/s prefill")
-' <<<"$out"
-}
-for level in medium xhigh; do bench "$level"; done
-echo "  MTP's claim is decode speed, so compare the decode column against a run with"
-echo "  spec-type commented out of the preset. Same level, same prompt, one variable."
+# Straight at llama.cpp, so the shim is not inside the measurement.
+python3 effort/bench.py medium xhigh
+echo "  finish=length means max_tokens cut the answer off: both levels were still"
+echo "  reasoning, so that is a speed reading and not a quality comparison. Raise"
+echo "  MAX_TOKENS until a level reports finish=stop before judging its output."
 
 say "7. the shim"
-if curl -sS -m 3 -o /dev/null -w '  %{http_code}\n' "$SHIM/v1/models" 2>/dev/null; then
-    echo "  shim answered; its stderr (journal or terminal) logs one effort= line per request"
+# Branch on the code, not on curl's exit: a shim that answers 200 and then never
+# closes the body makes curl exit non-zero with a 200 in hand, which is exactly the
+# framing bug this section exists to catch.
+CODE=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' "$SHIM/v1/models" 2>/dev/null); RC=$?
+if [ "$RC" -eq 0 ] && [ "$CODE" = 200 ]; then
+    echo "  ok: $SHIM answered $CODE and closed the body"
+    echo "  its stderr logs one effort= line per request"
+elif [ "$CODE" = 200 ]; then
+    echo "  BROKEN: answered 200 but curl gave up (exit $RC) -- the response has no"
+    echo "  Content-Length and no chunked framing, so nothing can read it to the end"
 else
-    echo "  shim not answering on $SHIM -- start it: EFFORT=auto python effort/server.py"
+    echo "  not answering on $SHIM (code=$CODE, curl exit $RC)"
+    echo "  start it: make qwen-shim"
 fi
