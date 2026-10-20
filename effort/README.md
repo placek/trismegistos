@@ -47,9 +47,13 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
   generations **draft acceptance ran 0.784 to 0.838 with mean accepted length 2.57 to
   2.68** — roughly 2.6 tokens per target-model forward pass. Upstream never evaluated
   these files, so this is the first number anyone has for them.
-- **Decode is ~25 tok/s** at 512 tokens, and medium and xhigh are within noise of each
-  other (25.1 vs 26.3). Effort changes how much the model thinks, not how fast it
-  thinks, so this is the expected shape rather than a null result.
+- **Decode is ~25 tok/s**, and medium and xhigh are within noise of each other
+  (25.7 vs 26.2). Effort changes how much the model thinks, not how fast it thinks,
+  so this is the expected shape rather than a null result.
+- **Effort does not simply mean "longer".** On one run xhigh finished on its own in
+  492 tokens (`finish=stop`) while medium was still going at the 512 cap
+  (`finish=length`). The deeper setting produced the shorter complete answer. Worth
+  remembering before assuming medium is the cheap option.
 - **The effort dial is real.** `xhigh`, `medium` and `low` all return 200 and produce
   visibly different reasoning; `high` and `max` return 500 with the template's own
   words: *"Unexpected reasoning effort high. Supported types are xhigh (default),

@@ -51,7 +51,10 @@ if command -v nvidia-smi >/dev/null; then
     echo "  --- what is holding it ---"
     nvidia-smi --query-compute-apps=pid,used_memory,process_name --format=csv,noheader | sed 's/^/  /' \
         || echo "  no compute apps listed"
-    echo "  A display server here means fit-target=1024 has no room: move the monitor to the iGPU."
+    echo "  Measured: the orchestrator holds ~13,232 MiB at the full 128k and loaded"
+    echo "  with a display on this card using ~896 MiB. Moving the display to the"
+    echo "  integrated GPU buys that back -- enough to try q8_0 -- but q4_0 does not"
+    echo "  need it."
 else
     echo "  nvidia-smi not found"
 fi
@@ -61,16 +64,23 @@ say "4. context and MTP, from the server's own log"
 # figure comes from section 3's nvidia-smi delta, not from here. What the log does
 # say is the context it actually initialised and whether the MTP draft context was
 # built -- which is the only proof that --spec-type did anything.
+# "Unexpected reasoning effort" is excluded on purpose: section 5 provokes exactly
+# that exception twice per run, so leaving it in means every verify floods this
+# section with its own expected failures and pushes the startup lines out of view.
 journalctl --user -u trismegistos-llama.service --since "-24h" --no-pager 2>/dev/null \
     | grep -i -E "n_ctx_slot|common_speculative|load: +(--spec|draft-|/models/)|error|failed" \
-    | tail -15 | sed 's/^/  /' || echo "  no journal for trismegistos-llama.service"
+    | grep -v "Unexpected reasoning effort" \
+    | tail -12 | sed 's/^/  /' || echo "  no journal for trismegistos-llama.service"
 
 say "4b. draft acceptance -- what MTP is actually buying"
 # Acceptance x mean accepted length bounds the speedup: at 0.80 and 2.6 the model
 # is getting roughly two tokens per target-model forward pass instead of one.
+# Only generations of 10+ drafted tokens: a 4-token probe reports acceptance 1.00
+# at mean len 3.00, which is arithmetic on no data and makes the real figures look
+# unstable next to it.
 journalctl --user -u trismegistos-llama.service --since "-24h" --no-pager 2>/dev/null \
-    | grep -E "draft acceptance" | tail -6 | sed 's/^/  /' \
-    || echo "  none yet: generate something first, then look again"
+    | grep -E "draft acceptance" | grep -E "/ *[0-9]{2,} generated" | tail -6 | sed 's/^/  /' \
+    || echo "  none yet: generate something substantial first, then look again"
 echo "  Nothing here means MTP is not running. To price it, comment spec-type out"
 echo "  of the preset, make llama, and compare section 6's decode column."
 
