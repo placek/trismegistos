@@ -1,4 +1,4 @@
-"""Wire graft into a project the first time a task there is routed.
+"""Wire graft into a project: the work behind the ``graft_wire`` tool.
 
 `graft init --agents agents claude` writes a fenced section into AGENTS.md (Hermes loads
 the AGENTS.md chain and follows it with the graft CLI in the sandbox) and .mcp.json,
@@ -22,10 +22,9 @@ MARKER = "<!-- graft:start -->"
 
 COMMIT_MESSAGE = """Wire in graft
 
-trismegistos's routing wired graft into this repository the first time it
-delegated a task here: an AGENTS.md section that points Hermes at the
-graft CLI, and an MCP server, hooks and skill for Claude Code. The graph
-itself (graft/) is a local, regenerable cache and stays out of git.
+trismegistos wired graft into this repository: an AGENTS.md section that
+points agents at the graft CLI, and an MCP server, hooks and a skill. The
+graph itself (graft/) is a local, regenerable cache and stays out of git.
 """
 
 
@@ -64,8 +63,8 @@ def _operation_in_progress(root: Path) -> Optional[str]:
 
 def ensure(workdir: Optional[str], cfg: dict, failed: Set[str],
            base_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """Make sure the repo holding *workdir* is wired; returns what happened, for route()'s output."""
-    g = cfg["graft"]
+    """Make sure the repo holding *workdir* is wired; returns what happened, for the tool's output."""
+    g = cfg
     if not g.get("enabled", True):
         return {"status": "off"}
     if not workdir:
@@ -74,9 +73,9 @@ def ensure(workdir: Optional[str], cfg: dict, failed: Set[str],
         root = Path(_git(Path(workdir), "rev-parse", "--show-toplevel").strip()).resolve()
     except (OSError, subprocess.SubprocessError):
         return {"status": "skipped", "reason": "not a git checkout"}
-    roots = [Path(r).expanduser().resolve() for r in cfg["claude"]["workdir_roots"]]
+    roots = [Path(r).expanduser().resolve() for r in cfg["workdir_roots"]]
     if not any(root == r or r in root.parents for r in roots):
-        return {"status": "skipped", "reason": f"{root} is outside claude.workdir_roots"}
+        return {"status": "skipped", "reason": f"{root} is outside graft.workdir_roots"}
     if is_wired(root):
         return {"status": "already", "root": str(root)}
     if str(root) in failed:

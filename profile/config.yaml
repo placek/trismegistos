@@ -35,7 +35,6 @@ custom_providers:
       openai/gpt-6-astra:batch: {}
       openai/gpt-6-astra-pro: {}
       openai/gpt-6-astra-pro:batch: {}
-      inclusionai/ling-3.0-flash-sante:free: {}
       qwen/qwen3.8-max-0902: {}
       meta/muse-spark-1.3-contributor: {}
       meta/muse-spark-1.3: {}
@@ -45,8 +44,6 @@ custom_providers:
       anthropic/claude-fable-5.1:batch: {}
       ibm-granite/granite-4.2-8b: {}
       tencent/hy4-preview: {}
-      inclusionai/ling-3.0-flash-fin: {}
-      inclusionai/ling-3.0-flash-fin:free: {}
       ~z-ai/glm-flash-latest: {}
       qwen/qwen3.8-flash: {}
       z-ai/glm-5.3-flash: {}
@@ -96,7 +93,6 @@ custom_providers:
       moonshotai/kimi-k3: {}
       moonshotai/kimi-k3:batch: {}
       meta/muse-spark-1.1: {}
-      kwaipilot/kat-coder-pro-v2.5: {}
       openai/gpt-5.6-luna-pro: {}
       openai/gpt-5.6-luna-pro:batch: {}
       openai/gpt-5.6-luna: {}
@@ -160,7 +156,6 @@ custom_providers:
       qwen/qwen3.5-plus-20260420: {}
       qwen/qwen3.6-flash: {}
       qwen/qwen3.6-35b-a3b: {}
-      qwen/qwen3.6-max-preview: {}
       qwen/qwen3.6-27b: {}
       openai/gpt-5.5-pro: {}
       openai/gpt-5.5-pro:batch: {}
@@ -225,7 +220,6 @@ custom_providers:
       qwen/qwen3.5-397b-a17b: {}
       minimax/minimax-m2.5: {}
       z-ai/glm-5: {}
-      qwen/qwen3-max-thinking: {}
       anthropic/claude-opus-4.6: {}
       anthropic/claude-opus-4.6:batch: {}
       qwen/qwen3-coder-next: {}
@@ -276,12 +270,10 @@ custom_providers:
       mistralai/voxtral-small-24b-2507: {}
       openai/gpt-oss-safeguard-20b: {}
       minimax/minimax-m2: {}
-      qwen/qwen3-vl-32b-instruct: {}
       ibm-granite/granite-4.0-h-micro: {}
       openai/gpt-5-image-mini: {}
       anthropic/claude-haiku-4.5: {}
       anthropic/claude-haiku-4.5:batch: {}
-      qwen/qwen3-vl-8b-thinking: {}
       qwen/qwen3-vl-8b-instruct: {}
       openai/gpt-5-image: {}
       google/gemini-2.5-flash-image: {}
@@ -295,17 +287,12 @@ custom_providers:
       deepseek/deepseek-v3.2-exp: {}
       thedrummer/cydonia-24b-v4.1: {}
       relace/relace-apply-3: {}
-      qwen/qwen3-vl-235b-a22b-thinking: {}
       qwen/qwen3-vl-235b-a22b-instruct: {}
-      qwen/qwen3-max: {}
-      qwen/qwen3-coder-plus: {}
       deepseek/deepseek-v3.1-terminus: {}
       qwen/qwen3-coder-flash: {}
       qwen/qwen3-next-80b-a3b-thinking: {}
       qwen/qwen3-next-80b-a3b-instruct: {}
-      qwen/qwen-plus-2025-07-28: {}
       moonshotai/kimi-k2-0905: {}
-      qwen/qwen3-30b-a3b-thinking-2507: {}
       nousresearch/hermes-4-405b: {}
       deepseek/deepseek-chat-v3.1: {}
       mistralai/mistral-medium-3.1: {}
@@ -338,24 +325,18 @@ custom_providers:
       tencent/hunyuan-a13b-instruct: {}
       morph/morph-v3-large: {}
       morph/morph-v3-fast: {}
-      baidu/ernie-4.5-vl-424b-a47b: {}
       mistralai/mistral-small-3.2-24b-instruct: {}
       minimax/minimax-m1: {}
       google/gemini-2.5-flash: {}
-      google/gemini-2.5-flash:batch: {}
       google/gemini-2.5-pro: {}
-      google/gemini-2.5-pro:batch: {}
       openai/o3-pro: {}
       google/gemini-2.5-pro-preview: {}
       deepseek/deepseek-r1-0528: {}
-      anthropic/claude-sonnet-4: {}
       mistralai/mistral-medium-3: {}
       meta-llama/llama-guard-4-12b: {}
       qwen/qwen3-30b-a3b: {}
-      qwen/qwen3-8b: {}
       qwen/qwen3-14b: {}
       qwen/qwen3-32b: {}
-      qwen/qwen3-235b-a22b: {}
       openai/o4-mini-high: {}
       openai/o3: {}
       openai/o3:batch: {}
@@ -390,12 +371,9 @@ custom_providers:
       openai/o3-mini:batch: {}
       mistralai/mistral-small-24b-instruct-2501: {}
       perplexity/sonar: {}
-      deepseek/deepseek-r1-distill-llama-70b: {}
-      deepseek/deepseek-r1: {}
       minimax/minimax-01: {}
       microsoft/phi-4: {}
       deepseek/deepseek-chat: {}
-      sao10k/l3.3-euryale-70b: {}
       openai/o1: {}
       cohere/command-r7b-12-2024: {}
       meta-llama/llama-3.3-70b-instruct: {}
@@ -429,7 +407,6 @@ custom_providers:
       openai/gpt-4o-2024-05-13: {}
       openai/gpt-4o:batch: {}
       mistralai/mixtral-8x22b-instruct: {}
-      microsoft/wizardlm-2-8x22b: {}
       openai/gpt-4-turbo: {}
       openai/gpt-4-turbo:batch: {}
       mistralai/mistral-large: {}
@@ -462,20 +439,53 @@ custom_providers:
       qwen/qwen3.8-omni-flash: {}
       prism-ml/ternary-bonsai-2-27b: {}
       z-ai/glm-5.3-flashx: {}
-      unbiased/pareto: {}
       deepseek/deepseek-v4.1-flash:batch: {}
-      qwen/qwen3.8-27b:free: {}
       openai/gpt-oss-20b:batch: {}
       typesafe/jev-router: {}
       perceptron/perceptron-mk1.5: {}
       fireworks/ember-1: {}
       z-ai/glm-5.3-prime: {}
       qwen/qwen3.8-max-prime: {}
-      stealth/space-bunny-alpha: {}
       aion-labs/aion-3.5-mini: {}
       aion-labs/aion-3.5: {}
       mistralai/mistral-large-2512: {}
       openai/gpt-oss-120b:batch: {}
+      minimax/minimax-m3.1-flash:free: {}
+      deepseek/deepseek-v4.1-flash-1017: {}
+      elorian/glimpse: {}
+      xingchen-agi/xing4.0-29b-a4b:free: {}
+      reflection/beam-1.0-501b-a23b: {}
+      inception/mercury-3: {}
+      moondream/moondream3-preview: {}
+      moondream/moondream3.1-9b-a2b: {}
+      meta/muse-spark-open: {}
+      nvidia/nemotron-3.5-super-vl: {}
+      nvidia/nemotron-3.5-super-vl:free: {}
+      unbiased/pareto-26.10: {}
+      ~unbiased/pareto-latest: {}
+      unbiased/pareto-26.9: {}
+      liquid/lfm-2.5-24b-a2b: {}
+      google/gemini-4-argon: {}
+      google/gemini-4-argon:batch: {}
+      scaledown/summarize: {}
+      scaledown/extract: {}
+      meta/muse-wonder: {}
+      stepfun/step-5-preview: {}
+      anthropic/claude-haiku-5.5: {}
+      anthropic/claude-haiku-5.5:batch: {}
+      google/gemini-nano-banana-2.1: {}
+      mistralai/mistral-large-4-0: {}
+      inclusionai/ling-3.1-flash: {}
+      openai/gpt-6.1-sol-pro: {}
+      openai/gpt-6.1-sol-pro:batch: {}
+      openai/gpt-6.1-sol: {}
+      openai/gpt-6.1-sol:batch: {}
+      anthropic/claude-sonnet-5.5: {}
+      anthropic/claude-sonnet-5.5:batch: {}
+      nvidia/switchyard: {}
+      nex-agi/nex-n2.5-mini: {}
+      nex-agi/nex-n2.5-pro: {}
+      qwen/qwen3.7-plus:batch: {}
     models_discovered: true
 
 # ─────────────────────────────────────────────────────────────────────────────
