@@ -15,13 +15,18 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
-import stack  # scripts/stack.py: the settings that must agree across presets, config and routing
+import stack  # scripts/stack.py: the settings that must agree between presets and config
 
-REQUIRED_PLUGINS = {"trismegistos/routing": {"route", "escalate", "route_outcome", "routing_status", "routing_mode"},
+REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
                     "web/defuddle": {"web_research"}}
+# The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
+# config.yaml names only the shim, so the router has to be reached some other way.
+LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
+EFFORT_URL = os.environ.get("TRISMEGISTOS_EFFORT_URL", "http://127.0.0.1:8090/v1")
 
 failures: list[str] = []
 
@@ -65,17 +70,17 @@ def check_plugins() -> None:
     from toolsets import get_toolset
 
     coding = set((get_toolset("coding") or {}).get("tools", []))
-    missing = REQUIRED_PLUGINS["trismegistos/routing"] - coding
+    missing = REQUIRED_PLUGINS["trismegistos/graft"] - coding
     if missing:
         fail(f"coding toolset lacks {sorted(missing)}: under coding_context: focus the agent would not see them")
     else:
-        ok("routing tools are in the coding toolset (visible under coding_context: focus)")
+        ok("graft_wire is in the coding toolset (visible under coding_context: focus)")
 
 
 def check_profile() -> None:
     print("profile")
     home = Path(os.environ["HERMES_HOME"])
-    for name in ("config.yaml", "SOUL.md", "routing.yaml", "skills", "plugins"):
+    for name in ("config.yaml", "SOUL.md", "skills", "plugins"):
         path = home / name
         if path.exists():
             ok(f"{name} -> {os.path.realpath(path)}")
@@ -84,15 +89,12 @@ def check_profile() -> None:
     from hermes_yaml import safe_load
 
     cfg = safe_load((home / "config.yaml").read_text())
-    sys.path.insert(0, str(home / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import WORKER
-
-    found = stack.problems(_presets(), cfg, settings.load(), WORKER)
+    port = int(EFFORT_URL.rsplit(":", 1)[1].split("/")[0])
+    found = stack.problems(_presets(), cfg, port)
     for msg in found:
         fail(msg)
     if not found:
-        ok("presets, config.yaml and routing.yaml agree (context, slots, judge, KV types, --fit, WORKER)")
+        ok("presets and config.yaml agree (context, slots, base_urls, KV types, --fit)")
     if not (home / "skills" / "delegate" / "SKILL.md").is_file():
         fail("skills/delegate/SKILL.md not found through the skills link")
 
@@ -106,20 +108,6 @@ def _presets() -> stack.Presets:
 
 def check_tools() -> None:
     print("host tools")
-    claude = shutil.which("claude")
-    if claude:
-        out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30)
-        ok(f"claude CLI: {out.stdout.strip() or claude}")
-    else:
-        fail("claude CLI not on PATH: escalate() cannot run the Claude Code rung")
-    if os.environ.get("OPENROUTER_API_KEY"):
-        ok("OPENROUTER_API_KEY present")
-    else:
-        warn("OPENROUTER_API_KEY not set: the openrouter rung's Hermes run cannot reach OpenRouter")
-    if shutil.which("trismegistos"):
-        ok("trismegistos on PATH (the openrouter rung runs it one-shot)")
-    else:
-        warn("trismegistos not on PATH: the openrouter rung cannot start (set openrouter.hermes_bin)")
     defuddle = os.environ.get("HERMES_DEFUDDLE_BIN", "")
     if defuddle and os.access(defuddle, os.X_OK):
         ok(f"defuddle: {defuddle}")
@@ -130,7 +118,7 @@ def check_tools() -> None:
     if graft:
         _graft_version("host", [graft, "--version"], want)
     else:
-        fail("graft not on PATH: route() cannot wire projects (make graft)")
+        fail("graft not on PATH: graft_wire cannot wire projects (make graft)")
     image = os.environ.get("TRISMEGISTOS_SANDBOX_IMAGE", "trismegistos-sandbox:local")
     if shutil.which("docker"):
         res = subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=30)
@@ -142,7 +130,7 @@ def check_tools() -> None:
 
 
 def _graft_version(where: str, argv: list, want: str) -> None:
-    """Hermes (sandbox) and Claude Code (host) must query the graph with the same graft."""
+    """Hermes (in the sandbox) and anything on the host must query the graph with the same graft."""
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=120,
                              env={**os.environ, "DO_NOT_TRACK": "1"})
@@ -160,12 +148,7 @@ def _graft_version(where: str, argv: list, want: str) -> None:
 
 def check_llama() -> None:
     print("llama.cpp router")
-    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import Judge, JudgeError, SemIfBackend
-
-    cfg = settings.load()
-    base = cfg["llama"]["base_url"].rstrip("/")
+    base = LLAMA_URL.rstrip("/")
     presets = _presets()
     wanted = set(stack.models(presets))
     try:
@@ -193,25 +176,6 @@ def check_llama() -> None:
                                                     if ignored else "every preset key was accepted"))
     _check_context(base)
     _check_vram()
-    if "semif" not in (cfg["judge"]["backend"], cfg["judge"]["shadow"]):
-        ok("the SemIf judge is not asked (judge.backend and judge.shadow)")
-        return
-    if cfg["llama"]["judge_model"] in missing:
-        return
-    try:
-        v = Judge(SemIfBackend(base, cfg["llama"]["judge_model"], cfg["llama"]["timeout_s"])).judge(
-            "Goal: fix the typo 'recieve' in README.md.\nAcceptance: grep -q receive README.md\n"
-            "Constraints: touch nothing else.")
-    except JudgeError as exc:
-        fail(f"judge: {exc}")
-        return
-    line = f"judge: P(local)={v.p_local:.2f}, difficulty≈{v.expected_difficulty:.2f}, coverage={v.coverage:.2f}"
-    if v.coverage < float(cfg["policy"]["min_coverage"]):
-        warn(line + " — below policy.min_coverage: route() would ignore this verdict; try another judge model")
-    elif v.p_local < 0.5:
-        warn(line + " — it doubts the coder on a one-word typo fix; its scale may need other thresholds")
-    else:
-        ok(line)
 
 
 def _check_context(base: str) -> None:
@@ -249,38 +213,40 @@ def _check_vram() -> None:
                                           else ""))
 
 
-def check_julia() -> None:
-    """Julia-1's service. Routing on it, a stopped container means every task starts on Claude
-    Code; as the shadow, route() survives it but the comparison it is there for gets a gap."""
-    print("julia-1")
-    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import JudgeError
-    from routing.tools import make_judge
-
-    cfg = settings.load()
-    role = ("routes" if cfg["judge"]["backend"] == "julia"
-            else "shadow" if cfg["judge"]["shadow"] == "julia" else None)
-    if role is None:
-        ok("not asked (judge.backend and judge.shadow)")
-        return
-    base = cfg["julia"]["base_url"].rstrip("/")
+def check_effort() -> None:
+    """The shim Hermes actually talks to. While it is down there is no model at all, so this
+    is the one failure that stops every task rather than degrading something."""
+    print("effort shim")
+    base = EFFORT_URL.rstrip("/")
+    # Read the body to the end, not just the status: a shim that answers 200 and never closes
+    # it looks healthy to a status-only probe and hangs Hermes on its first call.
     try:
-        with urllib.request.urlopen(base + "/health", timeout=10) as resp:
-            info = json.loads(resp.read())
+        with urllib.request.urlopen(base + "/models", timeout=20) as resp:
+            served = [m.get("id") for m in json.loads(resp.read()).get("data", [])]
     except OSError as exc:
-        fail(f"{base}/health unreachable ({exc}): make julia && systemctl --user start trismegistos-julia, "
-             "or stop asking it (judge.backend / judge.shadow)")
+        fail(f"{base}/models unreachable ({exc}): systemctl --user start trismegistos-effort")
         return
-    ok(f"{info.get('repo')}@{str(info.get('commit'))[:12]}, weights {str(info.get('weights_sha256'))[:12]}…, "
-       f"max_length {info.get('max_length')}, {info.get('threads')} threads")
+    ok(f"answering and closing the body; serves {served}")
+    # One token, to prove the injected reasoning_effort reaches the chat template rather than
+    # being passed through and ignored. A level the template rejects is a 500, which is the
+    # evidence: if this succeeds, the dial is a no-op.
+    body = json.dumps({"model": "orchestrator", "max_tokens": 1,
+                       "messages": [{"role": "user", "content": "hi"}],
+                       "chat_template_kwargs": {"reasoning_effort": "nonsense"}}).encode()
+    req = urllib.request.Request(base + "/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
     try:
-        v = make_judge(cfg, "julia").judge("Goal: fix the typo 'recieve' in README.md.\nAcceptance: grep -q receive README.md\n"
-                                    "Constraints: touch nothing else.")
-    except JudgeError as exc:
-        fail(f"julia-1 ({role}): {exc}")
-        return
-    ok(f"julia-1 ({role}): P(local)={v.p_local:.2f}, difficulty≈{v.expected_difficulty:.2f} on a one-word typo fix")
+        with urllib.request.urlopen(req, timeout=120):
+            fail("the chat template accepted reasoning_effort = 'nonsense': it is ignoring the "
+                 "value, so the effort dial does nothing")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode()
+        if "reasoning effort" in detail.lower():
+            ok("the chat template reads reasoning_effort (it refused a bad level)")
+        else:
+            warn(f"the shim returned {exc.code} for a bad level, but not about the effort: {detail[:160]}")
+    except OSError as exc:
+        fail(f"{base}/chat/completions failed ({exc})")
 
 
 def main() -> int:
@@ -292,7 +258,7 @@ def main() -> int:
     check_tools()
     if not args.offline:
         check_llama()
-        check_julia()
+        check_effort()
     if failures:
         print(f"\n{len(failures)} check(s) failed")
         return 1

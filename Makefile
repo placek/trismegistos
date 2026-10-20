@@ -85,7 +85,9 @@ WRAPPER       := $(BIN_DIR)/trismegistos
 
 CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_PRESETS=$(REPO)/llama/presets.ini TRISMEGISTOS_SANDBOX_IMAGE=$(SANDBOX_IMAGE) \
-            TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH
+            TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH \
+            TRISMEGISTOS_LLAMA_URL=http://127.0.0.1:$(PORT)/v1 \
+            TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
 
 .PHONY: help install hermes profile llama effort sandbox defuddle graft wrapper enable disable restart \
         status logs check check-offline test bump tui pin-llama uninstall \
