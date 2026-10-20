@@ -17,9 +17,9 @@ Verified against upstream before running anything (2026-10-20):
 | Reasoning effort defaults to xhigh | **Confirmed.** `low`, `medium`, `xhigh` only; xhigh is the default |
 | Effort is a usable per-task dial | **Not as shipped.** Nothing in Hermes can set it; hence `server.py` |
 | Skip the vision projector | **Nothing to skip.** The base model is multimodal, but this GGUF repo ships no mmproj, so it is text-only already |
-| Largest context ~110K at q8_0 | **Tight, not impossible.** 11,559 + 3,653 = 15,211 MiB of 16,303, leaving 1,092 MiB — and only with the display off this card. Worth measuring, but q4_0 is where to start |
-| ~128K at q4_0 | **Confirmed on paper.** 11,559 + 2,308 = 13,866 MiB, leaving 2,437 MiB |
-| Monitor on the iGPU frees 1–2 GB | **Required, and not yet done.** `nvidia-smi` reports `display_active: Enabled` on this card today. `fit-target = 1024` assumes it has moved |
+| Largest context ~110K at q8_0 | **Now worth trying.** See the measurement below: q4_0 at the full 128k left more room than predicted |
+| ~128K at q4_0 | **Measured.** `n_ctx_slot = 131072` initialised; the orchestrator holds 13,232 MiB of 16,303 |
+| Monitor on the iGPU frees ~0.9 GB | **Frees it, but is not required.** The preset loaded with `display_active: Enabled` and the display using about 896 MiB. Moving it buys headroom for q8_0, it is not a precondition |
 | The pinned llama.cpp takes the preset's flags | **Confirmed.** `--spec-type` lists `draft-mtp`; `--reasoning-effort`, `--spec-draft-n-max` and `--spec-draft-model` all present |
 | `minimal`/`high`/`max` are a trap | **Confirmed from the other side.** llama.cpp's own `--help` advertises all six levels, so it will accept what Qwen's template rejects |
 | MTP on | **Needs a flag.** `--spec-type draft-mtp`; llama.cpp loads the `nextn` tensors and ignores them otherwise. Probe the pinned image first — `verify.sh` section 1 |
@@ -37,6 +37,34 @@ The two caveats that matter most for reading any quality result:
 
 Also worth knowing: IQ3_S scores *worse* than the ISTA comparison quants on five of
 seven domains.
+
+## Measured, 2026-10-20
+
+Run on the box with `make qwen-verify`. The claims that were only arithmetic before:
+
+- **MTP works, and it is the clearest win here.** The log shows
+  `common_speculative_init_result: creating MTP draft context`, and across four
+  generations **draft acceptance ran 0.784 to 0.838 with mean accepted length 2.57 to
+  2.68** — roughly 2.6 tokens per target-model forward pass. Upstream never evaluated
+  these files, so this is the first number anyone has for them.
+- **Decode is ~25 tok/s** at 512 tokens, and medium and xhigh are within noise of each
+  other (25.1 vs 26.3). Effort changes how much the model thinks, not how fast it
+  thinks, so this is the expected shape rather than a null result.
+- **The effort dial is real.** `xhigh`, `medium` and `low` all return 200 and produce
+  visibly different reasoning; `high` and `max` return 500 with the template's own
+  words: *"Unexpected reasoning effort high. Supported types are xhigh (default),
+  medium, and low."* That is the trap confirmed from both sides — llama.cpp's `--help`
+  advertises six levels, the template accepts three.
+- **It fits with room to spare.** 13,232 MiB for the orchestrator against a predicted
+  13,866, with the display still on the card. KV plus compute buffers came to about
+  1,673 MiB where the preset's comment predicted 2,308 of KV alone, so the estimate
+  was pessimistic.
+- **The KV figure cannot be read from the log.** This image's `srv` log level never
+  prints the `KV self size` lines, so the only handle on it is the `nvidia-smi` delta.
+
+What is still not measured: anything about quality. Both bench runs stopped at
+`finish=length`, so neither finished its reasoning, and no task has been given to this
+model and checked. The 512-token KLD upstream published says nothing about 128k.
 
 ## Running it
 

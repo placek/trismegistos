@@ -269,9 +269,10 @@ qwen-ready:
 	@printf '  display on this card: '; nvidia-smi --query-gpu=display_active --format=csv,noheader
 	@nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader \
 	    | sed 's/^/  VRAM now: /'
-	@echo "  The preset needs 13,866 MiB (weights + 128k of q4_0 KV) and fit-target"
-	@echo "  leaves 1,024 MiB on top. A display on this card will not fit alongside:"
-	@echo "  move it to the integrated GPU and log back in."
+	@echo "  Measured: the orchestrator holds 13,232 MiB of 16,303 at the full 128k,"
+	@echo "  and it loaded with a display on this card using about 896 MiB. Moving the"
+	@echo "  display to the integrated GPU buys that back -- enough to try q8_0 -- but"
+	@echo "  it is not a precondition for q4_0."
 	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
 	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make qwen-model)"; fi; \
 	done
