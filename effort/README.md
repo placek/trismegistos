@@ -62,6 +62,20 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
 - **The KV figure cannot be read from the log.** This image's `srv` log level never
   prints the `KV self size` lines, so the only handle on it is the `nvidia-smi` delta.
 
+**Auto mode works, and the ordering separates.** Two turns through the shim:
+
+```
+effort=medium (P(hard)=0.369 < 0.5)    "Fix the typo recieve -> receive in README.md"
+effort=xhigh  (P(hard)=0.589 >= 0.5)   "Refactor the routing plugin so the judge
+                                        backend is pluggable across three judges,
+                                        migrate the ledger schema, ..."
+```
+
+0.22 apart, with the default 0.5 landing between them — on two samples, which is not
+a calibration. Collect the logs and set `HARD_THRESHOLD` from where your own turns
+actually split. The first request pays about 16 s for the cold `Router(preload=True)`
+build on CPU; after that Laya adds well under a second.
+
 What is still not measured: anything about quality. Both bench runs stopped at
 `finish=length`, so neither finished its reasoning, and no task has been given to this
 model and checked. The 512-token KLD upstream published says nothing about 128k.
