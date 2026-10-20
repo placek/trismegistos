@@ -14,6 +14,16 @@
 #   make bakeoff MODELS=a,b [TASKS=10]   replay recent tasks on candidate OpenRouter models
 #   make julia          build the Julia-1 shadow judge image (part of install)
 #   make test           unit tests and the presets/config consistency rules (no Hermes needed)
+#
+#   SPIKE (effort/README.md), in this order:
+#   make qwen-ready     can this box start it? flags, display, VRAM, model files
+#   make qwen-model     download both Qwen3.8 GGUFs (the MTP one and the evaluated one)
+#   make qwen-up        model + restart llama.cpp onto the Qwen preset
+#   make qwen-logs      what llama.cpp said about context, KV size and MTP at startup
+#   make qwen-shim      run the effort shim (EFFORT=xhigh|medium|low, foreground)
+#   make qwen-laya      the shim with Laya choosing the effort (builds effort/.venv)
+#   make qwen-verify    measure the claims in effort/README.md
+#   make qwen-down      put Laguna's preset back and restart
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
@@ -71,7 +81,8 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH
 
 .PHONY: help install hermes profile llama julia sandbox defuddle graft wrapper enable disable restart \
-        status logs check check-offline test bump tui report bakeoff pin-llama uninstall
+        status logs check check-offline test bump tui report bakeoff pin-llama uninstall \
+        qwen-ready qwen-model qwen-up qwen-logs qwen-shim qwen-laya qwen-verify qwen-down
 
 help:
 	@sed -n 's/^#   make /  make /p' Makefile
@@ -236,3 +247,79 @@ uninstall:
 	systemctl --user daemon-reload
 	rm -rf $(PREFIX)
 	$(if $(PURGE),rm -rf $(STATE))
+
+# -- SPIKE: Qwen3.8-27B as the one model, Laya choosing the reasoning effort -------------
+# Throwaway. What each claim is worth, and what is only measured rather than known,
+# is in effort/README.md. `make qwen-down` puts Laguna back.
+QWEN_REPO   ?= ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+# The -mtp file is what the preset loads. Upstream never evaluated it
+# ("evaluated": false, null KLD in release-manifest.json); the plain file is the
+# one with numbers, so both are downloaded and the A/B is possible.
+QWEN_MTP    ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf
+QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
+EFFORT      ?= xhigh
+EFFORT_PORT ?= 8090
+EFFORT_VENV := effort/.venv
+
+# Everything that can go wrong before a single token is generated.
+qwen-ready:
+	@effort/verify.sh flags
+	@echo
+	@echo "=== can this box load the preset ==="
+	@printf '  display on this card: '; nvidia-smi --query-gpu=display_active --format=csv,noheader
+	@nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader \
+	    | sed 's/^/  VRAM now: /'
+	@echo "  The preset needs 13,866 MiB (weights + 128k of q4_0 KV) and fit-target"
+	@echo "  leaves 1,024 MiB on top. A display on this card will not fit alongside:"
+	@echo "  move it to the integrated GPU and log back in."
+	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
+	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make qwen-model)"; fi; \
+	done
+
+qwen-model: $(MODELS)/$(QWEN_MTP) $(MODELS)/$(QWEN_PLAIN)
+
+# Real file targets: already-downloaded weights are not downloaded again.
+$(MODELS)/$(QWEN_MTP):
+	hf download $(QWEN_REPO) $(QWEN_MTP) --local-dir $(MODELS)
+
+$(MODELS)/$(QWEN_PLAIN):
+	hf download $(QWEN_REPO) $(QWEN_PLAIN) --local-dir $(MODELS)
+
+# `llama` restarts the router when presets.ini is newer than its stamp, which is
+# what swaps the model. It kills whatever the orchestrator was doing: finish first.
+qwen-up: qwen-model
+	@echo "restarting the router onto $(QWEN_MTP); any running session ends here"
+	@$(MAKE) --no-print-directory llama
+	@echo "now: make qwen-logs   (the 'KV self size' line is the real KV figure)"
+
+qwen-logs:
+	@journalctl --user -u trismegistos-llama.service --since "-1h" --no-pager \
+	    | grep -i -E "KV self size|n_ctx|draft|nextn|mtp|error|failed" | tail -30 \
+	    || echo "nothing in the last hour; is trismegistos-llama running?"
+
+# Foreground, so its one effort= line per request is in front of you. Point
+# profile/config.yaml's model.base_url at http://127.0.0.1:$(EFFORT_PORT)/v1 to use it.
+qwen-shim:
+	EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) python3 effort/server.py
+
+# Same shim, Laya picking the level. Baseline with a fixed EFFORT first: if quality
+# looks wrong with auto on, you cannot tell Qwen from the MTP head from Laya's picks.
+qwen-laya: $(EFFORT_VENV)/bin/python
+	EFFORT=auto EFFORT_PORT=$(EFFORT_PORT) $(EFFORT_VENV)/bin/python effort/server.py
+
+# Throwaway and gitignored: laya pulls torch, which belongs in neither the repo
+# nor shell.nix.
+$(EFFORT_VENV)/bin/python:
+	python3 -m venv $(EFFORT_VENV)
+	$(EFFORT_VENV)/bin/pip install --quiet laya==0.4.12
+
+qwen-verify:
+	@effort/verify.sh
+
+# Restores the preset from main and restarts onto Laguna. It leaves presets.ini
+# modified in the working tree: `git checkout llama/presets.ini` to get the spike
+# preset back, or commit the restore if the spike is over.
+qwen-down:
+	git checkout main -- llama/presets.ini
+	@$(MAKE) --no-print-directory llama
+
