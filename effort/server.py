@@ -24,6 +24,7 @@ quietly doing less; the check at import time is deliberate.
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import sys
@@ -142,8 +143,25 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        # The usual cause is the other mode of this same shim: qwen-shim and
+        # qwen-laya both default to 8090, and only one of them can serve Hermes.
+        raise SystemExit(
+            f"port {PORT} is already in use, most likely by another effort shim.\n"
+            f"  what has it:   ss -ltnp | grep :{PORT}\n"
+            f"  stop that one (Ctrl-C in its terminal), or move this one:\n"
+            f"                 make qwen-laya EFFORT_PORT={PORT + 1}\n"
+            f"  profile/config.yaml's model.base_url must point at whichever port serves."
+        ) from exc
     sys.stderr.write(f"effort shim on :{PORT} -> {UPSTREAM}, EFFORT={MODE}\n")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:          # run in the foreground on purpose; Ctrl-C is how it stops
+        sys.stderr.write("\nstopped\n")
     return 0
 
 
