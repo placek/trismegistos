@@ -24,3 +24,8 @@ __pycache__/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# direnv's nix-shell cache, and the throwaway venv the effort shim's auto mode
+# needs (laya pulls torch; it has no business in the repo or in shell.nix).
+.direnv/
+effort/.venv/
