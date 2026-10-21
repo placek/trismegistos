@@ -109,6 +109,22 @@ a calibration. Collect the logs and set `HARD_THRESHOLD` from where your own tur
 actually split. The first request pays about 16 s for the cold `Router(preload=True)`
 build on CPU; after that Laya adds well under a second.
 
+**The escalation question separates, but only just.** `POST /judge` with
+`question: "beyond_local"`, asked about tasks a local attempt had already failed:
+
+```
+P(beyond)=0.476   "fix the typo recieve -> receive; the child edited the wrong file"
+P(beyond)=0.570   "migrate the ledger schema across three modules, keep older rows
+                   loadable, trace dropped verdicts under concurrency; the child ran
+                   out of context with a half-applied migration"
+```
+
+The ordering is right and the default 0.5 happens to fall between them — but they are
+**0.09 apart**, against 0.22 for the effort question, and both sit close to 0.5. That is
+a weaker signal on a harder question, which is the whole reason escalation is a proposal
+the user confirms rather than something Laya does on its own. Treat any move toward
+autonomy as blocked on `$HERMES_HOME/claude/decisions.jsonl` showing a real split.
+
 What is still not measured: anything about quality. Both bench runs stopped at
 `finish=length`, so neither finished its reasoning, and no task has been given to this
 model and checked. The 512-token KLD upstream published says nothing about 128k.

@@ -16,6 +16,12 @@ untouched, bytes in and bytes out, including streamed responses.
     EFFORT=xhigh|medium|low   one fixed value for every request -- the A/B instrument
     EFFORT=auto               ask Laya per request (needs effort/laya_judge.py's deps)
 
+It also answers POST /judge, which is not a proxy route: it exposes the Laya instance
+this process already has preloaded so other things can ask it task-scoped questions
+without their own 5.6 GB of torch. The escalation plugin uses it to ask whether a task
+a local attempt already failed is beyond the local model. One Router, two scopes; see
+effort/laya_judge.py.
+
 Only low, medium and xhigh exist. llama.cpp accepts minimal, high and max as well and
 Qwen's template raises on them, so a wrong value here fails every request instead of
 quietly doing less; the check at import time is deliberate.
@@ -55,15 +61,21 @@ if MODE not in LEVELS and MODE != "auto":
 _judge = None
 
 
+def judge():
+    """The one Laya instance, built on first use. Deferred so the fixed effort modes
+    never need torch, and so a shim started without the venv still proxies."""
+    global _judge
+    if _judge is None:
+        from laya_judge import LayaJudge
+        _judge = LayaJudge()
+    return _judge
+
+
 def effort_for(body: dict) -> tuple[str, str]:
     """The effort for this request, and why -- the reason is logged, never sent."""
     if MODE != "auto":
         return MODE, "fixed"
-    global _judge
-    if _judge is None:
-        from laya_judge import LayaEffort  # deferred: fixed modes need no torch
-        _judge = LayaEffort()
-    return _judge.effort(body.get("messages") or [])
+    return judge().effort(body.get("messages") or [])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,6 +84,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, fmt % args))
+
+    def _send(self, code: int, body: dict) -> None:
+        """A JSON response of our own, for the routes this shim answers rather than
+        proxies. Content-Length always set: see HOP_OUT on why a body with neither that
+        nor chunked framing hangs the client."""
+        payload = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def _forward(self, body: bytes | None) -> None:
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_OUT}
@@ -84,12 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         except urllib.error.HTTPError as exc:          # upstream said no; relay it verbatim
             resp = exc
         except (urllib.error.URLError, OSError) as exc:
-            self.send_response(502)
-            payload = json.dumps({"error": f"llama.cpp at {UPSTREAM} is not answering: {exc}"}).encode()
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
+            self._send(502, {"error": f"llama.cpp at {UPSTREAM} is not answering: {exc}"})
             return
         with resp:
             # Content-Length is kept when upstream sent one, and chunked framing is
@@ -122,9 +140,50 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._forward(None)
 
+    def _judge_request(self, raw: bytes) -> None:
+        """POST /judge {"question": ..., "state": ...} -> {"p", "threshold", "over"}.
+
+        Ours to answer, not upstream's: llama.cpp has no such route. Errors are 4xx/503
+        with a readable reason rather than a traceback, because the caller is a plugin
+        deciding whether to propose spending quota and a stack trace tells it nothing.
+        """
+        try:
+            body = json.loads(raw) if raw else {}
+        except ValueError:
+            self._send(400, {"error": "body is not JSON"})
+            return
+        question = str(body.get("question") or "").strip()
+        state = str(body.get("state") or "").strip()
+        if not question or not state:
+            self._send(400, {"error": 'expected {"question": "<name>", "state": "<text>"}'})
+            return
+        try:
+            from laya_judge import QUESTIONS, THRESHOLDS
+        except ImportError as exc:
+            # A shim running a fixed EFFORT may have no venv at all; say so plainly.
+            self._send(503, {"error": f"Laya is not available in this process: {exc}. "
+                                      "Start the shim from effort/.venv (make effort-run)."})
+            return
+        if question not in QUESTIONS:
+            self._send(400, {"error": f"no such question: {question!r}",
+                             "questions": sorted(QUESTIONS)})
+            return
+        try:
+            p = judge().ask(question, state)
+        except Exception as exc:  # noqa: BLE001 - the caller gets a reason, not a traceback
+            self._send(503, {"error": f"{type(exc).__name__}: {exc}"})
+            return
+        threshold = THRESHOLDS[question]
+        sys.stderr.write(f"judge {question}: p={p:.3f} threshold={threshold}\n")
+        self._send(200, {"question": question, "p": round(p, 4), "threshold": threshold,
+                         "over": p >= threshold})
+
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if 0 < length <= MAX_BODY else b""
+        if self.path.rstrip("/") == "/judge":
+            self._judge_request(raw)
+            return
         # Only chat completions carry a template to configure; /v1/models and the rest
         # go through as they came, so this stays a proxy and not a rewriter.
         if not self.path.startswith("/v1/chat/completions") or not raw:

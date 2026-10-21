@@ -200,8 +200,9 @@ effort-run: $(EFFORT_STAMP)
 	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
 	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run this inside the nix shell"; \
 	    echo "(direnv allow, or nix-shell), or torch dies on libstdc++.so.6."; exit 2; }
-	EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS \
-	    HF_HOME=$(HF_HOME) $(EFFORT_VENV)/bin/python effort/server.py
+	env -u PYTHONPATH EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) \
+	    LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS HF_HOME=$(HF_HOME) \
+	    $(EFFORT_VENV)/bin/python effort/server.py
 
 
 # ======================================================================================
@@ -350,9 +351,15 @@ $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/l
 # Throwaway and gitignored: laya pulls torch and the CUDA wheels, ~5.6 GB, which belong
 # in neither the repo nor shell.nix. Not --quiet: when this fails, the reason is the
 # only useful thing on screen.
+#
+# `env -u PYTHONPATH` on every venv invocation, here and in effort-run, because
+# shell.nix puts nix's own huggingface-hub on PYTHONPATH for the `hf` CLI -- and
+# PYTHONPATH outranks a venv's site-packages, so the venv python would import
+# huggingface-hub 1.16.0 instead of the 2.2.0 laya needs and fail on ResolvedRevision.
+# The systemd unit is unaffected: it inherits no PYTHONPATH at all.
 $(EFFORT_STAMP):
-	python3 -m venv $(EFFORT_VENV)
-	$(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
+	env -u PYTHONPATH python3 -m venv $(EFFORT_VENV)
+	env -u PYTHONPATH $(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
 	touch $@
 
 # The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
