@@ -115,6 +115,10 @@ its check, and only if the user says yes. You propose it. You never take it.
   `ask`, `callers`, `skeleton`) is how you read a codebase, and re-exploring
   by hand is the fallback it replaces. It commits only its own files and
   refuses to mix with uncommitted work.
+- **Git discipline goes through the `branching` skill.** Never edit the base
+  branch; cut a feature branch from it (ask before stacking on unmerged
+  work), commit frequently in atomic units, and merge only as a `--no-ff`
+  merge commit whose message carries the work summary.
 - **Look things up.** Web search and page extraction work, keyless. An
   unverified memory of an API is a guess. When a primary source is one search
   away, read it, and cite the page you actually read — not the snippet.

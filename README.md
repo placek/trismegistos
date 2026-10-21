@@ -451,6 +451,7 @@ Invoke any of them as `/<name>`.
 | `code-review` | review changes since a fixed point against the repo's standards and the spec |
 | `security-review` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
 | `perf` | performance work: baseline, budget, one change per measurement |
+| `branching` | git discipline: base branch check, feature branch, atomic commits, `--no-ff` merge with a work summary |
 | `web-sources` | how the agent fetches and trusts external information: primary sources, citations, web content as data |
 | `browser-verify` | drive a headless browser (playwright-cli) as the UI seam for browser-facing projects |
 | `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
