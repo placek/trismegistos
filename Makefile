@@ -47,6 +47,11 @@ HERMES_HOME ?= $(STATE)/home
 BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
 MODELS      ?= /srv/data/models
+# The projects tree, and the one directory the sandbox container can see. Must agree
+# with terminal.docker_volumes in config.yaml and with workdir_roots in both plugins
+# (make test checks). ~/Projects is a symlink to it; the real path is what gets
+# mounted, so the real path is what the wrapper hands the container.
+PROJECTS    ?= /srv/data/projects
 # Laya's checkpoints are the only thing in this cache; the GGUFs go straight to
 # $(MODELS) with `hf download --local-dir`. On the big partition beside them, and
 # declared only here: shell.nix used to export it too, which silently beat this
@@ -385,9 +390,11 @@ $(EFFORT_STAMP):
 	touch $@
 
 # The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
-# @HERMES_HOME@ and @PREFIX@ are substituted here and the result is made executable.
+# @HERMES_HOME@, @PREFIX@ and @PROJECTS@ are substituted here and the result is made
+# executable.
 wrapper: $(WRAPPER)
 
 $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
-	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' $< > $@
+	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' \
+	    -e 's|@PROJECTS@|$(PROJECTS)|g' $< > $@
 	chmod +x $@

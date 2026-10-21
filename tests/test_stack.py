@@ -231,3 +231,41 @@ def test_every_path_to_the_installer_passes_the_profile_home():
             if not line.startswith("\t"):
                 continue  # a comment or the .PHONY/prereq list, not a recipe
             assert "HERMES_HOME=" in line, f"recipe reaches the installer without HERMES_HOME: {line.strip()}"
+
+
+def projects_root() -> str:
+    """The Makefile owns the projects root; read it rather than hardcode a copy."""
+    makefile = (ROOT / "Makefile").read_text()
+    return re.search(r"^PROJECTS\s*\?= (\S+)$", makefile, re.M).group(1)
+
+
+def test_the_projects_root_agrees_everywhere_it_is_written_down():
+    """One tree, four files, and three of them cannot read the Makefile.
+
+    The wrapper hands this path to the container as TERMINAL_CWD, config.yaml is what
+    actually bind-mounts it, and the two plugins refuse any workdir outside it. A
+    disagreement means the agent starts in a directory the container cannot see, or a
+    plugin refuses the very tree the sandbox mounts.
+    """
+    root = projects_root()
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    mounts = config["terminal"]["docker_volumes"]
+    assert f"{root}:{root}" in mounts, f"{root} is not bind-mounted at the same path: {mounts}"
+    for plugin in ("graft", "escalate"):
+        settings = (ROOT / "plugins" / "trismegistos" / plugin / "settings.py").read_text()
+        assert f'"workdir_roots": ["{root}"]' in settings, f"{plugin} workdir_roots != {root}"
+
+
+def test_the_wrapper_falls_back_to_the_projects_root():
+    """A launch outside the tree must not hand the container a path it cannot see.
+
+    $PWD keeps the spelling you typed, so ~/Projects/foo would reach the container as
+    a path that is not mounted and it would start in /root. The template resolves the
+    physical path and clamps anything outside the tree to the root itself.
+    """
+    template = (ROOT / "bin" / "trismegistos.in").read_text()
+    assert "pwd -P" in template, "the wrapper must resolve $PWD before testing it"
+    assert "@PROJECTS@" in template, "the wrapper needs the projects root substituted in"
+    assert 'export TERMINAL_CWD="$workdir"' in template
+    makefile = (ROOT / "Makefile").read_text()
+    assert "s|@PROJECTS@|$(PROJECTS)|g" in makefile, "the wrapper rule must substitute @PROJECTS@"

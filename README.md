@@ -196,6 +196,35 @@ profile moves, or point that service at this repo's venv
 
 ## How-to
 
+### Where to launch it
+
+`trismegistos` (installed in `~/.local/bin`) is the whole entry point; `make tui`
+just execs it, so it only works from this checkout while the command works
+anywhere. There is one agent with one long-lived container, and the whole projects
+tree is bind-mounted at the same path it has on the host, so a session can work on
+any project no matter where it started — `graft_wire` and `escalate` scope
+themselves to that tree, not to the launch directory.
+
+What the launch directory decides is where the agent *starts*:
+
+```sh
+cd /srv/data/projects/foo && trismegistos   # the sandbox starts in foo
+trismegistos                                 # anywhere else: starts at the tree root
+```
+
+Launching inside a project is worth the `cd` for two things the agent cannot
+recover on its own: the sandbox's working directory, and the `AGENTS.md` chain,
+which Hermes reads at session start from where it was launched — that is how a
+project's graft section reaches the orchestrator's system prompt. From outside the
+tree, the agent starts at `$(PROJECTS)` and you name the project in the task.
+
+The wrapper resolves the directory with `pwd -P` before using it. A shell keeps the
+spelling you typed, and only the real path is mounted, so launching from the
+`~/Projects` symlink would otherwise reach the container as a path it cannot see and
+start in `/root`. Setting `terminal.cwd` in `config.yaml` is the wrong way to get a
+default: an explicit key there *overrides* the launch directory, which would take the
+per-project behaviour away.
+
 ### Get a change made
 
 Ask for it in the TUI. The orchestrator does mechanical work itself (commits,

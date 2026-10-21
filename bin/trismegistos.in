@@ -21,8 +21,20 @@ if [ -f "$HERMES_HOME/.env" ]; then
 fi
 # terminal() runs in the sandbox container, and its working directory comes from
 # terminal.cwd in config.yaml — an explicit key there overrides this env var
-# (hermes_cli/config.py: apply_terminal_config_to_env), so the key is deliberately
-# absent and the launch directory fills it instead. Outside the docker_volumes
-# mounts the container has no such path and starts in /root.
-export TERMINAL_CWD="$PWD"
+# (hermes_cli/config.py: apply_terminal_config_to_env), so the key stays absent and
+# the launch directory fills it instead. That keeps both behaviours available: launch
+# inside a project and the agent starts there; launch anywhere else and it starts at
+# the projects root, which is the right default now that the whole tree is mounted and
+# a session usually names the project it is about.
+#
+# `pwd -P`, not $PWD: a shell keeps the spelling you typed, so launching from
+# ~/Projects/foo leaves $PWD as /home/placek/Projects/foo. Only the real path is
+# bind-mounted, so that spelling does not exist inside the container and it would
+# silently start in /root — the same failure as launching from outside the tree.
+workdir="$(pwd -P 2>/dev/null || printf '%s' "$PWD")"
+case "$workdir" in
+    "@PROJECTS@" | "@PROJECTS@"/*) ;;
+    *) workdir="@PROJECTS@" ;;
+esac
+export TERMINAL_CWD="$workdir"
 exec "@PREFIX@/hermes/.venv/bin/hermes" "$@"
