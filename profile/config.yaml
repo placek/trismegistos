@@ -228,11 +228,6 @@ plugins:
     # beside this file. Safe to enable before that gate is proven to reach a human: it
     # fails closed, so an unreachable gate means escalate refuses rather than runs.
     - trismegistos/escalate
-    # THROWAWAY (plugins/trismegistos/probe/): approval_probe and
-    # approval_probe_async, two identical tools differing only in is_async, to find out
-    # whether a plugin tool can reach the human-approval gate in this TUI and whether an
-    # async handler loses it to a fresh thread. Delete this line and the directory once
-    # the answer is recorded in the escalation spec.
     - trismegistos/probe
     # Keyless search, one more member of the rescue ring. Possible now that
     # Hermes lives in a uv venv (`make install` adds the ddgs extra); the old
