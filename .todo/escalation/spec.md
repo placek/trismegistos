@@ -40,7 +40,7 @@ One rung above the local model, reached deliberately rather than routed to:
 | 4 | What is recorded | A limit lockout, and one JSONL line per decision. Not a ledger, not a report |
 | 5 | What Claude Code is given | The `.todo/` ticket's path. It reads the file from its own cwd; nothing is inlined, nothing from the conversation |
 | 6 | Where the gate lives | Hermes' `request_tool_approval`, not a token the plugin invents — a token is computable by a model with a shell |
-| 7 | Sync or async handler | Synchronous. An async handler is bridged on a fresh thread where the approval callback is invisible, and capped at 300 s |
+| 7 | Sync or async handler | Synchronous, because `_run_async` caps an async handler at a hardcoded 300 s — below this plugin's own 380 s timeout. **Not** because of the thread-local callback: measured, the gate prompts from a worker thread too |
 | 8 | How long a run may take | 380 s, under Hermes' 420 s tool deadline, because past it the subprocess is abandoned rather than killed |
 | 9 | What shell it gets | Scoped `Bash(...)` rules. The run is on the host, unsandboxed, unlike everything the orchestrator runs itself |
 | 10 | Session policy | `/routing-mode local` \| `auto` \| `claude`. No mode skips the user |
@@ -79,6 +79,12 @@ Driven outside the TUI with the real `request_tool_approval` and the real `/judg
   *"no interactive user/gateway present; BLOCKED (fail-closed)"*, `escalate` returned
   `refused`, and the fake binary was invoked **zero** times. So the failure mode when the
   gate cannot reach anyone is "escalation never works", not "escalation runs unasked".
+- **The thread does not matter; the 300 s cap does.** `_presence()` reports no approval
+  callback on either the main thread or a worker, yet the gate prompts from both —
+  `_is_interactive_cli()` reads stdin directly rather than going through the thread-local.
+  So the original argument for synchronous handlers was wrong. The surviving one is
+  `model_tools._run_async`'s hardcoded `future.result(timeout=300)`, which would abandon an
+  async handler before its 380 s subprocess finished.
 - **The prompt renders, from a plugin tool, in a synchronous handler.** With
   `HERMES_INTERACTIVE=1` the CLI gate drew its card:
 

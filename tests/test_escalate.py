@@ -470,8 +470,10 @@ def test_the_tools_register_into_the_coding_toolset_and_are_not_async():
     assert sorted(ctx.tools) == ["escalate", "escalation_mode", "escalation_status"]
     for name, kw in ctx.tools.items():
         assert kw["toolset"] == "coding", f"{name} would vanish under coding_context: focus"
-        # Async handlers run on a fresh thread where the CLI's approval callback is
-        # invisible, so the gate would block every escalation. Pinned so nobody "fixes" it.
+        # Not about threads: the gate prompts from a worker thread too (measured). Async
+        # handlers are bridged through model_tools._run_async, which caps at a hardcoded
+        # 300 s -- below this plugin's 380 s timeout, so the handler would be abandoned
+        # before the subprocess it started. Pinned so nobody "fixes" it.
         assert not kw.get("is_async"), f"{name} must stay synchronous: see tool.py's docstring"
     sch = ctx.tools["escalate"]["schema"]
     # description + parameters, not a bare JSON Schema: a bare one is spliced in as the

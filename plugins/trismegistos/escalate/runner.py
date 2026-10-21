@@ -6,11 +6,12 @@ that were expensive to get right, and none of them were wrong. What changed:
 
 - One rung, so no ``rung`` argument, no OpenRouter branch, no child-process preamble, and
   no temporary usage file that only the other rung ever read.
-- **Synchronous.** The old ``run`` was ``asyncio.create_subprocess_exec`` under an async
-  tool handler. Hermes runs an ``is_async=True`` handler on a fresh thread
-  (``model_tools._run_async``), and the CLI's human-approval callback lives in a
-  ``threading.local()`` slot that is invisible from there — so an async handler cannot ask
-  the user anything. Confirmation matters more than non-blocking here.
+- **Synchronous.** The old ``run`` was ``asyncio.create_subprocess_exec`` under an
+  ``is_async=True`` handler. Hermes bridges those through ``model_tools._run_async``, which
+  waits on ``future.result(timeout=300)`` — a hardcoded cap below this plugin's own 380 s
+  timeout, so an async handler would be abandoned before the subprocess it started. (The
+  thread-local approval callback, which an earlier draft blamed, turned out not to matter:
+  the gate prompts from a worker thread too.)
 - ``max_turns`` is clamped. The old code passed an agent-supplied value straight through.
 - A timeout is a failed ``RunResult``, not an exception, exactly as before: a timed-out run
   is an attempt that happened and has to be recorded like any other.

@@ -8,11 +8,16 @@ to the **user** through Hermes' human-approval gate, and only a human yes runs
 
 Two deliberate choices worth not undoing:
 
-**Synchronous handlers.** Hermes runs an ``is_async=True`` handler on a fresh thread
-(``model_tools._run_async``), and the CLI's approval callback lives in a
-``threading.local()`` slot that is invisible from there — so an async handler cannot reach
-the user, and ``fail_closed_when_no_human=True`` would block every escalation. A blocking
-30-minute tool call is the price of being able to ask.
+**Synchronous handlers.** Not for the reason first assumed. The thread-local approval
+callback turned out not to matter: measured, the gate prompts from a worker thread as
+readily as from the main one (``_presence()`` reports no callback on either, and
+``_is_interactive_cli()`` prompts on stdin directly). The real constraint is
+``model_tools._run_async``, which bridges an ``is_async=True`` handler through
+``future.result(timeout=300)`` — a hardcoded 300 s cap, below this plugin's own 380 s
+timeout, so an async handler would be cut off before the subprocess it started. Sync also
+avoids the "event loop is closed" class of bug that Hermes' own image-generation tool
+documents. A test pins ``is_async is False`` so this is not quietly "fixed" by someone who
+discovers the thread-local is not involved.
 
 **The gate, not a token.** An earlier design had ``escalate`` return a proposal plus a
 ``sha256(brief + workdir)`` token and require it back. That is not a safeguard: the model
