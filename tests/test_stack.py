@@ -301,6 +301,10 @@ def test_the_desktop_target_hands_electron_its_libraries():
     # Scoped to that subcommand: a TUI session spawns docker, python and graft.
     guarded = template.split('= "desktop" ]', 1)[1].split("\nfi\n", 1)[0]
     assert "LD_LIBRARY_PATH" in guarded, "the export must sit inside the desktop guard"
+    # Without a backend root Desktop offers to install a SECOND, unpinned Hermes into
+    # the profile home, outside hermes.rev and `make bump`.
+    assert "HERMES_DESKTOP_HERMES_ROOT" in guarded, \
+        "Desktop must be pointed at the pinned checkout, or it offers to bootstrap its own"
 
     makefile = (ROOT / "Makefile").read_text()
     for placeholder in ("@ELECTRON_LIBS@", "@ELECTRON_SCHEMAS@"):

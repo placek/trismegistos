@@ -57,5 +57,18 @@ if [ "${1:-}" = "desktop" ]; then
     fi
     export LD_LIBRARY_PATH="@ELECTRON_LIBS@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     export GSETTINGS_SCHEMA_DIR="@ELECTRON_SCHEMAS@"
+
+    # Which Hermes the app runs as its backend. Without this it asks on first launch
+    # and offers to install a SECOND Hermes at $HERMES_HOME/hermes-agent: unpinned,
+    # its own venv, outside hermes.rev and `make bump`, and without the pm-recorded
+    # plugin dependencies. Desktop looks there because it has no idea the real one
+    # lives under @PREFIX@.
+    #
+    # resolveHermesBackend (apps/desktop/electron/main.ts) takes this first and
+    # "honours it as-is (no bootstrap; the user is driving)", which is what skips that
+    # prompt. It needs hermes_cli/main.py under the root, which the pinned checkout
+    # has. HERMES_HOME is already exported above, so the backend it spawns lands on
+    # this profile.
+    export HERMES_DESKTOP_HERMES_ROOT="@PREFIX@/hermes"
 fi
 exec "@PREFIX@/hermes/.venv/bin/hermes" "$@"
