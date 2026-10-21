@@ -102,7 +102,13 @@ LLAMA_IMAGE    = $(shell cat llama/image.lock)
 SANDBOX_IMAGE := trismegistos-sandbox:local
 PROFILE_FILES := config.yaml SOUL.md
 PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
-DIR_LINKS     := $(HERMES_HOME)/skills $(HERMES_HOME)/plugins
+DIR_LINKS     := $(HERMES_HOME)/skills
+# plugins/ is NOT a whole-dir link: `hermes plugins install` refuses a target whose
+# resolved path leaves the home, or that is itself a symlink (pm/publication.py), so
+# linking the root blocked every catalog plugin. The namespaces this repo owns get
+# linked in individually instead; catalog installs land beside them.
+PLUGIN_NS     := $(patsubst plugins/%/,%,$(wildcard plugins/*/))
+PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 UNITS         := trismegistos-llama.service trismegistos-effort.service
@@ -116,7 +122,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_LLAMA_URL=http://127.0.0.1:$(PORT)/v1 \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
 
-.PHONY: help tui status logs check check-offline test \
+.PHONY: help tui status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run \
         install enable disable restart bump pin-llama uninstall \
         hermes profile defuddle graft sandbox llama effort wrapper
@@ -235,7 +241,9 @@ pin-llama:
 # and memories) survives unless PURGE=1.
 uninstall:
 	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS)
+	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
+	@# $(HERMES_HOME)/plugins itself is left alone: catalog-installed plugins are
+	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
 	systemctl --user daemon-reload
 	rm -rf $(PREFIX)
 	$(if $(PURGE),rm -rf $(STATE))
@@ -259,7 +267,7 @@ $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh
 
 # The Hermes home: every source file a symlink back into this repo, so editing the
 # checkout changes the live agent (AGENTS.md says what takes effect when).
-profile: $(PROFILE_LINKS) $(DIR_LINKS) $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
+profile: $(PROFILE_LINKS) $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
 
 $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR):
 	mkdir -p $@
@@ -272,6 +280,20 @@ $(HERMES_HOME)/%: profile/% | $(HERMES_HOME)
 $(DIR_LINKS): | $(HERMES_HOME)
 	@if [ -e $@ ] && [ ! -L $@ ]; then echo "$@ is a real directory; move it away first" >&2; exit 1; fi
 	ln -sfn $(REPO)/$(notdir $@) $@
+
+# Plugins invert that: the root is real and Hermes owns it, because a catalog install
+# writes into it and pm/publication.py rejects a target that resolves outside the home
+# or one that is itself a symlink. Safe because plugin discovery is iterdir()
+# (plugins/plugin_loader.py), which DOES follow a symlinked subdirectory — so this
+# repo's namespaces stay live-editable, unlike skills above.
+#
+# One idempotent recipe rather than a target per link, and phony on purpose: while an
+# older install's root link is still in place, $(HERMES_HOME)/plugins/<ns> already
+# resolves, so file targets look up to date and the migration never runs.
+plugin-links: | $(HERMES_HOME)
+	@if [ -L $(HERMES_HOME)/plugins ]; then rm $(HERMES_HOME)/plugins; fi
+	@mkdir -p $(HERMES_HOME)/plugins
+	@for ns in $(PLUGIN_NS); do ln -sfn $(REPO)/plugins/$$ns $(HERMES_HOME)/plugins/$$ns; done
 
 # `hermes update`-style bundled-skill syncing must never write into the repo.
 $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)

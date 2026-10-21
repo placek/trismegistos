@@ -99,9 +99,9 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `hermes.rev` | the Hermes commit in use | `~/.local/share/trismegistos/hermes` (git + uv venv) |
 | `profile/` | `config.yaml`, `SOUL.md`, `env.example` | symlinked into the Hermes home |
 | `skills/` | the house method; see the [skill index](#skill-index) | symlinked as the profile's skills root |
-| `plugins/trismegistos/graft/` | `graft_wire`: wire graft into a project and commit it | symlinked plugins dir |
-| `plugins/trismegistos/escalate/` | `escalate`, `escalation_mode`, `escalation_status`: Claude Code as the rung above, after Laya advises and you confirm | symlinked plugins dir |
-| `plugins/web/defuddle/` | clean page extraction + `web_research` | symlinked plugins dir |
+| `plugins/trismegistos/graft/` | `graft_wire`: wire graft into a project and commit it | namespace symlinked into the plugins dir |
+| `plugins/trismegistos/escalate/` | `escalate`, `escalation_mode`, `escalation_status`: Claude Code as the rung above, after Laya advises and you confirm | namespace symlinked into the plugins dir |
+| `plugins/web/defuddle/` | clean page extraction + `web_research` | namespace symlinked into the plugins dir |
 | `sandbox/Dockerfile` | the container every agent `terminal()` call runs in, with the pinned graft | image `trismegistos-sandbox:local` |
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
 | `scripts/` | install, bump, check | — |
@@ -114,6 +114,15 @@ State lives outside the repo: the Hermes home (sessions, memories, `.env`) is
 `make install` symlinks the running agent's home straight into this checkout,
 so editing a skill, plugin or profile file changes the live agent; `AGENTS.md`
 lists what takes effect when and what to run afterwards.
+
+`skills/` is linked as a whole root because discovery (`rglob`) will not descend
+into a symlink inside one. `plugins/` is the other way round: the home's
+`plugins/` is a real directory that Hermes owns, with this repo's `trismegistos/`
+and `web/` namespaces linked in. A catalog install (`hermes plugins install`)
+writes into that directory, and Hermes refuses a target that resolves outside
+the home or is itself a symlink, so the root cannot be the link. Plugin
+discovery uses `iterdir()`, which does follow a symlinked subdirectory, so the
+repo's own plugins stay live-editable either way.
 
 ## Requirements
 
