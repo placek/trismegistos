@@ -1,0 +1,81 @@
+# Claude Code as the rung above the local model
+
+Status: implemented (verify on alpha: the four steps under Verification)
+
+## Problem Statement
+
+`chore/qwen-only` reduced the stack to one local model with a reasoning-effort shim as its
+only companion. That was the right direction and it went one step too far: it left
+`SOUL.md` telling the agent there was *"nowhere to escalate: no stronger model, no paid
+rung, nobody to hand the hard one to"*, so a task genuinely beyond a 27B at IQ3_S had
+nowhere to go but back to the user.
+
+The previous answer to this — a judged, ledgered three-rung ladder — was deleted in
+`bedf95b` for good reasons: a judge nobody could calibrate, a SQLite ledger serving only
+that judge, and Claude Code as the *default* worker rather than the exception.
+
+## Solution
+
+One rung above the local model, reached deliberately rather than routed to:
+
+- The local `delegate_task` child always goes first. **A failed acceptance check is the
+  only thing that makes escalation available.** Judging a failure that happened is a much
+  easier question than predicting one from a brief, which is precisely what the deleted
+  judge could never do reliably.
+- Laya advises, via a second question on the effort shim's existing `POST /judge`. It does
+  not decide.
+- **The user decides**, through Hermes' human-approval gate — the same gate that guards
+  Tier-2 dangerous shell commands, which the model cannot compute around or skip.
+- `claude -p` then runs headless in the ticket's checkout, on the subscription, with a
+  scoped shell and a timeout that keeps it inside Hermes' tool deadline.
+- State is two files: a lockout, and an append-only decision log. No ledger.
+
+## Decisions
+
+| # | question | decision |
+|---|---|---|
+| 1 | What invokes Claude Code | `claude -p --output-format json --permission-mode dontAsk`, `cwd` = the checkout |
+| 2 | Who decides to spend quota | Laya proposes, the user confirms through the approval gate. A refusal is final for that ticket |
+| 3 | When escalation becomes available | Only after a local attempt failed its acceptance check; `failure` is a required argument |
+| 4 | What is recorded | A limit lockout, and one JSONL line per decision. Not a ledger, not a report |
+| 5 | What Claude Code is given | The `.todo/` ticket's path. It reads the file from its own cwd; nothing is inlined, nothing from the conversation |
+| 6 | Where the gate lives | Hermes' `request_tool_approval`, not a token the plugin invents — a token is computable by a model with a shell |
+| 7 | Sync or async handler | Synchronous. An async handler is bridged on a fresh thread where the approval callback is invisible, and capped at 300 s |
+| 8 | How long a run may take | 380 s, under Hermes' 420 s tool deadline, because past it the subprocess is abandoned rather than killed |
+| 9 | What shell it gets | Scoped `Bash(...)` rules. The run is on the host, unsandboxed, unlike everything the orchestrator runs itself |
+| 10 | Session policy | `/routing-mode local` \| `auto` \| `claude`. No mode skips the user |
+
+## What this is not
+
+- Not a ladder. There is no chain, no next rung, and no retry policy: a refusal leaves the
+  orchestrator with a tighter brief or the work inline, and it says which.
+- Not automatic. Nothing escalates without a human answering a prompt.
+- Not calibrated. `BEYOND_THRESHOLD` is a guess; the decision log is what retires it.
+
+## Verification
+
+Done: `make test` (88), `make check`, and `/judge` separating 0.476 (a typo fix that
+failed) against 0.570 (a migration that ran out of context) — recorded in
+`effort/README.md` with the caveat that 0.09 apart is weak.
+
+Outstanding, all of it needing a live TUI session:
+
+1. Run `approval_probe` and `approval_probe_async` (`plugins/trismegistos/probe/`, a
+   throwaway). Sync should prompt; async should return BLOCKED, which is what pins the
+   handlers synchronous. Delete the probe afterwards.
+2. Walk the path once: a ticket a 27B will fail, let the child fail, decline the proposal
+   and confirm nothing ran, then accept and confirm `claude -p` executes in the right
+   directory.
+3. `cat $HERMES_HOME/escalation/decisions.jsonl` — both decisions present, with
+   `p_beyond`, `dirty` and the gate's answer.
+4. `/routing-mode local`, then confirm a proposal refuses before Laya is asked.
+
+## Further notes
+
+The one thing the first real limit hit buys is the wording: `LIMIT_PATTERN` and the reset
+shapes were written against the interactive CLI and the `-p` wording is undocumented.
+`lockout.json` keeps the raw text for exactly that repair.
+
+`01-non-blocking-escalation.md` is the only follow-up, and it is deliberately not started:
+the six-minute cap is a real limit but the evidence that it binds has to come from the
+decision log first.

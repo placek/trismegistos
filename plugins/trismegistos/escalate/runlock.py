@@ -60,6 +60,13 @@ def _read() -> Optional[Holder]:
         return None
 
 
+def holder() -> Optional[Holder]:
+    """The live holder, or None. A read, never a take: `escalation_status` and `make check`
+    both need to say what is running without becoming the thing that runs."""
+    h = _read()
+    return h if h is not None and h.alive else None
+
+
 def acquire(ticket: str) -> Optional[Holder]:
     """None when the lock is ours. The current holder when it is not."""
     target = path()

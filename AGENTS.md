@@ -1,7 +1,8 @@
 # AGENTS.md
 
-The trismegistos stack: llama.cpp router, pinned Hermes, the `trismegistos` profile, and
-the routing plugin. See [README.md](./README.md) for how the parts fit.
+The trismegistos stack: llama.cpp router, pinned Hermes, the `trismegistos` profile, the
+reasoning-effort shim, and two local plugins (`graft`, `escalate`). See
+[README.md](./README.md) for how the parts fit.
 
 ## This checkout is live
 

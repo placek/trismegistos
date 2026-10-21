@@ -498,12 +498,29 @@ def test_the_mode_is_keyed_to_the_conversation_root(monkeypatch):
     assert json.loads(esc.mode({}, session_id="s2-after-compression"))["mode"] == "local"
 
 
-def test_status_reports_the_lockout(world):
+def test_status_reports_the_lockout_and_an_in_flight_run(world):
     esc = tool.Escalator()
-    assert json.loads(esc.status({}, session_id="s1"))["locked_out"] is False
+    clean = json.loads(esc.status({}, session_id="s1"))
+    assert clean["locked_out"] is False and clean["in_flight"] is None
+
     lockout.write(lockout.Lockout(time.time() + 3600, "stated", "raw"))
     out = json.loads(esc.status({}, session_id="s1"))
     assert out["locked_out"] is True and out["until"] and out["reset_source"] == "stated"
+
+    # The other reason escalate refuses. Without it here, the refusal reads as a bug
+    # rather than as something already running.
+    runlock.acquire("some-ticket")
+    assert "some-ticket" in json.loads(esc.status({}, session_id="s1"))["in_flight"]
+
+
+def test_holder_is_a_read_not_a_take(world):
+    assert runlock.holder() is None
+    runlock.acquire("t")
+    assert runlock.holder() is not None
+    # Reading it twice must not consume or move it.
+    assert runlock.holder() is not None
+    runlock.release()
+    assert runlock.holder() is None
 
 
 # -- one run at a time, across processes ---------------------------------------------

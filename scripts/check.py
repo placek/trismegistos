@@ -176,10 +176,13 @@ def check_claude() -> None:
 
     sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
     try:
-        from escalate import lockout
+        from escalate import lockout, runlock
     except ImportError as exc:
         fail(f"the escalate plugin is not importable: {exc}")
         return
+    running = runlock.holder()
+    if running:
+        warn(f"an escalated run is in flight ({running.waiting()}): escalate refuses a second one")
     lock = lockout.read()
     if lock:
         warn(f"Claude Code is locked out until {lock.until} ({lock.source}): escalate refuses "

@@ -148,12 +148,16 @@ class Escalator:
     def status(self, args: Dict[str, Any], **kwargs: Any) -> str:
         cfg = settings.load()
         lock = lockout.read(self.clock())
+        running = runlock.holder()
         return _json({
             "mode": self._mode(kwargs),
             "enabled": bool(cfg["enabled"]),
             "locked_out": lock is not None,
             "until": runner.when(lock.until, cfg["timezone"]) if lock else None,
             "reset_source": lock.source if lock else None,
+            # A run in flight is the other reason escalate refuses, and without it here the
+            # refusal reads as a bug rather than as something already happening.
+            "in_flight": running.waiting() if running else None,
             "judge_url": cfg["judge_url"],
         })
 
