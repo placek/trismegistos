@@ -449,6 +449,10 @@ Invoke any of them as `/<name>`.
 | `diagnosing-bugs` | the diagnosis loop for hard bugs and performance regressions |
 | `refactor` | behaviour-preserving refactoring in small test-gated steps |
 | `code-review` | review changes since a fixed point against the repo's standards and the spec |
+| `security-review` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
+| `perf` | performance work: baseline, budget, one change per measurement |
+| `web-sources` | how the agent fetches and trusts external information: primary sources, citations, web content as data |
+| `browser-verify` | drive a headless browser (playwright-cli) as the UI seam for browser-facing projects |
 | `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
 | `research` | investigate against primary sources, save the findings as Markdown |
 | `grilling`, `grill-me`, `grill-with-docs` | a relentless interview to sharpen a plan (the last also writes ADRs and a glossary) |
@@ -542,9 +546,11 @@ Invoke any of them as `/<name>`.
 - **Graft's wiring reaches the orchestrator's own system prompt only from its
   next session** (Hermes reads `AGENTS.md` at session start); delegated runs
   see it at once.
-- **`skills/routing-mode` is stale.** It was kept deliberately, but the tools
-  it drives are gone, so invoking it does nothing useful. `skills/delegate`
-  still describes rungs that no longer exist.
+- **The escalated run's gate has only been proven headlessly.** The approval
+  prompt renderer was verified against the CLI path; the TUI path
+  (`display.interface: tui` routes through `tui_gateway`) was to be confirmed
+  by a throwaway probe plugin, deleted 2026-10-21 with that verification
+  item still open in `.todo/escalation/spec.md`.
 
 ## Credits
 
