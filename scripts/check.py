@@ -94,7 +94,14 @@ def check_profile() -> None:
 
     cfg = safe_load((home / "config.yaml").read_text())
     port = int(EFFORT_URL.rsplit(":", 1)[1].split("/")[0])
-    found = stack.problems(_presets(), cfg, port)
+    sys.path.insert(0, str(home / "plugins" / "trismegistos"))
+    try:
+        from escalate import settings as escalate_settings
+        escalate_cfg = escalate_settings.load()
+    except Exception as exc:  # noqa: BLE001 - report it, do not take the whole check down
+        warn(f"the escalate plugin's settings could not be read ({exc}); its rules were skipped")
+        escalate_cfg = None
+    found = stack.problems(_presets(), cfg, port, escalate_cfg)
     for msg in found:
         fail(msg)
     if not found:

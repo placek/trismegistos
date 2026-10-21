@@ -42,8 +42,13 @@ CONFIG = {
 }
 
 
-def check(presets=PRESETS, config=CONFIG, port=8090):
-    return stack.problems(stack.parse(presets), config, port)
+ESCALATE = {"workdir_roots": ["/srv/data/projects"], "max_turns": 15, "max_turns_ceiling": 40,
+            "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380}
+
+
+def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None):
+    return stack.problems(stack.parse(presets), config, port,
+                          ESCALATE if escalate is None else escalate)
 
 
 def edited(**paths):
@@ -159,6 +164,34 @@ def test_coding_context_must_be_focus():
     [msg] = check(config=edited(**{"agent": {"coding_context": "full"}}))
     # Both plugins register into `coding` because focus collapses the list to it.
     assert "not 'focus'" in msg
+
+
+def test_the_escalation_settings_must_agree_with_the_shim():
+    # Absent settings are not an error: the caller may not have them.
+    assert stack.problems(stack.parse(PRESETS), CONFIG, 8090, None) == []
+
+    [msg] = check(escalate={**ESCALATE, "workdir_roots": []})
+    assert "every workdir is refused" in msg
+
+    [msg] = check(escalate={**ESCALATE, "max_turns": 99})
+    assert "clamped below itself" in msg
+
+    # Drifted off the shim's port: it would judge with a different Laya, or a dead port.
+    [msg] = check(escalate={**ESCALATE, "judge_url": "http://127.0.0.1:8088/judge"})
+    assert "not the effort shim on port 8090" in msg
+
+    # Past Hermes' deadline the subprocess is abandoned, not killed.
+    [msg] = check(escalate={**ESCALATE, "timeout_s": 1800})
+    assert "abandoned rather than" in msg and "420" in msg
+
+
+def test_the_repo_s_own_escalate_defaults_are_consistent():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "escalate_settings", ROOT / "plugins" / "trismegistos" / "escalate" / "settings.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert check(escalate=mod.DEFAULTS) == []
 
 
 def test_keys_the_router_did_not_echo_were_ignored():
