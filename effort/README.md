@@ -48,9 +48,29 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
   generations **draft acceptance ran 0.784 to 0.838 with mean accepted length 2.57 to
   2.68** — roughly 2.6 tokens per target-model forward pass. Upstream never evaluated
   these files, so this is the first number anyone has for them.
-- **Decode is ~25 tok/s**, and medium and xhigh are within noise of each other
-  (25.7 vs 26.2). Effort changes how much the model thinks, not how fast it thinks,
-  so this is the expected shape rather than a null result.
+- **Decode is ~28 tok/s** at `spec-draft-n-max = 2`, and effort levels are within
+  noise of each other. Effort changes how much the model thinks, not how fast it
+  thinks, so that is the expected shape rather than a null result.
+- **`spec-draft-n-max = 2` is the measured optimum, and llama.cpp's default of 3 is
+  worse here.** Three runs per setting, same prompt, `xhigh`:
+
+  | n-max | median decode | acceptance | mean len | ceiling (n+1) |
+  |---|---|---|---|---|
+  | **2** | **28.9 tok/s** | 0.78-0.84 | 2.56-2.69 | 85-90% of 3.0 |
+  | 3 | 26.5 tok/s | 0.72-0.80 | 3.13-3.38 | 78-84% of 4.0 |
+  | 4 | 24.0 tok/s | 0.62-0.72 | 3.48-3.90 | 70-78% of 5.0 |
+
+  Longer accepted runs do not pay for the forward passes thrown away on rejection:
+  per-token acceptance decays 0.82 -> 0.76 -> 0.68 as the drafts go deeper. The cause
+  is architectural -- this GGUF has one `nextn` block, trained to predict a single
+  token ahead, so even drafting 2 applies it recursively past its trained depth. The
+  prediction that the 3.0 ceiling was the binding constraint was wrong; the head's
+  depth is.
+- **The sampler fix was worth about 11%.** Same `n-max 2`: 25.1-26.3 tok/s at
+  temperature 0.7 with llama.cpp's default min-p of 0.05, against 27.8-29.3 at
+  temperature 1.0 and min-p 0. Three runs each rather than a controlled A/B of the
+  sampler alone, so observed rather than attributed -- most likely min-p 0 dropping a
+  per-token filter step.
 - **Effort does not simply mean "longer".** On one run xhigh finished on its own in
   492 tokens (`finish=stop`) while medium was still going at the 512 cap
   (`finish=length`). The deeper setting produced the shorter complete answer. Worth
