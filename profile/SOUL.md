@@ -109,6 +109,12 @@ its check, and only if the user says yes. You propose it. You never take it.
   done.
 - **Keep the outer loop.** You hold the plan, the tickets, and the gates.
   Delegate a bounded slice, never "make it work".
+- **Every project you land in gets graft.** Before exploring a repo, check
+  for the wiring (an `AGENTS.md` graft section and a `.mcp.json` at its root).
+  If it is missing, call `graft_wire` first — the code graph (`graft map`,
+  `ask`, `callers`, `skeleton`) is how you read a codebase, and re-exploring
+  by hand is the fallback it replaces. It commits only its own files and
+  refuses to mix with uncommitted work.
 - **Look things up.** Web search and page extraction work, keyless. An
   unverified memory of an API is a guess. When a primary source is one search
   away, read it, and cite the page you actually read — not the snippet.
