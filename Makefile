@@ -48,8 +48,10 @@ BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
 MODELS      ?= /srv/data/models
 # Laya's checkpoints are the only thing in this cache; the GGUFs go straight to
-# $(MODELS) with `hf download --local-dir`.
-HF_HOME     ?= $(HOME)/.cache/huggingface
+# $(MODELS) with `hf download --local-dir`. On the big partition beside them, and
+# declared only here: shell.nix used to export it too, which silently beat this
+# `?=` and had the checkpoints downloaded into two caches.
+HF_HOME     ?= $(MODELS)/.cache/huggingface
 
 # -- The box ---------------------------------------------------------------------------
 PORT        ?= 8088
@@ -167,10 +169,13 @@ ready:
 	@echo "=== can this box load the preset ==="
 	@printf '  display on this card: '; nvidia-smi --query-gpu=display_active --format=csv,noheader
 	@nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader | sed 's/^/  VRAM now: /'
-	@echo "  Measured: 10,923 MiB of weights and buffers, plus KV at 18.0 KiB/token"
-	@echo "  (q4_0) or 34.1 KiB/token (q8_0). With a display on this card that leaves"
-	@echo "  room for ~196k at q4_0 or ~104k at q8_0; with the display on the iGPU,"
-	@echo "  ~247k and ~131k. The preset asks for 128k at q4_0, so it fits either way."
+	@echo "  Measured: KV costs 18.0 KiB/token at q4_0, 34.1 at q8_0. Weights and"
+	@echo "  buffers were 10,923 MiB just after load and 11,449 after sustained use;"
+	@echo "  the budget below uses the larger, since an optimistic figure fails a load."
+	@echo "  Display on this card: room for ~169k at q4_0 or ~90k at q8_0. Display on"
+	@echo "  the iGPU: ~217k and ~115k. The preset asks 128k at q4_0 -- fits either"
+	@echo "  way. 128k at q8_0 does not fit at all, and 112k at q8_0 clears by 15 MiB,"
+	@echo "  which is not a margin."
 	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
 	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make model)"; fi; \
 	done

@@ -18,8 +18,8 @@ Checked against upstream before anything ran (2026-10-20), then measured on the 
 | Reasoning effort defaults to xhigh | **Confirmed.** `low`, `medium`, `xhigh` only; xhigh is the default |
 | Effort is a usable per-task dial | **Not as shipped.** Nothing in Hermes can set it; hence `server.py` |
 | Skip the vision projector | **Nothing to skip.** The base model is multimodal, but this GGUF repo ships no mmproj, so it is text-only already |
-| Largest context ~110K at q8_0 | **Now worth trying.** See the measurement below: q4_0 at the full 128k left more room than predicted |
-| ~128K at q4_0 | **Measured.** `n_ctx_slot = 131072` initialised; the orchestrator holds 13,232 MiB of 16,303 |
+| Largest context ~110K at q8_0 | **No.** It clears by 15 MiB once the footprint after sustained use is used instead of the one just after load — not a margin. Max safe q8_0 is ~90k with a display on this card, ~115k without |
+| ~128K at q4_0 | **Measured and comfortable.** `n_ctx_slot = 131072` initialised; KV is 2,309 MiB and the whole process 13,232–13,758 MiB of 16,303 |
 | Monitor on the iGPU frees ~0.9 GB | **Frees it, but is not required.** The preset loaded with `display_active: Enabled` and the display using about 896 MiB. Moving it buys headroom for q8_0, it is not a precondition |
 | The pinned llama.cpp takes the preset's flags | **Confirmed.** `--spec-type` lists `draft-mtp`; `--reasoning-effort`, `--spec-draft-n-max` and `--spec-draft-model` all present |
 | `minimal`/`high`/`max` are a trap | **Confirmed from the other side.** llama.cpp's own `--help` advertises all six levels, so it will accept what Qwen's template rejects |
@@ -85,7 +85,15 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
   1,673 MiB where the preset's comment predicted 2,308 of KV alone, so the estimate
   was pessimistic.
 - **The KV figure cannot be read from the log.** This image's `srv` log level never
-  prints the `KV self size` lines, so the only handle on it is the `nvidia-smi` delta.
+  prints the `KV self size` lines — confirmed by loading the model CPU-only and reading
+  the whole output — so the handle on it is a delta. Measured by loading CPU-only at two
+  context sizes, where KV is the only thing that changes: **18,472 B/token at q4_0 and
+  34,881 at q8_0**, both within 0.2% of
+  `2 × 4 KV heads × 256 head_dim × 16 full-attention layers`.
+- **The non-KV footprint moves, so budget from the larger.** 10,923 MiB just after load,
+  11,449 MiB after sustained generation. Using the larger: with a display on this card
+  there is room for ~169k at q4_0 or ~90k at q8_0; with the display on the iGPU, ~217k
+  and ~115k. An optimistic figure here does not cost accuracy, it fails a load.
 
 **Auto mode works, and the ordering separates.** Two turns through the shim:
 

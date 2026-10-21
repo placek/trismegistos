@@ -36,10 +36,11 @@ pkgs.mkShell {
   ];
 
   shellHook = ''
-    # Keep the Hugging Face cache beside the models, on the big partition,
-    # rather than under $HOME on root. /srv/data/models/.cache already exists.
     export MODELS=''${MODELS:-/srv/data/models}
-    export HF_HOME=''${HF_HOME:-$MODELS/.cache/huggingface}
+    # HF_HOME is deliberately NOT exported here. It used to be, and the Makefile's
+    # `HF_HOME ?=` could never win against an environment variable, so the effort
+    # unit baked this shell's value while the Makefile documented another -- and
+    # Laya's checkpoints ended up downloaded into both caches. The Makefile owns it.
 
     # PyPI wheels are manylinux binaries that dlopen a libstdc++ the loader cannot
     # find on NixOS: torch in effort/.venv dies with
