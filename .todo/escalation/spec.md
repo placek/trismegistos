@@ -70,6 +70,42 @@ Outstanding, all of it needing a live TUI session:
    `p_beyond`, `dirty` and the gate's answer.
 4. `/routing-mode local`, then confirm a proposal refuses before Laya is asked.
 
+## Verified against the real gate (headless, 2026-10-21)
+
+Driven outside the TUI with the real `request_tool_approval` and the real `/judge`, with
+`bin` pointed at a fake `claude` so no quota could be spent either way:
+
+- **Fail-closed is real, not assumed.** With no interactive context the gate logged
+  *"no interactive user/gateway present; BLOCKED (fail-closed)"*, `escalate` returned
+  `refused`, and the fake binary was invoked **zero** times. So the failure mode when the
+  gate cannot reach anyone is "escalation never works", not "escalation runs unasked".
+- **The prompt renders, from a plugin tool, in a synchronous handler.** With
+  `HERMES_INTERACTIVE=1` the CLI gate drew its card:
+
+      ⚠️  DANGEROUS COMMAND: Run Claude Code on the Max subscription for ticket
+      .todo/f/01-trivial.md, which the local model already failed. It gets an
+      unsandboxed shell in that checkout. Laya puts P(beyond the local model) at
+      0.55, at or above the 0.50 threshold. The checkout has 1 uncommitted
+      change(s) it may edit on top of. Failing check: FAILED tests/test_x.py::test_y
+          <escalate> (plugin approval rule)
+          [o]nce  |  [s]ession  |  [a]lways  |  [d]eny
+
+  All four pieces of consent information are there: which ticket, that the shell is
+  unsandboxed, Laya's number against its threshold, and the dirty-tree count. With no TTY
+  it took the default — **deny** — and again nothing ran.
+- **The rule_key is per-ticket**, as intended: `plugin_rule:escalate:.todo/f/01-trivial.md`.
+  One `[a]lways` cannot blanket-authorise every future escalation.
+- **`/routing-mode local` refuses before Laya is asked** — the decision line for that run
+  has `p_beyond: null`, which is the proof it was never consulted.
+- **The decision log records what it should**: `p_beyond` 0.548, `threshold` 0.5, `dirty` 1,
+  and the commit sha.
+
+**What this does not prove.** This reached the *CLI* prompt renderer. The profile runs
+`display.interface: tui`, which routes through `tui_gateway`, and whether that sets the
+approval callback on the thread that later dispatches a plugin tool is still untested. The
+probe (`plugins/trismegistos/probe/`) answers that in one session, and it is now a
+low-stakes confirmation rather than the thing the design rests on.
+
 ## Further notes
 
 The one thing the first real limit hit buys is the wording: `LIMIT_PATTERN` and the reset
