@@ -34,6 +34,7 @@ import errno
 import json
 import os
 import sys
+import threading
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -59,16 +60,23 @@ if MODE not in LEVELS and MODE != "auto":
     raise SystemExit(f"EFFORT={MODE!r}: expected auto or one of {', '.join(LEVELS)}")
 
 _judge = None
+_judge_lock = threading.Lock()
 
 
 def judge():
     """The one Laya instance, built on first use. Deferred so the fixed effort modes
-    never need torch, and so a shim started without the venv still proxies."""
+    never need torch, and so a shim started without the venv still proxies.
+
+    Locked because this is a ThreadingHTTPServer: an unguarded check-then-set lets two
+    requests arriving together each build a Router, and a second 421M model is both 2.4 GB
+    of RAM and a second ~16 s cold load while the orchestrator waits.
+    """
     global _judge
-    if _judge is None:
-        from laya_judge import LayaJudge
-        _judge = LayaJudge()
-    return _judge
+    with _judge_lock:
+        if _judge is None:
+            from laya_judge import LayaJudge
+            _judge = LayaJudge()
+        return _judge
 
 
 def effort_for(body: dict) -> tuple[str, str]:

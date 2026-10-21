@@ -14,6 +14,12 @@ WorkingDirectory=@REPO@
 # auto: Laya judges each turn and picks medium or xhigh. Override to a fixed
 # level with `systemctl --user edit trismegistos-effort` to A/B by hand.
 Environment=EFFORT=auto
+# The two Laya thresholds, written out rather than left to laya_judge.py's defaults: both
+# are guesses until the logs say otherwise, and a guess you cannot see is one you will not
+# revisit. HARD_THRESHOLD picks medium or xhigh per turn; BEYOND_THRESHOLD advises on
+# escalation. Read effort/README.md and the decision log before moving either.
+Environment=HARD_THRESHOLD=0.5
+Environment=BEYOND_THRESHOLD=0.5
 Environment=EFFORT_PORT=@EFFORT_PORT@
 Environment=LLAMA_URL=http://127.0.0.1:@PORT@
 Environment=HF_HOME=@HF_HOME@

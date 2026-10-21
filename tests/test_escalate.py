@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from escalate import judge, lockout, log, runner, settings, tool
+from escalate import judge, lockout, log, runlock, runner, settings, tool
 
 # Stands in for `claude`. Logs argv and the environment keys under test, then prints a
 # BANNER LINE before the result JSON, so parse()'s reverse scan is exercised by every test
@@ -504,3 +504,60 @@ def test_status_reports_the_lockout(world):
     lockout.write(lockout.Lockout(time.time() + 3600, "stated", "raw"))
     out = json.loads(esc.status({}, session_id="s1"))
     assert out["locked_out"] is True and out["until"] and out["reset_source"] == "stated"
+
+
+# -- one run at a time, across processes ---------------------------------------------
+
+def test_a_second_escalation_while_one_is_in_flight_is_refused(world):
+    # A live holder: this very process, which is certainly alive.
+    assert runlock.acquire("other-ticket") is None
+    out = call(escalator(world), world)
+    assert out["status"] == "in_flight" and "other-ticket" in out["holder"]
+    assert runs(world) == [], "two claude processes in one checkout is the failure this prevents"
+    assert [l["decision"] for l in lines(world)] == ["in_flight"]
+
+
+def test_a_stale_lock_is_taken_over(world):
+    p = runlock.path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # A pid that cannot be running: a crashed holder must not wedge the rung forever.
+    p.write_text(json.dumps({"pid": 2 ** 22, "ticket": "crashed", "started_at": time.time()}))
+    assert call(escalator(world), world)["status"] == "ran"
+
+
+def test_an_unparseable_lock_is_taken_over(world):
+    p = runlock.path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("{not json")
+    assert call(escalator(world), world)["status"] == "ran"
+
+
+@pytest.mark.parametrize("setup", ["refused", "ran", "failed_to_start"])
+def test_the_lock_is_released_on_every_path(world, setup):
+    esc = escalator(world, approve=setup != "refused")
+    if setup == "failed_to_start":
+        world["cfg"]["bin"] = str(world["tmp"] / "no-such-binary")
+    call(esc, world)
+    # Held after returning means the next escalation refuses forever.
+    assert runlock.acquire("probe") is None, f"{setup} left the lock held"
+
+
+# -- what the human is shown ---------------------------------------------------------
+
+def test_a_dirty_tree_is_named_in_the_approval_prompt(world):
+    import subprocess
+    repo = world["repo"]
+    for argv in (("init", "-q"), ("add", "."),
+                 ("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")):
+        subprocess.run(["git", "-C", str(repo), *argv], check=True, capture_output=True)
+    (repo / "dirty.py").write_text("x = 1\n")        # untracked, so porcelain reports it
+
+    seen = {}
+    esc = tool.Escalator(approver=lambda n, reason, rule_key: seen.update(reason=reason)
+                         or {"allowed": False},
+                         judger=lambda *a, **k: judge.Verdict(0.7, 0.5, True))
+    call(esc, world)
+    # Hermes' checkpoints do not cover a subprocess's edits, so this is the moment to know.
+    assert "uncommitted change" in seen["reason"]
+    assert "unsandboxed shell" in seen["reason"], "the widest risk here is not the quota"
+    assert lines(world)[0]["dirty"] >= 1 and lines(world)[0]["commit_sha"]

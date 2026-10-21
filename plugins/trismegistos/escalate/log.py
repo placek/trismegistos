@@ -19,8 +19,8 @@ from . import settings
 # Every exit path writes exactly one line, including the refusals and the failures to
 # start. The stack this replaces wrote nothing when the backend raised, so "the claude
 # binary is not installed" left no trace at all.
-DECISIONS = ("off", "disabled_mode", "bad_input", "locked_out", "refused", "blocked_no_human",
-             "failed_to_start", "ran")
+DECISIONS = ("off", "disabled_mode", "bad_input", "locked_out", "in_flight", "refused",
+             "blocked_no_human", "failed_to_start", "ran")
 
 
 def path() -> Path:

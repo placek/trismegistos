@@ -35,6 +35,7 @@ a proposal.
 from __future__ import annotations
 
 import os
+import threading
 
 # Described outcomes, not the bare words: decision models of this family score described
 # options markedly better: 0.805 against 0.652 on the one published ablation of exactly
@@ -88,6 +89,13 @@ class LayaJudge:
         # preload: a cold build is seconds, and with max_loaded=1 a switch costs a 7.4s
         # median reload on CPU. The orchestrator is waiting on every one of these.
         self.router = Router(preload=True, device="cpu")
+        # One forward pass at a time. The shim serves /judge and the effort path from
+        # different threads, so without this a task-scoped question and a per-turn one can
+        # enter predict() together on the same Router -- and nothing documents it as
+        # thread-safe. A judge call is 200-460 ms; serialising them costs less than finding
+        # out the hard way. (The deleted Julia-1 server took the same lock, for the same
+        # reason, in julia/server.py.)
+        self._lock = threading.Lock()
 
     def ask(self, name: str, state: str) -> float:
         """P(true) for one named question.
@@ -99,8 +107,9 @@ class LayaJudge:
         """
         if name not in QUESTIONS:
             raise KeyError(f"no such question: {name!r}; have {', '.join(sorted(QUESTIONS))}")
-        result = self.router.predict(state.strip()[-TAIL_CHARS:], {name: QUESTIONS[name]},
-                                     model=CHECKPOINT)
+        with self._lock:
+            result = self.router.predict(state.strip()[-TAIL_CHARS:], {name: QUESTIONS[name]},
+                                         model=CHECKPOINT)
         return float(result["answers"][name]["noul"])
 
     def state(self, messages) -> str:

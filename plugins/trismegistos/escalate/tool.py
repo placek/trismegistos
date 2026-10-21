@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import judge, lockout, log, runner, settings
+from . import judge, lockout, log, runlock, runner, settings
 
 MODES = ("local", "auto", "claude")
 
@@ -198,14 +198,35 @@ class Escalator:
                           "next": f"Claude Code is rate-limited until {until}. Tell the user, and "
                                   "continue locally or stop — calling again before then refuses."})
 
+        # The lock is taken before the gate, not just around the run: a second session
+        # should not be proposing the same escalation while this one waits on an answer.
+        # Everything from here is wrapped so no exit path leaves it held.
+        held = runlock.acquire(str(rel))
+        if held is not None:
+            log.append("in_flight", **common, ticket=str(rel), holder=held.waiting())
+            return _json({"status": "in_flight", "holder": held.waiting(),
+                          "next": "An escalated run is already in flight, in this session or "
+                                  "another. Two claude processes in one checkout turn a "
+                                  "half-applied change into an unreadable one. Wait for it, or "
+                                  "tell the user what is running."})
+        try:
+            return self._propose_and_run(cfg, args, kwargs, common, mode, now,
+                                         workdir, ticket, rel, failure)
+        finally:
+            runlock.release()
+
+    def _propose_and_run(self, cfg, args, kwargs, common, mode, now,
+                         workdir: Path, ticket: Path, rel: Path, failure: str) -> str:
+        sha, dirty = runner.git_state(workdir)
         state = self._judge_state(cfg, ticket, failure)
         verdict = judge.Verdict(None, None, None, "skipped: this session is in /routing-mode claude") \
             if mode == "claude" else self._judge(cfg, "beyond_local", state)
 
-        approved, gate = self._ask_user(cfg, rel, verdict, failure, args)
+        approved, gate = self._ask_user(cfg, rel, verdict, failure, dirty)
         row = {**common, "ticket": str(rel), "workdir": str(workdir),
                "p_beyond": verdict.p, "threshold": verdict.threshold,
-               "judge_error": verdict.error, "gate": gate.get("reason") or gate.get("action")}
+               "judge_error": verdict.error, "commit_sha": sha, "dirty": dirty,
+               "gate": gate.get("reason") or gate.get("action")}
         if not approved:
             decision = "blocked_no_human" if gate.get("blocked_no_human") else "refused"
             log.append(decision, **row)
@@ -265,13 +286,19 @@ class Escalator:
         return f"{head}\n\n--- the local attempt failed its acceptance check: ---\n{tail}"
 
     def _ask_user(self, cfg: dict, rel: Path, verdict: judge.Verdict, failure: str,
-                  args: Dict[str, Any]) -> tuple:
+                  dirty: Optional[int]) -> tuple:
         """Put it to the user. The reason names the ticket, because the gate remembers an
         [a]lways answer per rule_key — a constant key would let one "always" disable
         confirmation for every future escalation."""
+        last = failure.strip().splitlines()[-1][:160] if failure.strip() else "(none)"
+        # The dirty count belongs in the prompt, not only the log. Hermes' checkpoints
+        # cover edits Hermes makes and not a subprocess's, so "this run is about to work on
+        # top of uncommitted changes" is something to know at the moment of consent.
+        tree = (f" The checkout has {dirty} uncommitted change(s) it may edit on top of."
+                if dirty else "")
         reason = (f"Run Claude Code on the Max subscription for ticket {rel}, which the local "
-                  f"model already failed. {verdict.sentence()} "
-                  f"Failing check: {failure.strip().splitlines()[-1][:160] if failure.strip() else '(none)'}")
+                  f"model already failed. It gets an unsandboxed shell in that checkout. "
+                  f"{verdict.sentence()}{tree} Failing check: {last}")
         try:
             gate = self._approve("escalate", reason, f"escalate:{rel}")
         except Exception as exc:  # noqa: BLE001 - a broken gate must not become an escalation

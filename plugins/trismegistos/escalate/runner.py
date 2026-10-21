@@ -201,6 +201,25 @@ def check_ticket(ticket_str: str, workdir: Path) -> Path:
     return path
 
 
+def git_state(workdir: Path) -> tuple:
+    """``(commit_sha, dirty_file_count)`` for the checkout, or ``(None, None)``.
+
+    The dirty count is for the approval prompt. Hermes' own checkpoints cover edits Hermes
+    makes; they do not cover a subprocess's, so an escalated run editing a tree that
+    already has uncommitted work is exactly the thing a person should know before saying
+    yes -- and exactly the thing they cannot see from the tool call.
+    """
+    def git(*argv: str) -> str:
+        return subprocess.run(["git", "-C", str(workdir), *argv], capture_output=True,
+                              text=True, timeout=15, check=True).stdout
+    try:
+        sha = git("rev-parse", "HEAD").strip()[:12]
+        dirty = len([l for l in git("status", "--porcelain").splitlines() if l.strip()])
+        return sha, dirty
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+
+
 def command(cfg: dict, brief: str, max_turns: Optional[int] = None) -> List[str]:
     """``claude -p``, with the turn cap clamped.
 
