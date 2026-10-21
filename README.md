@@ -200,9 +200,12 @@ profile moves, or point that service at this repo's venv
 
 `trismegistos` (installed in `~/.local/bin`) is the whole entry point; `make tui`
 just execs it, so it only works from this checkout while the command works
-anywhere. There is one agent with one long-lived container, and the whole projects
-tree is bind-mounted at the same path it has on the host, so a session can work on
-any project no matter where it started — `graft_wire` and `escalate` scope
+anywhere. `trismegistos desktop` opens the Electron front end instead of the
+TUI, and `make desktop` is the same alias for it.
+
+There is one agent with one long-lived container, and the whole projects tree is
+bind-mounted at the same path it has on the host, so a session can work on any
+project no matter where it started — `graft_wire` and `escalate` scope
 themselves to that tree, not to the launch directory.
 
 What the launch directory decides is where the agent *starts*:
@@ -479,7 +482,7 @@ make effort-verify  measure what effort/README.md claims
 make check          the installed stack is wired: profile, plugins, host tools, router, the dial
 make check-offline  the same without the router and the shim
 make tui            open the agent (same as `trismegistos`)
-make desktop        build and launch the Electron desktop app (needs the nix shell)
+make desktop        the Electron desktop app (alias for `trismegistos desktop`)
 make test           unit tests, no Hermes needed
 make bump [REV=…]   move Hermes, kept only if `make check` passes
 make pin-llama      pin a new llama.cpp image digest
@@ -536,8 +539,9 @@ Invoke any of them as `/<name>`.
 | `make check` says the orchestrator's slot context differs from `context_length` | the preset and `config.yaml` disagree, or `parallel` split the context; `make test` names which |
 | delegated tasks are much slower than before | expected: the `coder` rung is the 8B-active orchestrator model, not a 3B-active coder; `make logs` shows how many expert layers `--fit` kept on the GPU |
 | Claude Code is skipped although its limit has reset | the lockout came from the fallback or a misread reset; see [handle a Claude Code limit](#handle-a-claude-code-limit) |
-| `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | electron-builder packaged a prebuilt, generic-FHS Electron, and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path (nix-ld resolves the *interpreter*, which is why the error names a library). Use `make desktop`, which hands over the set in `shell.nix`; the desktop entry `hermes desktop` installs does not and cannot work |
-| the desktop app starts, then logs `Could not dlopen native EGL: libEGL.so.1` | the same cause one layer down: ANGLE dlopens EGL at runtime, so it never appears in `ldd`. `libglvnd` covers it and `make desktop` includes it |
+| `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | the wrapper was generated outside the nix shell, so it baked no library path: `direnv allow && make wrapper`. electron-builder packages a prebuilt, generic-FHS Electron and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path — nix-ld resolves the *interpreter*, which is why the error names a library and not the loader. The wrapper hands them over for the `desktop` subcommand only |
+| the **menu entry** for Hermes Desktop does nothing | `hermes desktop` installs `~/.local/share/applications/hermes.desktop` with `Exec=` pointing at the pm venv's `hermes`, which bypasses the wrapper: no libraries, no `HERMES_HOME`, no `.env`. Point its `Exec=` at `~/.local/bin/trismegistos desktop`; note that `hermes desktop` rewrites the file on every launch |
+| the desktop app starts, then logs `Could not dlopen native EGL: libEGL.so.1` | the same cause one layer down: ANGLE dlopens EGL at runtime, so it never appears in `ldd`. `libglvnd` covers it, and the wrapper includes it |
 | a skill does not show up in `trismegistos skills list` | a symlink inside `skills/`, a `name` that differs from its directory, or invalid frontmatter; see `AGENTS.md` |
 | `graft_wire` says `skipped — uncommitted changes in files graft writes` | commit or stash those files (`AGENTS.md`, `.mcp.json`, `.gitignore`, `.claude/…`), then call it again |
 | `graft_wire` says `failed` | the reason names the step (`init`, `build`, or the commit, e.g. a pre-commit hook); fix it and restart Hermes, since a root that failed once is not retried in that process |

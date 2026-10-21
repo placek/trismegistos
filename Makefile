@@ -216,23 +216,18 @@ effort-run: $(EFFORT_STAMP)
 	    $(EFFORT_VENV)/bin/python effort/server.py
 
 
-# The Electron desktop app, as an alternative front end to `make tui`. Two steps on
-# purpose: the build runs npm and node, which are nix binaries carrying their own
-# RPATH, so it must NOT see TRISMEGISTOS_ELECTRON_LIBS; the launch is the prebuilt
-# Electron, which cannot start without it. See shell.nix for why those libraries are
-# needed at all.
+# The Electron desktop app, as an alternative front end to `make tui`, and like `tui`
+# only an alias: `trismegistos desktop` is the real entry point and carries the fix
+# itself, because that is the command anyone actually types. The wrapper hands the
+# prebuilt Electron the libraries NixOS does not give it; see bin/trismegistos.in and
+# shell.nix for why they are needed at all.
 #
-# Launching from the desktop entry `hermes desktop` installs will NOT work: its Exec
-# names the pm venv's hermes directly, so it gets neither these libraries nor the
-# wrapper's HERMES_HOME and .env. Use this target, or point that entry at it.
+# The desktop entry `hermes desktop` installs still will NOT work: its Exec names the
+# pm venv's hermes directly, so it bypasses the wrapper and gets neither those
+# libraries nor HERMES_HOME and .env. Point its Exec at $(WRAPPER) if you want the
+# menu item.
 desktop: $(WRAPPER)
-	@test -n "$${TRISMEGISTOS_ELECTRON_LIBS:-}" || { \
-	    echo "TRISMEGISTOS_ELECTRON_LIBS is unset: run make inside the nix shell"; \
-	    echo "(direnv allow, or nix-shell), or Electron dies on libnspr4.so."; exit 2; }
-	$(WRAPPER) desktop --build-only
-	LD_LIBRARY_PATH=$$TRISMEGISTOS_ELECTRON_LIBS \
-	    GSETTINGS_SCHEMA_DIR=$$TRISMEGISTOS_ELECTRON_SCHEMAS \
-	    $(WRAPPER) desktop --skip-build
+	@exec $(WRAPPER) desktop
 
 
 # ======================================================================================
@@ -415,5 +410,7 @@ wrapper: $(WRAPPER)
 
 $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
 	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' \
-	    -e 's|@PROJECTS@|$(PROJECTS)|g' $< > $@
+	    -e 's|@PROJECTS@|$(PROJECTS)|g' \
+	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
+	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
 	chmod +x $@

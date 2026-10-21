@@ -37,4 +37,25 @@ case "$workdir" in
     *) workdir="@PROJECTS@" ;;
 esac
 export TERMINAL_CWD="$workdir"
+
+# `desktop` only. electron-builder packages a prebuilt, generic-FHS Electron that
+# finds none of its 26 GTK/NSS/X11 libraries on NixOS and dies on libnspr4.so; ANGLE
+# then dlopens libEGL.so.1, which no linker check can predict. shell.nix owns both
+# paths and `make install` bakes them in here — the same bargain the effort unit makes
+# for torch, with the same consequence: after a nixpkgs update, `make wrapper` re-bakes
+# them.
+#
+# Scoped to this one subcommand rather than exported for every run: a TUI session
+# spawns docker, python and graft, and none of them asked for these libraries. Verified
+# harmless for node/npm/uv/python either way, so the build step can see them too.
+if [ "${1:-}" = "desktop" ]; then
+    if [ -z "@ELECTRON_LIBS@" ]; then
+        echo "trismegistos: the desktop app needs the library set from shell.nix, and this" >&2
+        echo "wrapper was generated without it (make install ran outside the nix shell)." >&2
+        echo "Fix with:  direnv allow && make wrapper" >&2
+        exit 2
+    fi
+    export LD_LIBRARY_PATH="@ELECTRON_LIBS@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export GSETTINGS_SCHEMA_DIR="@ELECTRON_SCHEMAS@"
+fi
 exec "@PREFIX@/hermes/.venv/bin/hermes" "$@"

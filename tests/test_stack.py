@@ -290,15 +290,18 @@ def test_the_desktop_target_hands_electron_its_libraries():
     for pkg in ("libglvnd", "libgbm", "nspr", "nss", "gtk3", "libdrm", "libxkbcommon"):
         assert pkg in listed, f"{pkg} missing from the electron library set: {sorted(listed)}"
 
+    # The wrapper carries it, not `make desktop`: `trismegistos desktop` is what anyone
+    # actually types, and the desktop entry Hermes installs calls a bare hermes too.
+    template = (ROOT / "bin" / "trismegistos.in").read_text()
+    assert '[ "${1:-}" = "desktop" ]' in template, \
+        "the wrapper must set the library path for the desktop subcommand"
+    assert "@ELECTRON_LIBS@" in template and "@ELECTRON_SCHEMAS@" in template
+    assert "export LD_LIBRARY_PATH=" in template and "export GSETTINGS_SCHEMA_DIR=" in template
+    assert "exit 2" in template, "refuse when generated without the paths, do not launch"
+    # Scoped to that subcommand: a TUI session spawns docker, python and graft.
+    guarded = template.split('= "desktop" ]', 1)[1].split("\nfi\n", 1)[0]
+    assert "LD_LIBRARY_PATH" in guarded, "the export must sit inside the desktop guard"
+
     makefile = (ROOT / "Makefile").read_text()
-    target = makefile.split("\ndesktop:", 1)
-    assert len(target) == 2, "no `desktop` target"
-    body = target[1].split("\n\n\n", 1)[0]
-    assert "TRISMEGISTOS_ELECTRON_LIBS" in body and "LD_LIBRARY_PATH" in body
-    assert "GSETTINGS_SCHEMA_DIR" in body
-    assert "exit 2" in body, "must refuse outside the nix shell, not launch and fail"
-    # The build runs npm/node, which are nix binaries carrying their own RPATH: handing
-    # them this library set is what the split into --build-only and --skip-build avoids.
-    build, _, launch = body.partition("LD_LIBRARY_PATH")
-    assert "--build-only" in build, "build must happen before, and without, the libraries"
-    assert "--skip-build" in launch, "the launch must not rebuild inside that environment"
+    for placeholder in ("@ELECTRON_LIBS@", "@ELECTRON_SCHEMAS@"):
+        assert f"s|{placeholder}|" in makefile, f"the wrapper rule must substitute {placeholder}"
