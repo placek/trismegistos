@@ -23,6 +23,8 @@ PLACEMENT = {
     "override-tensor", "ot",
     "tensor-split", "ts", "LLAMA_ARG_TENSOR_SPLIT",
 }
+# Local plugins that must be enabled for the stack to work as documented.
+REQUIRED_PLUGINS = ("trismegistos/graft",)
 # Preset-only keys: the router consumes them and does not echo them back as options.
 PRESET_ONLY = {"load-on-startup"}
 DEFAULTS_SECTION = "*"
@@ -123,6 +125,37 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None) 
         if f":{effort_port}" not in url:
             found.append(f"{url} does not point at the effort shim on port {effort_port}: the reasoning "
                          "effort would be the preset's server-wide default and Laya would never be asked")
+
+    # The escalation gate rests on approvals being on. approvals.mode: off makes
+    # request_tool_approval auto-approve every run (tools/approval.py), so Claude Code
+    # would spend quota with nobody asked -- which is the whole point of the tool. An
+    # absent block is fine: Hermes defaults to manual.
+    approvals = config.get("approvals") or {}
+    if str(approvals.get("mode") or "").strip().lower() == "off":
+        found.append("approvals.mode is off, so the escalation gate auto-approves every Claude Code "
+                     "run without asking: escalate exists to put that decision to a human")
+
+    # A plugin on disk but absent from plugins.enabled loads nothing and says nothing.
+    # trismegistos/escalate joins this list when it is enabled; it is deliberately absent
+    # while the approval gate it depends on is unverified.
+    enabled = set((config.get("plugins") or {}).get("enabled") or [])
+    for plugin in REQUIRED_PLUGINS:
+        if plugin not in enabled:
+            found.append(f"{plugin} is not in plugins.enabled, so none of its tools are registered")
+
+    # config.yaml's own comment calls this load-bearing: a recall miss on `delegate` means
+    # big work done inline, and it is now also the only description of how to reach
+    # Claude Code. Nothing else enforces it.
+    if "delegate" not in set((config.get("skills") or {}).get("auto_load") or []):
+        found.append("skills.auto_load does not contain `delegate`: it is the only account of how "
+                     "work is handed to a child or escalated, and a recall miss means neither happens")
+
+    # Both plugins register into the `coding` toolset specifically because focus collapses
+    # the tool list to it. On any other value that reasoning is wrong and the comments lie.
+    context = str(((config.get("agent") or {}).get("coding_context")) or "")
+    if context != "focus":
+        found.append(f"agent.coding_context is {context!r}, not 'focus': the plugins register into "
+                     "the `coding` toolset on the assumption that focus collapses the list to it")
 
     for name in sorted(names):
         opts = effective(presets, name)

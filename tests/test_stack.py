@@ -36,6 +36,9 @@ CONFIG = {
     "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
     "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
     "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
+    "plugins": {"enabled": ["trismegistos/graft"]},
+    "skills": {"auto_load": ["verify", "delegate"]},
+    "agent": {"coding_context": "focus"},
 }
 
 
@@ -126,6 +129,30 @@ def test_hand_placed_layers_would_switch_fit_off(line):
     [msg] = check(in_preset)
     assert "[big]" in msg
     assert check(in_preset.replace("[big]\n", "[big]\nfit = off\n")) == []
+
+
+def test_approvals_off_disables_the_escalation_gate():
+    [msg] = check(config=edited(**{"approvals": {"mode": "off"}}))
+    assert "auto-approves every Claude Code run" in msg
+    # Absent is fine: Hermes defaults to manual.
+    assert check() == []
+
+
+def test_a_required_plugin_missing_from_enabled_is_reported():
+    [msg] = check(config=edited(**{"plugins": {"enabled": []}}))
+    assert "trismegistos/graft is not in plugins.enabled" in msg
+
+
+def test_delegate_must_stay_auto_loaded():
+    [msg] = check(config=edited(**{"skills": {"auto_load": ["verify"]}}))
+    # It is the only account of how work is handed to a child or escalated.
+    assert "auto_load does not contain `delegate`" in msg
+
+
+def test_coding_context_must_be_focus():
+    [msg] = check(config=edited(**{"agent": {"coding_context": "full"}}))
+    # Both plugins register into `coding` because focus collapses the list to it.
+    assert "not 'focus'" in msg
 
 
 def test_keys_the_router_did_not_echo_were_ignored():

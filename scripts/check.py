@@ -23,6 +23,9 @@ import stack  # scripts/stack.py: the settings that must agree between presets a
 
 REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
                     "web/defuddle": {"web_research"}}
+# trismegistos/escalate joins REQUIRED_PLUGINS when it is enabled in config.yaml. It is
+# deliberately absent while the approval gate it depends on is unverified -- stack.py's
+# REQUIRED_PLUGINS carries the same note, and the two must move together.
 # The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
 # config.yaml names only the shim, so the router has to be reached some other way.
 LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
@@ -70,11 +73,14 @@ def check_plugins() -> None:
     from toolsets import get_toolset
 
     coding = set((get_toolset("coding") or {}).get("tools", []))
-    missing = REQUIRED_PLUGINS["trismegistos/graft"] - coding
+    # The union, not one plugin's set: hardcoding graft's left every later plugin's tools
+    # unchecked for exactly the trap this check exists for.
+    wanted = set().union(*(t for k, t in REQUIRED_PLUGINS.items() if k.startswith("trismegistos/")))
+    missing = wanted - coding
     if missing:
         fail(f"coding toolset lacks {sorted(missing)}: under coding_context: focus the agent would not see them")
     else:
-        ok("graft_wire is in the coding toolset (visible under coding_context: focus)")
+        ok(f"{sorted(wanted)} are in the coding toolset (visible under coding_context: focus)")
 
 
 def check_profile() -> None:
@@ -127,6 +133,54 @@ def check_tools() -> None:
             _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
     else:
         fail("docker not on PATH")
+
+
+def check_claude() -> None:
+    """The escalation rung: the binary, the subscription login, and the lockout.
+
+    Offline-safe on purpose -- none of this touches the network, and all of it is the
+    difference between `escalate` working and `escalate` failing at the moment someone
+    is waiting on it.
+    """
+    print("claude code (the escalation rung)")
+    claude = shutil.which("claude")
+    if not claude:
+        fail("claude not on PATH: escalate cannot run (and nothing else will tell you)")
+        return
+    out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30)
+    ok(f"claude: {out.stdout.strip() or claude}")
+
+    # The subscription credential lives here. No login, no rung -- and the failure would
+    # otherwise surface as an opaque run failure after the user approved spending quota.
+    config_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
+    if config_dir.is_dir():
+        creds = config_dir / ".credentials.json"
+        ok(f"claude config dir: {config_dir}" + ("" if creds.exists() else " (no .credentials.json: run `claude` once to log in)"))
+    else:
+        fail(f"{config_dir} does not exist: escalate would run with no subscription login")
+
+    # make check sources the profile .env, so it sees exactly what the agent sees. Any of
+    # these outranks the subscription credential; escalate strips them, but anything else
+    # running claude by hand would be on metered billing.
+    leaked = [v for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+                          "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK")
+              if os.environ.get(v)]
+    if leaked:
+        warn(f"{leaked} set in the environment: escalate strips them, so the Max plan still pays "
+             "for its runs -- but running claude by hand here would be metered API billing")
+
+    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
+    try:
+        from escalate import lockout
+    except ImportError as exc:
+        fail(f"the escalate plugin is not importable: {exc}")
+        return
+    lock = lockout.read()
+    if lock:
+        warn(f"Claude Code is locked out until {lock.until} ({lock.source}): escalate refuses "
+             "until then. The first thing to check when escalation refuses.")
+    else:
+        ok("no limit lockout in force")
 
 
 def _graft_version(where: str, argv: list, want: str) -> None:
@@ -290,6 +344,7 @@ def main() -> int:
     check_profile()
     check_plugins()
     check_tools()
+    check_claude()
     if not args.offline:
         check_llama()
         check_effort()
