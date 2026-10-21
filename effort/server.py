@@ -68,6 +68,7 @@ def effort_for(body: dict) -> tuple[str, str]:
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    _effort = ""        # set per request, reported back as X-Effort
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, fmt % args))
@@ -101,6 +102,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header(k, v)
             if chunked:
                 self.send_header("Transfer-Encoding", "chunked")
+            # The level this request was given. Nothing downstream reads it, but it is the
+            # only way to see from outside that the shim injected anything at all: the
+            # value the caller sent is replaced, so a probe cannot tell by sending one.
+            if self._effort:
+                self.send_header("X-Effort", self._effort)
             self.end_headers()
             while True:
                 chunk = resp.read(8192)
@@ -138,6 +144,7 @@ class Handler(BaseHTTPRequestHandler):
             kwargs = {}
         kwargs["reasoning_effort"] = effort
         body["chat_template_kwargs"] = kwargs
+        self._effort = effort
         sys.stderr.write(f"effort={effort} ({why})\n")
         self._forward(json.dumps(body).encode())
 

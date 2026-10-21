@@ -1,0 +1,8 @@
+name: trismegistos-graft
+version: 0.1.0
+description: "Wires graft into a project and commits only graft's own files: an AGENTS.md section pointing agents at the graft CLI, plus a .mcp.json server, hooks and a skill. Refuses rather than mix its changes with uncommitted work. Settings live in graft.yaml beside config.yaml."
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - graft_wire

@@ -227,13 +227,22 @@ def check_effort() -> None:
         fail(f"{base}/models unreachable ({exc}): systemctl --user start trismegistos-effort")
         return
     ok(f"answering and closing the body; serves {served}")
-    # One token, to prove the injected reasoning_effort reaches the chat template rather than
-    # being passed through and ignored. A level the template rejects is a 500, which is the
-    # evidence: if this succeeds, the dial is a no-op.
+    _check_template_validates()
+    _check_shim_injects(base)
+
+
+def _check_template_validates() -> None:
+    """A level the template rejects must fail. If it succeeds, the template is ignoring
+    reasoning_effort and the whole dial does nothing.
+
+    Probed on llama.cpp directly, never through the shim: the shim replaces whatever the
+    caller put in chat_template_kwargs, which is its entire job, so a bad level sent through
+    it is discarded before the template ever sees it. Probing the shim here reported the
+    dial broken when it was working."""
     body = json.dumps({"model": "orchestrator", "max_tokens": 1,
                        "messages": [{"role": "user", "content": "hi"}],
                        "chat_template_kwargs": {"reasoning_effort": "nonsense"}}).encode()
-    req = urllib.request.Request(base + "/chat/completions", data=body,
+    req = urllib.request.Request(LLAMA_URL.rstrip("/") + "/chat/completions", data=body,
                                  headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=120):
@@ -244,9 +253,34 @@ def check_effort() -> None:
         if "reasoning effort" in detail.lower():
             ok("the chat template reads reasoning_effort (it refused a bad level)")
         else:
-            warn(f"the shim returned {exc.code} for a bad level, but not about the effort: {detail[:160]}")
+            warn(f"llama.cpp returned {exc.code} for a bad level, but not about the effort: "
+                 f"{detail[:160]}")
+    except OSError as exc:
+        fail(f"{LLAMA_URL}/chat/completions failed ({exc})")
+
+
+def _check_shim_injects(base: str) -> None:
+    """One real request through the shim. It reports the level it chose as X-Effort, which is
+    the only external evidence that it injected anything."""
+    body = json.dumps({"model": "orchestrator", "max_tokens": 1,
+                       "messages": [{"role": "user", "content": "hi"}]}).encode()
+    req = urllib.request.Request(base + "/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            level = resp.headers.get("X-Effort")
+            resp.read()
     except OSError as exc:
         fail(f"{base}/chat/completions failed ({exc})")
+        return
+    if level in ("low", "medium", "xhigh"):
+        ok(f"the shim injected reasoning_effort = {level}")
+    elif level:
+        fail(f"the shim chose {level!r}, which Qwen's template rejects: only low, medium and "
+             "xhigh exist, and a bad one fails every request")
+    else:
+        fail("the shim sent no X-Effort header: it is forwarding requests without adding a "
+             "level, so the model runs at the preset's server-wide default")
 
 
 def main() -> int:
