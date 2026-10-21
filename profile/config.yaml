@@ -153,6 +153,102 @@ delegation:
   subagent_auto_approve: false
   inherit_mcp_toolsets: true
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Auxiliary models. Every auxiliary.<task> left unset is provider "auto", and
+# "auto" means the side job runs on the orchestrator: the 27B, through the
+# effort shim, in llama.cpp's ONE slot. A title or a compaction therefore
+# evicts the conversation's KV cache, and the next turn re-reads its whole
+# context. These two tasks are the ones that fire unprompted — nobody asks for
+# a title — so they go off the GPU entirely. Everything else stays "auto".
+#
+# Both pins need OPENROUTER_API_KEY in the profile .env (already set there).
+# Swap either one from the TUI without a restart or an edit here:
+#   `hermes model` → Configure auxiliary models… → Title Gen / Compression
+#   POST /api/model/set {"scope":"auxiliary","task":"title_generation",...}
+auxiliary:
+  # NOT true, deliberately. This reads like a guard on the fallback lane, but
+  # _resolve_openrouter_branch hands an explicitly pinned model to the SAME
+  # gate (agent/auxiliary_client.py:2288), so turning it on would reject both
+  # pins below as non-":free" and skip the task with a warning. Free SKUs also
+  # train on their prompts, and compression ships the whole conversation.
+  free_only: false
+
+  # The IMPLICIT lane only: `or_model = model or cfg_model`, so the pins below
+  # win and this is what an aux task with no model of its own gets. Hermes'
+  # default here is a PAID gemini-flash; a :free SKU means an unpinned task can
+  # never quietly start spending.
+  openrouter_model: nvidia/nemotron-3.5-lightning:free
+
+  # Titles: one call per session, a few hundred tokens in, ~10 out. A 3B dense
+  # micro model — "small and fast" is the entire specification. Measured on
+  # this key: 0.43 s, zero reasoning tokens, $0.0000014 a title, so the free
+  # tier's rate limits and prompt-training policy buy nothing.
+  #
+  # NOT openai/gpt-oss-20b, which was the obvious pick and is wrong: every one
+  # of its endpoints answers 400 "Reasoning is mandatory for this endpoint and
+  # cannot be disabled", and with reasoning forced on, the thinking tokens eat
+  # the title's max_tokens budget and it returns a single letter. Measured, not
+  # reasoned about. liquid/lfm-2.5-2.6b:free refuses on the same grounds.
+  #
+  # The one real weakness here is a single endpoint (Cloudflare), so an outage
+  # takes titles with it — survivable only because model_upgrade_enabled leaves
+  # the derived title standing. Verified alternates, both reasoning-disablable:
+  #   nvidia/nemotron-3.5-lightning:free   3B active, free, 1M ctx, 0.65 s
+  #   inclusionai/ling-3.0-flash           $0.021/M, 262k ctx, 0.82 s
+  title_generation:
+    enabled: true
+    # A model call that fails leaves the instant derived title in place, which
+    # is why a title is the safe place to try an unproven model.
+    model_upgrade_enabled: true
+    provider: openrouter
+    model: ibm-granite/granite-4.0-h-micro
+    # Not prefer_fast_model: that asks the MAIN provider's catalog for a fast
+    # tier, and llama-router publishes exactly one model, named "orchestrator".
+    prefer_fast_model: false
+    # Folded into `reasoning: {enabled: false}` by _get_task_extra_body +
+    # parse_reasoning_effort. gpt-oss thinks before answering unless told not
+    # to, and a title is not worth a reasoning trace.
+    reasoning_effort: none
+    timeout: 20
+    # OpenRouter picks among several hosts for this model; titles want the one
+    # that answers soonest, not the one with the best tokens/s.
+    extra_body:
+      provider:
+        sort: latency
+
+  # Compression: the one aux task that can lose work. It is handed the whole
+  # conversation — up to context_length, 131072 — and its summary is what the
+  # session continues from. Hence 1M context (it can never truncate what it is
+  # summarising), 8B active on input for speed, and $0.049/M in, which puts a
+  # full-context compaction well under a cent. Measured: 0.44 s, zero reasoning
+  # tokens. 38 endpoints serve it and not one is below 1M ctx, so routing
+  # cannot land it on a window too small for the conversation it was handed —
+  # the failure mode that actually matters for this task.
+  #
+  # No fallback_chain on either task, deliberately. It fires only when a client
+  # cannot be BUILT — a dead or capped key — and never on a request-level 4xx
+  # (_try_configured_fallback_for_unavailable_client), and the main-agent model
+  # is already the runtime last resort. A chain here would only insert a free
+  # SKU, and its prompt-training policy, ahead of the local 27B for the one
+  # task that ships the whole conversation. Slower beats leaked.
+  #
+  # Alternates:
+  #   inclusionai/ling-3.0-flash   $0.021/$0.063, 262k ctx, cheaper
+  #   qwen/qwen3.7-flash           $0.03/$0.13, 1M ctx, same family as local
+  compression:
+    provider: openrouter
+    model: deepseek/deepseek-v4.1-flash
+    # Summarising is not reasoning; thinking tokens here are pure latency.
+    reasoning_effort: none
+    # Informational only: Hermes clamps compression to a 300 s floor
+    # (_COMPRESSION_TIMEOUT_FLOOR_SECONDS), so a lower value here cannot make a
+    # stuck compaction fail sooner.
+    timeout: 120
+    # 131k of input in one request: prefer the host that can actually chew it.
+    extra_body:
+      provider:
+        sort: throughput
+
 skills:
   # This profile's skills/ dir is a symlink to this repo's skills/, so the
   # repo IS the local skill tier: every skill is a /slash command, and the
