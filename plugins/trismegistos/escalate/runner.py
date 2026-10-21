@@ -30,9 +30,15 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 # What Claude Code prints when a subscription limit is used up. Deliberately broad: a false
 # positive only locks Claude Code out briefly, a miss fails every task until the reset.
+# Note what is NOT here: a bare "resets at/in". The recovered pattern included it, and
+# because parse() matches against the model's own final message, any failed run whose
+# report happened to contain "resets in" locked the rung out for up to eight days. That was
+# survivable when there were other rungs to fall to; with one rung a false positive is the
+# expensive direction. Detecting a limit and reading when it resets are separate jobs:
+# this decides the former, reset_time the latter.
 LIMIT_PATTERN = re.compile(
     r"(usage|rate|weekly|session)[ -]limit|limit (reached|exceeded|hit)|out of (extra )?usage|"
-    r"hit your (\w+ )?limit|resets? (at|on|in) ",
+    r"hit your (\w+ )?limit",
     re.IGNORECASE,
 )
 
@@ -57,10 +63,24 @@ _ABSOLUTE = re.compile(
 _TZ_IN_TEXT = re.compile(r"\((UTC|[A-Za-z]+(?:/[A-Za-z0-9_+-]+)+)\)")
 _MAX_LOCKOUT_S = 8 * 24 * 3600
 
-# Variables that would silently switch the Max path to pay-per-token API billing or to
-# another endpoint. Stripped on every run. CLAUDE_CONFIG_DIR and HOME are deliberately
-# NOT in here: the Max login lives in that directory, and stripping it was a bug once.
-_AUTH_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
+# Everything that outranks the /login subscription credential in Claude Code's auth
+# precedence. The stack this recovers stripped only the first three, which does not
+# enforce "the Max plan is what pays" -- a Bedrock or Vertex flag, an OAuth token or a
+# federation id in the environment would all have won instead.
+#
+# A denylist cannot be complete, so `deny_env_extra` in escalate.yaml exists to add to it
+# without a code change. An allowlist would be stronger but risks breaking auth in ways
+# that cannot be tested without spending real quota.
+#
+# HOME is deliberately NOT here, and neither is CLAUDE_CONFIG_DIR: the subscription
+# credential lives in ~/.claude/.credentials.json, reached through HOME when
+# CLAUDE_CONFIG_DIR is unset (it is unset on this box). Stripping either was a bug once.
+_AUTH_VARS = (
+    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_PROFILE",
+    "ANTHROPIC_FEDERATION_RULE_ID", "ANTHROPIC_ORGANIZATION_ID",
+    "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+)
 
 
 class EscalateError(RuntimeError):
@@ -145,6 +165,7 @@ class RunResult:
     session_id: Optional[str]
     result: str
     exit_code: int
+    subtype: Optional[str] = None
 
     def as_dict(self, result_chars: int) -> dict:
         d = asdict(self)
@@ -194,17 +215,20 @@ def command(cfg: dict, brief: str, max_turns: Optional[int] = None) -> List[str]
            "--allowedTools", ",".join(cfg["allowed_tools"])]
     if cfg.get("permission_mode"):
         cmd += ["--permission-mode", str(cfg["permission_mode"])]
+    if cfg.get("max_budget_usd"):
+        cmd += ["--max-budget-usd", str(cfg["max_budget_usd"])]
     return cmd
 
 
-def environment(base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+def environment(base: Optional[Dict[str, str]] = None, extra=()) -> Dict[str, str]:
     """The child's environment with the API-billing switches removed.
 
     This is the one guard that makes it structurally impossible for a Max-subscription run
     to fall through to metered per-token billing or a different endpoint.
     """
     env = dict(base if base is not None else os.environ)
-    return {k: v for k, v in env.items() if k not in _AUTH_VARS}
+    deny = set(_AUTH_VARS) | {str(k) for k in (extra or ())}
+    return {k: v for k, v in env.items() if k not in deny}
 
 
 def parse(stdout: str, stderr: str, exit_code: int, duration_s: float) -> RunResult:
@@ -215,12 +239,24 @@ def parse(stdout: str, stderr: str, exit_code: int, duration_s: float) -> RunRes
     is an error by definition.
     """
     data: dict = {}
-    for line in reversed(stdout.strip().splitlines()):
-        try:
-            data = json.loads(line)
-            break
-        except ValueError:
-            continue
+    body = stdout.strip()
+    # Whole-body first: whether `--output-format json` emits compact or pretty-printed
+    # JSON on a given version is undocumented, and a reverse LINE scan finds nothing in a
+    # multi-line object -- which would make every run report ok=False with no cost, turns
+    # or session id. Then the line scan, which is what tolerates banner noise before the
+    # envelope.
+    try:
+        whole = json.loads(body)
+        data = whole if isinstance(whole, dict) else {}
+    except ValueError:
+        for line in reversed(body.splitlines()):
+            try:
+                parsed = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(parsed, dict):
+                data = parsed
+                break
     text = str(data.get("result") or "") or (stderr.strip() or stdout.strip())
     is_error = bool(data.get("is_error")) or exit_code != 0 or not data
     limit_hit = is_error and bool(LIMIT_PATTERN.search(f"{text}\n{stderr}"))
@@ -229,6 +265,9 @@ def parse(stdout: str, stderr: str, exit_code: int, duration_s: float) -> RunRes
         cost=float(data.get("total_cost_usd") or 0.0),
         turns=data.get("num_turns"), duration_s=round(duration_s, 1),
         session_id=data.get("session_id"), result=text, exit_code=exit_code,
+        # "ran out of turns" and "tried and failed" are different things to whoever reads
+        # this next: the first says raise the cap, the second says the ticket is wrong.
+        subtype=str(data.get("subtype") or "") or None,
     )
 
 
@@ -240,13 +279,17 @@ def run(cfg: dict, brief: str, workdir: Path, max_turns: Optional[int] = None,
     started = time.monotonic()
     try:
         proc = subprocess.run(
-            cmd, cwd=str(workdir), env=environment(base_env),
+            cmd, cwd=str(workdir), env=environment(base_env, cfg.get("deny_env_extra") or ()),
             stdin=subprocess.DEVNULL, capture_output=True, text=True,
             timeout=timeout, check=False,
         )
     except FileNotFoundError as exc:
         raise EscalateError(f"command not found: {cmd[0]} (is the claude CLI installed?)") from exc
     except subprocess.TimeoutExpired:
-        return RunResult(False, False, 0.0, None, round(time.monotonic() - started, 1), None,
-                         f"timed out after {timeout:.0f}s", -9)
+        # Keyword-constructed on purpose: the recovered code built this positionally with
+        # nine arguments, so dropping or reordering a field silently shifted every value.
+        return RunResult(ok=False, limit_hit=False, cost=0.0, turns=None,
+                         duration_s=round(time.monotonic() - started, 1), session_id=None,
+                         result=f"timed out after {timeout:.0f}s", exit_code=-9,
+                         subtype="timeout")
     return parse(proc.stdout or "", proc.stderr or "", proc.returncode, time.monotonic() - started)

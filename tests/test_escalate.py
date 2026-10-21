@@ -243,20 +243,82 @@ def test_max_turns_is_capped(world):
     assert argv[argv.index("--max-turns") + 1] == str(settings.DEFAULTS["max_turns_ceiling"])
 
 
-def test_no_add_dir_and_no_permission_mode_by_default(world):
+def test_the_permission_mode_is_pinned_and_add_dir_is_not_used(world):
     call(escalator(world), world)
     argv = runs(world)[0]["argv"]
+    # Pinned rather than inherited: the `-p` default changes across versions and a later
+    # one hands the decision to the `auto` classifier instead of the allow-list.
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
     # --add-dir WIDENS access ("additional directories to allow tool access to"), so it
-    # cannot narrow a blast radius; --permission-mode's effect on Bash under -p is
-    # undocumented. Neither is guessed at.
-    assert "--add-dir" not in argv and "--permission-mode" not in argv
+    # cannot narrow a blast radius, and cwd is already the workdir.
+    assert "--add-dir" not in argv
 
 
-def test_a_configured_permission_mode_is_passed(world):
-    world["cfg"]["permission_mode"] = "acceptEdits"
+def test_bash_is_scoped_rather_than_bare(world):
     call(escalator(world), world)
     argv = runs(world)[0]["argv"]
-    assert argv[argv.index("--permission-mode") + 1] == "acceptEdits"
+    allowed = argv[argv.index("--allowedTools") + 1].split(",")
+    # This run is NOT sandboxed -- claude is a subprocess of Hermes on the host, unlike the
+    # orchestrator's own terminal(). A bare "Bash" entry would hand over a host shell.
+    assert "Bash" not in allowed
+    assert any(a.startswith("Bash(") for a in allowed)
+    # A push is not recoverable the way local history is.
+    assert not any("push" in a for a in allowed)
+
+
+def test_a_budget_ceiling_is_passed_when_set(world):
+    world["cfg"]["max_budget_usd"] = "2.50"
+    call(escalator(world), world)
+    argv = runs(world)[0]["argv"]
+    assert argv[argv.index("--max-budget-usd") + 1] == "2.50"
+
+
+def test_the_fuller_auth_denylist_is_applied(world, monkeypatch):
+    # Each of these outranks the /login subscription credential, so leaving any of them
+    # set would mean the run is not paid for by the Max plan at all.
+    for var in ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "ANTHROPIC_PROFILE"):
+        monkeypatch.setenv(var, "set")
+    env = runner.environment()
+    assert all(env.get(v) is None for v in
+               ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "ANTHROPIC_PROFILE"))
+    assert env.get("HOME"), "HOME carries the credential when CLAUDE_CONFIG_DIR is unset"
+
+
+def test_deny_env_extra_adds_to_the_denylist():
+    env = runner.environment({"KEEP": "1", "DROP": "1"}, extra=("DROP",))
+    assert env == {"KEEP": "1"}
+
+
+def test_a_report_mentioning_resets_in_is_not_a_limit_hit():
+    # The recovered pattern matched a bare "resets at/in", so any failed run whose own
+    # final message said "resets in" locked the rung out for up to eight days.
+    r = runner.parse('{"is_error": true, "result": "the cache resets in 5 minutes, so the test flaked"}',
+                     "", 1, 1.0)
+    assert r.ok is False and r.limit_hit is False
+
+
+def test_a_real_limit_phrase_is_a_limit_hit():
+    r = runner.parse('{"is_error": true, "result": "Weekly limit reached, resets at 9:00am"}',
+                     "", 1, 1.0)
+    assert r.limit_hit is True
+
+
+def test_pretty_printed_json_is_parsed():
+    # Whether --output-format json is compact or pretty is undocumented. A reverse LINE
+    # scan finds nothing in a multi-line object, which would make EVERY run report
+    # ok=False with no cost, turns or session id.
+    pretty = json.dumps({"is_error": False, "result": "done", "total_cost_usd": 1.5,
+                         "num_turns": 3, "session_id": "s"}, indent=2)
+    r = runner.parse(pretty, "", 0, 1.0)
+    assert r.ok is True and r.turns == 3 and r.cost == 1.5 and r.session_id == "s"
+
+
+def test_running_out_of_turns_is_distinguishable_from_failing():
+    r = runner.parse('{"is_error": true, "subtype": "error_max_turns", "result": "Reached max turns limit (15)"}',
+                     "", 1, 1.0)
+    # Raise the cap vs the ticket is wrong: different advice, so the caller must be able
+    # to tell them apart. And a turn-cap exit must not read as a quota lockout.
+    assert r.subtype == "error_max_turns" and r.limit_hit is False
 
 
 def test_it_runs_in_the_workdir(world):

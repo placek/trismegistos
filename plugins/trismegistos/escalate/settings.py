@@ -34,11 +34,25 @@ DEFAULTS: Dict[str, Any] = {
     # An agent-supplied max_turns is clamped to this. The stack this replaces passed
     # int(args["max_turns"]) straight through with no ceiling.
     "max_turns_ceiling": 40,
-    # Tool NAMES, not a filesystem confinement: Bash and Write can reach outside the
-    # workdir, and cwd is the only thing pointing the run inward. mcp__graft stays because
-    # `claude -p` loads a project's .mcp.json itself and this allow-list would otherwise
-    # deny the graft tools that .todo/graft/02 was closed on the strength of.
-    "allowed_tools": ["Read", "Edit", "Write", "Bash", "Grep", "Glob", "mcp__graft"],
+    # Bash is SCOPED, not bare. This run is not sandboxed: the orchestrator's own
+    # terminal() goes to trismegistos-sandbox, but `claude` is a subprocess of Hermes on
+    # the host with your user's privileges -- a strictly larger blast radius than the
+    # orchestrator has. A bare "Bash" entry would hand that over whole.
+    #
+    # These are the commands a ticket's acceptance check plausibly needs here. Tune them
+    # per project: a ticket needing something absent fails visibly, which is the right
+    # direction. Note `git push` is deliberately absent while commit and stash are not --
+    # local history is recoverable, a push is not.
+    #
+    # mcp__graft stays because `claude -p` loads a project's .mcp.json itself and this
+    # allow-list would otherwise deny the graft tools .todo/graft/02 was closed on.
+    "allowed_tools": [
+        "Read", "Edit", "Write", "Grep", "Glob", "mcp__graft",
+        "Bash(pytest *)", "Bash(make *)", "Bash(uv *)", "Bash(python3 *)",
+        "Bash(ls *)", "Bash(cat *)", "Bash(rg *)", "Bash(grep *)",
+        "Bash(git status)", "Bash(git diff *)", "Bash(git log *)",
+        "Bash(git add *)", "Bash(git commit *)", "Bash(git stash *)",
+    ],
     # escalate refuses any workdir outside these roots. It commits nothing itself, but it
     # hands a strong model a shell there, so this is the blast radius.
     "workdir_roots": ["/srv/data/projects"],
@@ -48,13 +62,21 @@ DEFAULTS: Dict[str, Any] = {
     "limit_fallback_s": 3600,
     # For reading a stated reset time and printing it back.
     "timezone": "Europe/Warsaw",
-    # Deliberately empty. `claude --permission-mode` takes acceptEdits, auto,
-    # bypassPermissions, manual, dontAsk or plan, and how each treats Bash under `-p` is
-    # not documented: `manual` would stall on a prompt no one can answer, `plan` would
-    # refuse to edit, `bypassPermissions` disables every check. Unset reproduces the
-    # invocation this recovers, where --allowedTools is the permission decision. Set it
-    # only once a real run has shown what a mode does.
-    "permission_mode": "",
+    # dontAsk: reads inside the working dirs plus pre-approved tools, and ANYTHING that
+    # would prompt is denied rather than hanging. That is behaviourally what `-p` already
+    # does on 2.1.223, but stated rather than inherited -- the `-p` default is a moving
+    # target across versions, and a later one hands the decision to the `auto` classifier.
+    # Pinning it makes allowed_tools the boundary by contract.
+    #
+    # The others are wrong here: `manual`/`default` runs reads only; `acceptEdits` still
+    # prompts for arbitrary Bash, so with nobody to answer the acceptance command is
+    # denied; `plan` executes nothing; `auto` replaces the allow-list with a classifier's
+    # judgement; `bypassPermissions` is refused outright unless the session was launched
+    # with --dangerously-skip-permissions, and would make allowed_tools decorative.
+    "permission_mode": "dontAsk",
+    # Optional per-run cost ceiling (--max-budget-usd). Subagent spend counts toward it.
+    # A cheaper and more legible control than any lockout machinery; empty leaves it off.
+    "max_budget_usd": "",
     # The effort shim's judge endpoint. Must name the shim's port: see scripts/stack.py.
     "judge_url": "http://127.0.0.1:8090/judge",
     "judge_timeout_s": 20,
