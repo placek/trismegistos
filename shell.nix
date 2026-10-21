@@ -50,5 +50,33 @@ pkgs.mkShell {
     # LD_LIBRARY_PATH here, which would hand these libraries to every nix binary in
     # the shell as well -- they carry their own RPATH and do not want them.
     export TRISMEGISTOS_WHEEL_LIBS="${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.zlib ]}:/run/opengl-driver/lib"
+
+    # Same bargain, for the desktop app. `hermes desktop` builds with electron-builder,
+    # which downloads a prebuilt Electron: a generic FHS binary that finds none of its
+    # 26 GTK/NSS/X11 libraries here and dies on libnspr4.so. nix-ld resolves the
+    # interpreter -- which is why the error names a library and not the loader -- but
+    # programs.nix-ld.libraries carries no GUI stack.
+    #
+    # Giving it these rather than running the app under nixpkgs' own electron keeps the
+    # version the app was built against (40.10.2; nixpkgs has 41.10.3). Exported for
+    # `make desktop` only, for the reason above: every nix binary hermes spawns would
+    # otherwise inherit them.
+    export TRISMEGISTOS_ELECTRON_LIBS="${pkgs.lib.makeLibraryPath (with pkgs; [
+      glib nspr nss dbus.lib atk at-spi2-atk at-spi2-core cups.lib cairo gtk3 pango
+      gdk-pixbuf expat libxkbcommon alsa-lib libdrm libgbm mesa systemd
+      libx11 libxcomposite libxdamage libxext libxfixes libxrandr libxcb libxcursor
+      libxi libxrender libxshmfence
+      # ANGLE dlopens libEGL.so.1 / libGLESv2 at RUNTIME, so ldd never names them and
+      # the binary links fine and then dies initialising a display. They come from
+      # libglvnd; vulkan-loader is the same story for the Vulkan backend. Both sit in
+      # nixpkgs' own electron RPATH, which is how they were found.
+      libglvnd vulkan-loader
+    ])}:/run/opengl-driver/lib"
+
+    # GTK wants compiled GSettings schemas and this host publishes none on
+    # XDG_DATA_DIRS, so Electron logs `g_settings_schema_source_lookup: assertion
+    # 'source != NULL' failed` and any dialog that reads a setting is one assertion
+    # away from taking the window with it. Same export-for-one-target bargain.
+    export TRISMEGISTOS_ELECTRON_SCHEMAS="${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}/glib-2.0/schemas"
   '';
 }

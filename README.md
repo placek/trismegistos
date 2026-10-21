@@ -479,6 +479,7 @@ make effort-verify  measure what effort/README.md claims
 make check          the installed stack is wired: profile, plugins, host tools, router, the dial
 make check-offline  the same without the router and the shim
 make tui            open the agent (same as `trismegistos`)
+make desktop        build and launch the Electron desktop app (needs the nix shell)
 make test           unit tests, no Hermes needed
 make bump [REV=…]   move Hermes, kept only if `make check` passes
 make pin-llama      pin a new llama.cpp image digest
@@ -535,6 +536,8 @@ Invoke any of them as `/<name>`.
 | `make check` says the orchestrator's slot context differs from `context_length` | the preset and `config.yaml` disagree, or `parallel` split the context; `make test` names which |
 | delegated tasks are much slower than before | expected: the `coder` rung is the 8B-active orchestrator model, not a 3B-active coder; `make logs` shows how many expert layers `--fit` kept on the GPU |
 | Claude Code is skipped although its limit has reset | the lockout came from the fallback or a misread reset; see [handle a Claude Code limit](#handle-a-claude-code-limit) |
+| `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | electron-builder packaged a prebuilt, generic-FHS Electron, and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path (nix-ld resolves the *interpreter*, which is why the error names a library). Use `make desktop`, which hands over the set in `shell.nix`; the desktop entry `hermes desktop` installs does not and cannot work |
+| the desktop app starts, then logs `Could not dlopen native EGL: libEGL.so.1` | the same cause one layer down: ANGLE dlopens EGL at runtime, so it never appears in `ldd`. `libglvnd` covers it and `make desktop` includes it |
 | a skill does not show up in `trismegistos skills list` | a symlink inside `skills/`, a `name` that differs from its directory, or invalid frontmatter; see `AGENTS.md` |
 | `graft_wire` says `skipped — uncommitted changes in files graft writes` | commit or stash those files (`AGENTS.md`, `.mcp.json`, `.gitignore`, `.claude/…`), then call it again |
 | `graft_wire` says `failed` | the reason names the step (`init`, `build`, or the commit, e.g. a pre-commit hook); fix it and restart Hermes, since a root that failed once is not retried in that process |

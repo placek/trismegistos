@@ -127,7 +127,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_LLAMA_URL=http://127.0.0.1:$(PORT)/v1 \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
 
-.PHONY: help tui status logs check check-offline test plugin-links \
+.PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run \
         install enable disable restart bump pin-llama uninstall \
         hermes profile defuddle graft sandbox llama effort wrapper
@@ -214,6 +214,25 @@ effort-run: $(EFFORT_STAMP)
 	env -u PYTHONPATH EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) \
 	    LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS HF_HOME=$(HF_HOME) \
 	    $(EFFORT_VENV)/bin/python effort/server.py
+
+
+# The Electron desktop app, as an alternative front end to `make tui`. Two steps on
+# purpose: the build runs npm and node, which are nix binaries carrying their own
+# RPATH, so it must NOT see TRISMEGISTOS_ELECTRON_LIBS; the launch is the prebuilt
+# Electron, which cannot start without it. See shell.nix for why those libraries are
+# needed at all.
+#
+# Launching from the desktop entry `hermes desktop` installs will NOT work: its Exec
+# names the pm venv's hermes directly, so it gets neither these libraries nor the
+# wrapper's HERMES_HOME and .env. Use this target, or point that entry at it.
+desktop: $(WRAPPER)
+	@test -n "$${TRISMEGISTOS_ELECTRON_LIBS:-}" || { \
+	    echo "TRISMEGISTOS_ELECTRON_LIBS is unset: run make inside the nix shell"; \
+	    echo "(direnv allow, or nix-shell), or Electron dies on libnspr4.so."; exit 2; }
+	$(WRAPPER) desktop --build-only
+	LD_LIBRARY_PATH=$$TRISMEGISTOS_ELECTRON_LIBS \
+	    GSETTINGS_SCHEMA_DIR=$$TRISMEGISTOS_ELECTRON_SCHEMAS \
+	    $(WRAPPER) desktop --skip-build
 
 
 # ======================================================================================

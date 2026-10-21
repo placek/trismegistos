@@ -269,3 +269,36 @@ def test_the_wrapper_falls_back_to_the_projects_root():
     assert 'export TERMINAL_CWD="$workdir"' in template
     makefile = (ROOT / "Makefile").read_text()
     assert "s|@PROJECTS@|$(PROJECTS)|g" in makefile, "the wrapper rule must substitute @PROJECTS@"
+
+
+def test_the_desktop_target_hands_electron_its_libraries():
+    """electron-builder packages a prebuilt, generic-FHS Electron.
+
+    On NixOS it finds none of its GTK/NSS/X11 libraries and dies on libnspr4.so, and
+    ANGLE then dlopens libEGL.so.1, which no linker check can predict. shell.nix owns
+    both paths; the target must refuse rather than launch without them, the way
+    effort-run refuses without the wheel libs.
+    """
+    nix = (ROOT / "shell.nix").read_text()
+    for var in ("TRISMEGISTOS_ELECTRON_LIBS", "TRISMEGISTOS_ELECTRON_SCHEMAS"):
+        assert f"export {var}=" in nix, f"shell.nix must define {var}"
+    # The package list only — a name that survives in a neighbouring comment is not in
+    # the library path, and an earlier version of this test passed on exactly that.
+    body = nix.split("TRISMEGISTOS_ELECTRON_LIBS", 1)[1].split("])}", 1)[0]
+    listed = {tok for line in body.splitlines() if not line.lstrip().startswith("#")
+              for tok in re.findall(r"[A-Za-z][\w.-]*", line)}
+    for pkg in ("libglvnd", "libgbm", "nspr", "nss", "gtk3", "libdrm", "libxkbcommon"):
+        assert pkg in listed, f"{pkg} missing from the electron library set: {sorted(listed)}"
+
+    makefile = (ROOT / "Makefile").read_text()
+    target = makefile.split("\ndesktop:", 1)
+    assert len(target) == 2, "no `desktop` target"
+    body = target[1].split("\n\n\n", 1)[0]
+    assert "TRISMEGISTOS_ELECTRON_LIBS" in body and "LD_LIBRARY_PATH" in body
+    assert "GSETTINGS_SCHEMA_DIR" in body
+    assert "exit 2" in body, "must refuse outside the nix shell, not launch and fail"
+    # The build runs npm/node, which are nix binaries carrying their own RPATH: handing
+    # them this library set is what the split into --build-only and --skip-build avoids.
+    build, _, launch = body.partition("LD_LIBRARY_PATH")
+    assert "--build-only" in build, "build must happen before, and without, the libraries"
+    assert "--skip-build" in launch, "the launch must not rebuild inside that environment"
