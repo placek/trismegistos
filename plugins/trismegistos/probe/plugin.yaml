@@ -1,0 +1,9 @@
+name: trismegistos-probe
+version: 0.0.1
+description: "THROWAWAY. Answers one question before the escalation plugin is built: does Hermes' human-approval gate actually reach a person from a plugin tool in this TUI, and does it still work from an async handler? Delete this directory and its plugins.enabled line once the answer is recorded."
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - approval_probe
+  - approval_probe_async
