@@ -85,7 +85,7 @@ Load the `implement` skill (`skill_view`); it keeps ticket `Status:` lines curre
 
 **Delegating tickets.** A ticket bigger than a surgical edit goes through `delegate` (`skill_view`), one ticket per brief: the ticket file, its acceptance tests as the acceptance command, `spec.md`, `CONTEXT.md` if present, and an instruction to load `tdd`. Nothing from this conversation. A local child takes it first, and the tickets run one after another, because the model serves a single slot. If a ticket fails its acceptance tests, `delegate` says what the moves are — a tighter brief, the work inline, or a proposal to escalate — and the escalation is the user's call, never yours. When one returns, do not trust its report: read `git diff` for its commits and run the ticket's acceptance tests yourself before marking it done — then record the outcome, as `delegate` says.
 
-Do not stop between tickets. Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnosing-bugs` rather than guessing.
+Do not stop between tickets. Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnosing-bugs` rather than guessing. A perf-scoped ticket runs the `perf` skill (`skill_view`) as its inner loop instead of `tdd`: baseline before code, budget from the spec, one change per measurement.
 
 Tick `implement` when every ticket is `Status: done`.
 
@@ -95,7 +95,7 @@ Load the `verify` skill (`skill_view`) and hold to it for the rest of the run.
 
 1. Run the project's full checks: typecheck, lint, test suite, build. All green, evidence in this session.
 2. Walk the spec's acceptance criteria and user stories one by one against the running code. Tick each in the ticket files; a criterion you cannot demonstrate is not met.
-3. Load `code-review` (`skill_view`) against the branch's merge base. Fix every Standards or Spec finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. This is also where refactoring belongs (`refactor` if it is more than a local cleanup). Findings you decline become rulings. Minor polish is listed for the report, not fixed.
+3. Load `code-review` (`skill_view`) against the branch's merge base, and `security-review` (`skill_view`) over the same diff. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. This is also where refactoring belongs (`refactor` if it is more than a local cleanup). Findings you decline become rulings. Minor polish is listed for the report, not fixed.
 4. Repeat 1-3 until a pass produces no fixes.
 
 Tick `verify` with the commands and results (`tests 84/84, tsc clean, build ok`).
