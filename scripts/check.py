@@ -22,10 +22,8 @@ from pathlib import Path
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
 REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
+                    "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status"},
                     "web/defuddle": {"web_research"}}
-# trismegistos/escalate joins REQUIRED_PLUGINS when it is enabled in config.yaml. It is
-# deliberately absent while the approval gate it depends on is unverified -- stack.py's
-# REQUIRED_PLUGINS carries the same note, and the two must move together.
 # The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
 # config.yaml names only the shim, so the router has to be reached some other way.
 LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")

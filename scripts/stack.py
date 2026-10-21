@@ -24,7 +24,7 @@ PLACEMENT = {
     "tensor-split", "ts", "LLAMA_ARG_TENSOR_SPLIT",
 }
 # Local plugins that must be enabled for the stack to work as documented.
-REQUIRED_PLUGINS = ("trismegistos/graft",)
+REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate")
 # Preset-only keys: the router consumes them and does not echo them back as options.
 PRESET_ONLY = {"load-on-startup"}
 DEFAULTS_SECTION = "*"

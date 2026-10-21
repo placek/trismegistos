@@ -36,7 +36,7 @@ CONFIG = {
     "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
     "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
     "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
-    "plugins": {"enabled": ["trismegistos/graft"]},
+    "plugins": {"enabled": ["trismegistos/graft", "trismegistos/escalate"]},
     "skills": {"auto_load": ["verify", "delegate"]},
     "agent": {"coding_context": "focus"},
 }
@@ -139,8 +139,14 @@ def test_approvals_off_disables_the_escalation_gate():
 
 
 def test_a_required_plugin_missing_from_enabled_is_reported():
-    [msg] = check(config=edited(**{"plugins": {"enabled": []}}))
-    assert "trismegistos/graft is not in plugins.enabled" in msg
+    msgs = check(config=edited(**{"plugins": {"enabled": []}}))
+    # One sentence per plugin, so the fix is unambiguous when several are missing.
+    assert len(msgs) == len(stack.REQUIRED_PLUGINS)
+    assert any("trismegistos/graft is not in plugins.enabled" in m for m in msgs)
+    assert any("trismegistos/escalate is not in plugins.enabled" in m for m in msgs)
+    # Dropping just one is still caught.
+    [one] = check(config=edited(**{"plugins": {"enabled": ["trismegistos/graft"]}}))
+    assert "trismegistos/escalate" in one
 
 
 def test_delegate_must_stay_auto_loaded():

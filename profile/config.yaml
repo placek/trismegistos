@@ -219,6 +219,12 @@ plugins:
     # graft into a project and commits only graft's own files. Settings live in
     # graft.yaml beside this file.
     - trismegistos/graft
+    # Local user plugin (plugins/trismegistos/escalate/): escalate, escalation_mode,
+    # escalation_status. Claude Code on the Max subscription, headless, after Laya advises
+    # and you confirm through the human-approval gate. Settings live in escalate.yaml
+    # beside this file. Safe to enable before that gate is proven to reach a human: it
+    # fails closed, so an unreachable gate means escalate refuses rather than runs.
+    - trismegistos/escalate
     # THROWAWAY (plugins/trismegistos/probe/): approval_probe and
     # approval_probe_async, two identical tools differing only in is_async, to find out
     # whether a plugin tool can reach the human-approval gate in this TUI and whether an

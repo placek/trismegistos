@@ -1,13 +1,20 @@
 ---
 name: delegate
-description: Hand implementation work bigger than a surgical few-line edit to a delegate_task child with a fresh context, then verify it yourself. The only path by which code gets written by someone other than you.
+description: Hand implementation work bigger than a surgical few-line edit to a delegate_task child, verify it yourself, and when it fails propose escalating to Claude Code. The only path by which code gets written by someone other than you, and the only path to the user's Max quota.
 ---
 
 # Delegate
 
-You keep the plan and the gates; someone else types the code. There is one receiver: a
-`delegate_task` child running on **this same model** with a clean context, one at a time,
-in the single slot, while you wait. It buys a fresh context, not a better model.
+You keep the plan and the gates; someone else types the code. Two receivers, and they are
+not interchangeable:
+
+| receiver | what it is | what it costs |
+|---|---|---|
+| `delegate_task` child | **this same model**, clean context, one at a time in the single slot | time |
+| `escalate` | Claude Code on the Max subscription, headless, in the ticket's checkout | the user's quota, and the user's say-so |
+
+The child always goes first. A child buys a fresh context, not a better model; escalation
+buys a better model, and it is not yours to spend.
 
 Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
 it. Spawning a child to fix a typo is as much a failure as grinding a task that does not
@@ -51,30 +58,61 @@ it holds the slot while you wait, and it sees only what you gave it.
 ## 4. On a failed check
 
 1. **Park it rather than building on it:** `git stash push -m "delegate <ticket>"`.
-   Nothing is lost, and the next attempt starts from the same clean base.
-2. Append to the brief's Context what the previous attempt tried and the failing output,
-   trimmed to the lines that show the failure. Nothing more — not its reasoning, not its
-   diff.
-3. You have two moves, and you say which one you took: retry with a tighter brief or a
-   smaller slice, or do the work inline.
+   Nothing is lost, `escalate` does not look at the tree, and Claude Code starts from the
+   same clean base you gave the child.
+2. Decide between three moves, and say which one you took:
+   - retry with a tighter brief or a smaller slice;
+   - do the work inline;
+   - **propose escalating** (below). Proposing is free; the run is not.
 
-Do not loop, and do not hand-patch a result into passing. After a second failure, report
-to the user what was tried, the failing output, and the stash name.
+A failed check is the only thing that makes escalation available, and that is deliberate:
+judging a failure you watched happen is a far easier question than predicting one from a
+brief. Do not loop, and do not hand-patch a result into passing.
+
+## 5. Proposing an escalation
+
+```
+escalate(ticket=<path>, workdir=<the checkout>, failure=<the check output, trimmed to the
+         lines that show the failure>, attempt=<one line on what the child did>)
+```
+
+`failure` is required. Without it the question degenerates into predicting failure from a
+description, which is the thing this replaced.
+
+**What it does, so you do not expect it to just run:** it asks Laya one question about the
+failure you observed, then puts the decision to the **user** through the same approval gate
+that guards dangerous shell commands. It spends nothing on its own, and you cannot approve
+it on the user's behalf — the gate is not something you call.
+
+Three outcomes, one move each:
+
+- **`refused`** — not approved, nothing ran, no quota spent. Go back to step 4 and take one
+  of the other two moves. **Do not ask again for the same ticket.** A refusal is an answer.
+- **`locked_out`** — a limit is in force until the stated time. Tell the user when it
+  resets and stop; calling again before then refuses.
+- **`ran`** — read `next`. The report is a claim: run the ticket's acceptance command
+  yourself and read `git diff --stat`, exactly as for a child. A stronger model does not
+  make its "done" evidence.
+
+If the run reports `limit_hit`, nothing it did counts: park whatever it left, tell the user
+when the limit resets, and stop.
 
 ## Rules
 
+- **Never run `claude` from the terminal.** `escalate` is the only path, and not for
+  neatness: it strips the ten environment variables that would otherwise put the run on
+  metered API billing instead of the subscription, scopes the shell it hands over, records
+  the limit lockout, and writes the decision to a log. A hand-rolled `claude` call does
+  none of that and spends the quota invisibly.
+- Escalation is never yours to take. You propose; the user decides.
+- `/routing-mode local` makes `escalate` refuse before Laya is even asked. Check
+  `escalation_status()` if you are unsure where the session stands.
 - Never delegate `/ship`, an unscoped "make it work", or the decision that something is
-  done. Delegation does not transfer responsibility: you write the brief, you read the
-  diff, you run the tests.
-- Keep the outer loop. You hold the plan, the tickets and the gates; a child executes a
+  done. Delegation does not transfer responsibility — for either receiver: you write the
+  ticket, you read the diff, you run the tests.
+- Keep the outer loop. You hold the plan, the tickets and the gates; a receiver executes a
   bounded slice.
 - One child at a time is not a preference. The model serves a single slot, so a second
   child queues and evicts the first one's KV cache.
-
-## Not yet available
-
-Escalation to a stronger model is being rebuilt and is **not** reachable today. Until it
-lands, a task beyond this model's reach is one you cut into pieces that fit, or hand back
-to the user with what you tried — not something to grind at. Do not run `claude` from the
-terminal to work around it: that spends the user's quota with nothing recorded and no
-confirmation asked.
+- An escalated run has about six minutes and a scoped shell. A ticket that cannot be
+  finished in that is a ticket that needs cutting smaller, not a bigger budget.
