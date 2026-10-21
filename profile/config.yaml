@@ -301,34 +301,55 @@ skills:
 
   disabled: []
 
+# Memory. mnemosyne is `kind: exclusive`: the plugin below is loaded ONLY while this
+# names it, and it REPLACES the built-in curated memory rather than adding to it, so
+# this key is the switch for how memory works and not a feature flag. Local-first —
+# SQLite with vector + FTS5 hybrid recall, and `mnemosyne-memory[embeddings]`, so
+# embedding runs here on fastembed rather than against a hosted endpoint.
+#
+# Its Python packages live in the Hermes venv as pm "members", not in uv.lock; the
+# installer re-applies them after each venv sync (scripts/hermes-install.sh), which is
+# what keeps it alive across `make bump`.
+memory:
+  provider: mnemosyne
+
 plugins:
+  # NOTHING BUT LIST ITEMS BELOW. `hermes plugins enable/disable` rewrites both lists
+  # as `sorted(selection)` through ruamel (pm/publication.py), and a replaced sequence
+  # cannot keep comments that were attached to its items — the notes that used to sit
+  # between these entries were silently deleted the first time a plugin was enabled.
+  # They live up here instead, where a rewrite leaves them alone. Both lists are kept
+  # in the sorted order Hermes writes, so such a rewrite is a no-op diff.
+  #
+  # web/tavily, web/firecrawl — the /research backends. web_search and web_extract
+  #   already work keyless via the Keenable free tier (enabled by default, unlisted);
+  #   these two join the keyless ring so one provider's rate limit or outage does not
+  #   take research down, and firecrawl extracts primary sources better. Set
+  #   TAVILY_API_KEY / FIRECRAWL_API_KEY in the profile .env for higher limits.
+  # web/ddgs — keyless search, one more member of that rescue ring. Possible only
+  #   because Hermes lives in a uv venv now (`make install` adds the ddgs extra); the
+  #   old Nix build shipped a sealed interpreter that could never import it.
+  # web/defuddle — local, plugins/web/defuddle/. Pinned as web.extract_backend below.
+  # trismegistos/graft — local: graft_wire, which wires graft into a project and
+  #   commits only graft's own files. Settings in graft.yaml beside this file.
+  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status.
+  #   Claude Code on the Max subscription, headless, after Laya advises and you confirm
+  #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
+  #   to enable before that gate is proven to reach a human: it fails closed, so an
+  #   unreachable gate means escalate refuses rather than runs.
+  # mnemosyne — the memory provider selected above; catalog plugin, community tier,
+  #   pinned at d7384873. Installed into $HERMES_HOME/plugins/, not into this repo.
   enabled:
-    # Web research backends for the /research skill. web_search + web_extract
-    # both work keyless via the Keenable free tier (enabled by default, not
-    # listed here); tavily and firecrawl join the keyless ring so a rate-limit
-    # or outage on one provider doesn't take research down, and firecrawl adds
-    # stronger content extraction for reading primary sources.
-    # Set TAVILY_API_KEY / FIRECRAWL_API_KEY in the profile .env for higher limits.
-    - web/tavily
-    - web/firecrawl
-    # Local user plugin (plugins/web/defuddle/ in this repo, symlinked to the
-    # profile's plugins/ dir). Pinned as web.extract_backend below.
-    - web/defuddle
-    # Local user plugin (plugins/trismegistos/graft/): graft_wire, which wires
-    # graft into a project and commits only graft's own files. Settings live in
-    # graft.yaml beside this file.
-    - trismegistos/graft
-    # Local user plugin (plugins/trismegistos/escalate/): escalate, escalation_mode,
-    # escalation_status. Claude Code on the Max subscription, headless, after Laya advises
-    # and you confirm through the human-approval gate. Settings live in escalate.yaml
-    # beside this file. Safe to enable before that gate is proven to reach a human: it
-    # fails closed, so an unreachable gate means escalate refuses rather than runs.
+    - mnemosyne
     - trismegistos/escalate
+    - trismegistos/graft
     - trismegistos/probe
-    # Keyless search, one more member of the rescue ring. Possible now that
-    # Hermes lives in a uv venv (`make install` adds the ddgs extra); the old
-    # Nix build shipped a sealed interpreter that could never import it.
     - web/ddgs
+    - web/defuddle
+    - web/firecrawl
+    - web/tavily
+  # superpowers/.hermes-plugin is disabled on purpose: it ships competing process
+  # skills (brainstorming, TDD, verification) that would fight the skills/ tree above.
   disabled:
     - browser/browser_use
     - browser/browserbase
@@ -405,8 +426,6 @@ plugins:
     - platforms/whatsapp
     - security-guidance
     - spotify
-    # Disabled on purpose: superpowers ships its own competing process skills
-    # (brainstorming, TDD, verification) that would fight the skills/ tree above.
     - superpowers/.hermes-plugin
     - teams_pipeline
     - video_gen/deepinfra

@@ -35,6 +35,20 @@ Couplings a change must keep in step:
 - Plugin tools register into the `coding` toolset. Under
   `agent.coding_context: focus` Hermes collapses tools to that toolset, so a
   tool registered anywhere else silently vanishes.
+- **Hermes writes `config.yaml` too, and the write detaches this repo.**
+  `hermes plugins enable/disable` and `hermes model` switches rewrite the file
+  atomically (`pm/publication.py` → `durable_write_bytes`), which replaces the
+  symlink with a regular file. Nothing breaks and nothing complains: the detached
+  copy is valid, the agent keeps working, and every later edit in this repo does
+  nothing. `make check` now fails on it; the fix is to port the change into
+  `profile/config.yaml` by hand and `make install` to relink.
+  Two consequences worth keeping in mind when editing that file:
+  - **Put no comments inside `plugins.enabled` / `plugins.disabled`.** Those lists
+    are rewritten as `sorted(selection)`, and a replaced sequence cannot carry
+    comments that were attached to its items — notes between entries are deleted.
+    They belong above the key, which is where they now are.
+  - **Keep both lists in sorted order**, so a rewrite by Hermes is a no-op diff
+    and the only thing left to port is the entry that actually changed.
 
 ## Writing a skill
 

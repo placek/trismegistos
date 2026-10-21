@@ -81,15 +81,43 @@ def check_plugins() -> None:
         ok(f"{sorted(wanted)} are in the coding toolset (visible under coding_context: focus)")
 
 
+# Everything the home links back into the repo, so editing the checkout edits the live
+# agent. Hermes writes config.yaml itself on `plugins enable/disable` and `hermes model`
+# switches, and it writes ATOMICALLY (pm/publication.py -> durable_write_bytes), which
+# replaces the symlink with a regular file. The profile then silently detaches: the repo
+# is no longer live, and the next edit here changes nothing. It is invisible without this
+# check, because the detached file is perfectly valid and everything keeps working.
+# `make install` relinks it; the write Hermes made has to be ported back by hand.
+LINKED_INTO_REPO = ("config.yaml", "SOUL.md", "skills")
+
+
 def check_profile() -> None:
     print("profile")
     home = Path(os.environ["HERMES_HOME"])
-    for name in ("config.yaml", "SOUL.md", "skills", "plugins"):
+    presets = os.environ.get("TRISMEGISTOS_PRESETS")
+    repo = Path(presets).resolve().parents[1] if presets else None
+    for name in LINKED_INTO_REPO:
         path = home / name
-        if path.exists():
-            ok(f"{name} -> {os.path.realpath(path)}")
-        else:
+        if not path.exists():
             fail(f"{name} missing from {home}")
+        elif not path.is_symlink():
+            fail(f"{name} is a regular file, not a link into the repo — the profile has "
+                 f"detached (Hermes rewrote it). Port the change into {repo or 'the repo'} "
+                 f"and run `make install` to relink")
+        elif repo is not None and repo not in Path(os.path.realpath(path)).parents:
+            fail(f"{name} -> {os.path.realpath(path)}, which is outside {repo}")
+        else:
+            ok(f"{name} -> {os.path.realpath(path)}")
+    # plugins/ is the other way round: a real directory Hermes owns, because a catalog
+    # install writes into it and refuses a target that resolves outside the home.
+    plugins = home / "plugins"
+    if not plugins.is_dir():
+        fail(f"plugins missing from {home}")
+    elif plugins.is_symlink():
+        fail("plugins is a symlink; `hermes plugins install` refuses that — run `make install`")
+    else:
+        linked = sorted(d.name for d in plugins.iterdir() if d.is_symlink())
+        ok(f"plugins is a real dir, namespaces linked in: {linked}")
     from hermes_yaml import safe_load
 
     cfg = safe_load((home / "config.yaml").read_text())
