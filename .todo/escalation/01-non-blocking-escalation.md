@@ -1,0 +1,71 @@
+# 01: Make escalation non-blocking, so a run can take longer than six minutes
+
+Status: ready-for-agent
+Blocked by: none
+
+## Where it stands now
+
+`escalate` runs `claude -p` synchronously and caps it at 380 s, because Hermes abandons a
+sequential tool call at 420 s (`_DEFAULT_CONCURRENT_TOOL_TIMEOUT_S` in
+`agent/tool_executor.py`) and the deadline-exempt list is a hardcoded frozenset of
+`{delegate_task, manage_connections}` that a plugin cannot join.
+
+Past the deadline Hermes returns `timed out after 420.0s` to the model and **does not kill
+the subprocess**: `future.cancel()` is a no-op on a running worker, the interrupt flag is
+cooperative and nothing blocked in `subprocess.run` observes it, and the `finally` block
+deliberately never joins. So an over-long run becomes an orphan still editing the checkout
+while the orchestrator is told it failed and told to retry — a second approval prompt and a
+second `claude` in the same tree.
+
+The 380 s cap avoids all of that by guaranteeing the subprocess dies first. The cost is
+that the one rung meant for "exhaustive and demanding" work gets about six minutes, which
+is not much more than the local model already had.
+
+## What to build
+
+`escalate` launches the run and returns immediately with a handle; a second tool reports on
+it. The shape `delegate_task` was forced into by the same deadline, and what the deadline
+is designed for.
+
+- The approval gate still runs **before** anything is launched. Non-blocking must not
+  become unattended.
+- The launching process owns the pid, so there is no orphan: a run can be reported on,
+  waited for, and killed.
+- One run at a time, enforced by a lock file carrying pid, ticket and start time, with a
+  stale-pid check. Two concurrent `claude` processes in one checkout is the failure this
+  prevents. Note that two `escalate` calls in one assistant message already cannot overlap
+  — a plugin tool is not parallel-safe, so Hermes serialises them — but two Hermes sessions
+  can.
+- The decision log still gets exactly one line per decision. It is currently written at the
+  end of a blocking call; with a launch/poll split, the line is written when the outcome is
+  known, not when the launch happens.
+- `delegate`, `routing-mode` and the README all describe a blocking call that returns a
+  result. They change with it.
+
+## Acceptance criteria
+
+- [ ] A run longer than 420 s completes and its result reaches the orchestrator.
+- [ ] No `claude` process outlives the Hermes session that started it, and none is left
+      running after the run is reported.
+- [ ] The approval gate is still asked before launch, and a denial launches nothing.
+- [ ] A second `escalate` while one is in flight is refused, naming the ticket and start
+      time of the one that is running.
+- [ ] A stale lock file (dead pid) does not block a new run.
+- [ ] Exactly one decision line per escalation, carrying the outcome.
+- [ ] A limit hit during a non-blocking run still writes the lockout.
+- [ ] `make check`'s escalation section reports an in-flight run.
+
+## Out of scope
+
+- Streaming Claude Code's output as it goes. The result at the end is enough.
+- Resuming a run (`--resume`), or reusing its session id.
+- Raising `timeouts.tools.sequential_call`: it would raise the deadline for every other
+  tool too, so a wedged `terminal()` would hang for the same duration, and it would make
+  the orphan rarer rather than impossible.
+
+## Notes
+
+Do not start this on the strength of the six-minute cap alone. The thing that justifies it
+is evidence from `$HERMES_HOME/escalation/decisions.jsonl` that real escalations are
+hitting the timeout — a `subtype` of `timeout` on runs that were otherwise progressing.
+Until then the simpler blocking version is the honest one.

@@ -5,12 +5,13 @@ model, a pinned [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 install, the `trismegistos` profile (config, soul, skills, plugins), and the
 shim that decides how hard the model thinks about each turn.
 
-**One model does everything.** Swift 1.5 Qwen3.8-27B plans, decides, reviews,
-edits and verifies. There is no stronger model behind it, no paid rung and
-nobody to hand the hard one to: what does not fit in its context gets cut into
-pieces that do. Its only companion is a 421M classifier that reads each turn
-and sets the model's reasoning effort before it starts. One interface — the
-Hermes TUI — for all of it.
+**One model does almost everything.** Swift 1.5 Qwen3.8-27B plans, decides,
+reviews, edits and verifies. A 421M classifier reads each turn and sets its
+reasoning effort before it starts. Claude Code is the one rung above it,
+reachable only after a local attempt has failed its acceptance check and only
+with your explicit say-so — the model proposes, you decide, and nothing spends
+your subscription quota without that. One interface — the Hermes TUI — for all
+of it.
 
 Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 [requirements](#requirements) · [install](#install) · [how-to](#how-to) ·
@@ -54,13 +55,23 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
   `confidence.py`. Every decision logs the probability behind it, so the way to
   set the threshold is to read those logs. See
   [tune the effort switch](#tune-the-effort-switch).
-- **Delegation buys a fresh context, not a better model.** A `delegate_task`
-  child runs on this same model in the same single slot, with a clean context,
-  while the parent waits; the llama.cpp prompt cache keeps the parent's KV in
-  RAM meanwhile. There is no rung below it, so a child that fails its
-  acceptance check leaves exactly two moves: a tighter brief, or do it inline.
-  Children go through the shim too, so a child's turns get their own effort
-  rather than inheriting the parent's.
+- **Delegation buys a fresh context; escalation buys a better model.** A
+  `delegate_task` child runs on this same model in the same single slot, with a
+  clean context, while the parent waits; the llama.cpp prompt cache keeps the
+  parent's KV in RAM meanwhile. Children go through the shim too, so a child's
+  turns get their own effort rather than inheriting the parent's.
+- **Escalation is a proposal you answer.** A child that fails its acceptance
+  check leaves three moves: a tighter brief, the work inline, or
+  `escalate(ticket, workdir, failure)`. That asks Laya a second question — *is
+  this beyond the local model, or was the brief loose?* — about a failure that
+  actually happened rather than a prediction, then puts it to you through the
+  same approval gate that guards dangerous shell commands. The model cannot
+  skip that gate, cannot compute around it, and a denial is final for that
+  ticket. Claude Code then runs headless (`claude -p`) in the checkout, with
+  the subscription credential, a scoped shell, and about six minutes. Every
+  decision — yours and Laya's — appends one line to
+  `$HERMES_HOME/escalation/decisions.jsonl`. See
+  [escalating a failed ticket](#escalating-a-failed-ticket).
 - **Multi-token prediction is on, and it earns its place.** The GGUF carries an
   MTP head that llama.cpp loads and ignores without `--spec-type draft-mtp`.
   With it, measured draft acceptance runs 0.79–0.84 at a mean accepted length
@@ -89,6 +100,7 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `profile/` | `config.yaml`, `SOUL.md`, `env.example` | symlinked into the Hermes home |
 | `skills/` | the house method; see the [skill index](#skill-index) | symlinked as the profile's skills root |
 | `plugins/trismegistos/graft/` | `graft_wire`: wire graft into a project and commit it | symlinked plugins dir |
+| `plugins/trismegistos/escalate/` | `escalate`, `escalation_mode`, `escalation_status`: Claude Code as the rung above, after Laya advises and you confirm | symlinked plugins dir |
 | `plugins/web/defuddle/` | clean page extraction + `web_research` | symlinked plugins dir |
 | `sandbox/Dockerfile` | the container every agent `terminal()` call runs in, with the pinned graft | image `trismegistos-sandbox:local` |
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
@@ -317,6 +329,51 @@ A fixed `EFFORT` needs nothing but the standard library, so a shim used purely
 for A/B measurement does not need the venv at all. Laya costs about 200–460 ms
 per turn on the CPU, plus roughly 16 s once for the cold preload.
 
+### Escalating a failed ticket
+
+Nothing escalates on its own. The sequence, once a `delegate_task` child has failed a
+ticket's acceptance check:
+
+1. The orchestrator parks the failure (`git stash push`) — `escalate` never looks at the
+   tree, so Claude Code starts from the base the child was given.
+2. It calls `escalate(ticket, workdir, failure=…)`. `failure` is required: the question
+   Laya is asked is *"the local model already failed this — is the task beyond it, or was
+   the brief loose?"*, and without the failure output that degenerates into predicting
+   failure from a description, which is what the judge deleted in `bedf95b` could never do
+   reliably.
+3. **You get an approval prompt** naming the ticket and carrying Laya's probability.
+   Denying costs nothing. Approving runs `claude -p` in the checkout.
+4. The orchestrator runs the ticket's acceptance command itself afterwards. Claude Code's
+   report is a claim on exactly the same terms as a child's.
+
+```sh
+/routing-mode local     # never escalate; a failed child comes back to you
+/routing-mode auto      # Laya advises, you confirm (every session starts here)
+/routing-mode claude    # skip Laya, still ask you
+```
+
+No mode spends quota without your say-so — `claude` means *stop consulting the
+classifier*, not *stop asking me*. `escalation_status()` reports the mode and whether a
+limit lockout is in force.
+
+Settings live in `$HERMES_HOME/escalate.yaml` over the defaults in
+`plugins/trismegistos/escalate/settings.py`. The two worth knowing:
+
+| key | default | what |
+|---|---|---|
+| `allowed_tools` | scoped `Bash(...)` rules | **This run is not sandboxed.** The orchestrator's own `terminal()` goes to the container; `claude` is a subprocess on the host with your privileges. A bare `Bash` entry would hand over a host shell, so the default lists only the commands an acceptance check needs — and not `git push` |
+| `timeout_s` | 380 | Hermes abandons a tool call at 420 s **without killing the subprocess**, so a longer cap would leave `claude` editing the tree as an orphan while the model is told it timed out. See [known limits](#known-limits) |
+
+Reading the decisions back:
+
+```sh
+jq -r '[.ts|todate, .decision, (.p_beyond|tostring), .ticket] | @tsv' \
+    ~/.local/state/trismegistos/home/escalation/decisions.jsonl
+```
+
+A refusal at a high `p_beyond` and a confirmation at a low one are both calibration
+evidence. That file is the only way `BEYOND_THRESHOLD` ever stops being a guess.
+
 ### Change a skill, plugin or the profile
 
 The checkout is live (see `AGENTS.md`), so after touching `skills/`,
@@ -445,6 +502,35 @@ Invoke any of them as `/<name>`.
   nothing accumulates labels: there is no `make report`, and the only evidence
   about the effort switch is what `make effort-logs` happens to still hold.
   Calibrating the threshold properly would mean recording outcomes again.
+- **An escalated run gets about six minutes.** Hermes abandons a sequential tool call at
+  420 s (`agent/tool_executor.py`) and the exemption list is a hardcoded frozenset that a
+  plugin cannot join — and past the deadline it tells the model the tool timed out
+  **without killing the subprocess**. So `escalate` caps `claude` at 380 s to guarantee the
+  subprocess dies first; a longer cap would leave it editing the checkout as an orphan
+  while the orchestrator, told it timed out, asks to retry. Making long runs possible
+  means making `escalate` non-blocking with polling, which is
+  `.todo/escalation/01-non-blocking-escalation.md`.
+- **The escalated run is not sandboxed.** Everything the orchestrator itself runs goes to
+  the `trismegistos-sandbox` container; `claude` is a subprocess of Hermes on the host with
+  your user's privileges. `allowed_tools` scopes the shell it is handed, but that is an
+  allow-list of command patterns, not confinement. This is the widest blast radius in the
+  stack and it is the real reason the approval gate exists — more than the quota.
+- **The escalation threshold is a guess, and a weaker one than the effort dial's.**
+  Measured separation on `beyond_local` was 0.476 against 0.570 — 0.09 apart, versus 0.22
+  for the effort question, with both sitting near 0.5. Asking after an observed failure
+  makes it a much easier question than predicting one, and the confirmation gate means a
+  wrong answer costs you a prompt rather than quota. Only `decisions.jsonl` retires the
+  guess.
+- **The gate has bypasses, all human-initiated.** `/yolo`, `HERMES_YOLO_MODE` and
+  `approvals.mode: off` each turn the approval gate into an auto-approval. `make test`
+  refuses the last one; the other two are session-scoped and deliberate. And because
+  `$HERMES_HOME/config.yaml` is a symlink into this repo, which is bind-mounted into the
+  sandbox, the agent can in principle edit the config that governs its own gate. That is
+  the price of the repo being both the workspace and the configuration.
+- **The limit wording has still never been seen.** `LIMIT_PATTERN` and the reset shapes
+  were written against the interactive CLI; the `-p` wording is undocumented. The first
+  real limit hit writes its raw text to `$HERMES_HOME/escalation/lockout.json`, which is
+  the only way the parser ever gets corrected from evidence.
 - **The shim is a single point of failure.** `config.yaml` points at it, so
   while it is down Hermes has no model. It restarts on failure and `make check`
   fails loudly, but there is no bypass that keeps the dial.
