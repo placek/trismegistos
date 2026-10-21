@@ -417,6 +417,19 @@ keeping it. After a bump, re-check the two facts this profile relies on: that
 `delegate_task` children still take a `provider`/`base_url` override, and that
 plugin handlers still receive `session_id` as a keyword argument.
 
+**Plugin dependencies survive a bump, but only because the installer puts them
+back.** A plugin installed from the catalog declares Python packages, and Hermes
+records them as pm "members" in `$HERMES_HOME/installs/<id>/facts.json` — never in
+`uv.lock`. The venv sync is `uv sync --frozen`, which prunes everything the lockfile
+does not name, so it takes those packages with it; upstream re-applies them after its
+own `hermes update`, which is exactly the command this profile does not use. So
+`scripts/hermes-install.sh` runs `hermes pm repair` after the sync, and both paths to
+it pass `HERMES_HOME` (repairing against the default `~/.hermes` would record this
+install's dependency state in the wrong home). A repair failure is not fatal — `make
+check` is what proves every plugin still loads, and a failed check is what rolls the
+bump back — so read `make check` rather than the install log. `make test` holds both
+rules.
+
 ## Reference
 
 ### Make targets

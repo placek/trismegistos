@@ -39,4 +39,22 @@ for e in "${extras[@]}"; do extra_args+=(--extra "$e"); done
 log "syncing venv (python $python)"
 (cd "$dir" && uv sync --quiet --frozen --python "$python" "${extra_args[@]}" >&2)
 
+# `uv sync` prunes whatever the lockfile does not name, and that includes the Python
+# packages Hermes installed for enabled plugins: it records those as pm "members" in
+# $HERMES_HOME/installs/<id>/facts.json, never in uv.lock. Without this step the venv
+# comes back correct for Hermes and quietly missing every plugin dependency, and the
+# plugin then fails to load without saying why. `hermes pm repair` rebuilds the
+# recorded set without changing its graph. Upstream re-applies deps after its own
+# `hermes update`, which this repo deliberately does not use (README: use `make bump`).
+#
+# Not fatal: `make check` is the gate that proves each plugin loads, and `make bump`
+# rolls back on a failed check — whereas aborting here would also abort that rollback.
+# HERMES_HOME must be the profile home; repairing against the default ~/.hermes would
+# record this install's dependency state in the wrong place.
+if [ -z "${HERMES_HOME:-}" ]; then
+    log "HERMES_HOME unset: skipping plugin dependency repair (plugins may fail to load)"
+elif ! (cd "$dir" && .venv/bin/hermes pm repair >&2); then
+    log "hermes pm repair failed: plugin dependencies may be missing; see make check"
+fi
+
 echo "$commit"

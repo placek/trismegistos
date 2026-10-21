@@ -201,3 +201,33 @@ def test_keys_the_router_did_not_echo_were_ignored():
              "cache-type-k = q4_0\ncache-type-v = q4_0\nparallel = 1\n"
     assert stack.ignored_keys(file_keys, echoed) == []
     assert stack.ignored_keys({**file_keys, "cache-typ-k": "q4_0"}, echoed) == ["cache-typ-k"]
+
+
+def test_the_venv_sync_re_applies_plugin_dependencies():
+    """`uv sync` prunes the plugin deps Hermes records as pm members, not in uv.lock.
+
+    Without the repair step a bump returns a venv that is correct for Hermes and
+    silently missing every plugin dependency, which surfaces only as a plugin that
+    fails to load.
+    """
+    script = (ROOT / "scripts" / "hermes-install.sh").read_text()
+    assert "uv sync" in script
+    assert "pm repair" in script, "hermes-install.sh must re-apply plugin deps after uv sync"
+    assert script.index("uv sync") < script.index("pm repair"), \
+        "the repair has to run AFTER the sync that pruned the deps"
+
+
+def test_every_path_to_the_installer_passes_the_profile_home():
+    """`hermes pm repair` records dependency state per home.
+
+    A recipe that reaches hermes-install.sh without HERMES_HOME would repair against
+    the default ~/.hermes and leave this profile's plugins broken, so both the stamp
+    rule and `bump` (which calls the installer twice, including the rollback) must
+    pass it.
+    """
+    makefile = (ROOT / "Makefile").read_text()
+    for line in makefile.splitlines():
+        if "hermes-install.sh" in line or "hermes-bump.sh" in line:
+            if not line.startswith("\t"):
+                continue  # a comment or the .PHONY/prereq list, not a recipe
+            assert "HERMES_HOME=" in line, f"recipe reaches the installer without HERMES_HOME: {line.strip()}"

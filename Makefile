@@ -228,7 +228,7 @@ restart:
 	systemctl --user restart $(UNITS)
 
 bump:
-	scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
+	HERMES_HOME=$(HERMES_HOME) scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
 	cp hermes.rev $(HERMES_STAMP)
 
 # Resolve the moving tag to a digest once; the unit runs the digest. Re-run to upgrade.
@@ -262,7 +262,7 @@ uninstall:
 hermes: $(HERMES_STAMP)
 
 $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh
-	scripts/hermes-install.sh $(HERMES_REV) $(PREFIX) $(HERMES_EXTRAS) >/dev/null
+	HERMES_HOME=$(HERMES_HOME) scripts/hermes-install.sh $(HERMES_REV) $(PREFIX) $(HERMES_EXTRAS) >/dev/null
 	cp hermes.rev $@
 
 # The Hermes home: every source file a symlink back into this repo, so editing the
