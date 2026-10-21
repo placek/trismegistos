@@ -12,15 +12,22 @@ from typing import Any, Dict, Optional, Set
 
 from . import settings, wiring
 
+# The registry splices this in as the `function` object ({**entry.schema, "name": ...}),
+# and schema_sanitizer replaces a missing `parameters` with an empty object -- so a bare
+# JSON Schema here advertises NO arguments and no description to the model. The
+# description= kwarg on register_tool only ever reaches tool_search, never the API.
 WIRE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "workdir": {
-            "type": "string",
-            "description": "A path inside the git checkout to wire. Must be under graft.workdir_roots.",
+    "description": "Wire graft into a project (AGENTS.md, MCP, graph) and commit only graft's files.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "workdir": {
+                "type": "string",
+                "description": "A path inside the git checkout to wire. Must be under graft.workdir_roots.",
+            },
         },
+        "required": ["workdir"],
     },
-    "required": ["workdir"],
 }
 
 

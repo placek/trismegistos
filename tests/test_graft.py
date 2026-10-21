@@ -157,7 +157,13 @@ def test_the_tool_registers_into_the_coding_toolset(world):
     assert list(ctx.tools) == ["graft_wire"]
     # focus mode collapses the tool list to `coding`; anywhere else and it disappears.
     assert ctx.tools["graft_wire"]["toolset"] == "coding"
-    assert ctx.tools["graft_wire"]["schema"]["required"] == ["workdir"]
+    sch = ctx.tools["graft_wire"]["schema"]
+    # description + parameters, NOT a bare JSON Schema. The registry splices entry.schema
+    # in as the `function` object and schema_sanitizer replaces a missing `parameters` with
+    # {}, so a bare schema advertises no arguments at all -- graft_wire shipped that way and
+    # the workdir it requires was invisible to the model.
+    assert sch["parameters"]["required"] == ["workdir"]
+    assert sch["description"] and "properties" not in sch
 
 
 def test_the_tool_wires_and_remembers_a_failure(world, monkeypatch):
