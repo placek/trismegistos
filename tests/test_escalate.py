@@ -467,7 +467,8 @@ class _Ctx:
 def test_the_tools_register_into_the_coding_toolset_and_are_not_async():
     ctx = _Ctx()
     tool.register(ctx, tool.Escalator())
-    assert sorted(ctx.tools) == ["escalate", "escalation_mode", "escalation_status"]
+    assert sorted(ctx.tools) == ["escalate", "escalation_mode", "escalation_status",
+                                 "record_outcome"]
     for name, kw in ctx.tools.items():
         assert kw["toolset"] == "coding", f"{name} would vanish under coding_context: focus"
         # Not about threads: the gate prompts from a worker thread too (measured). Async

@@ -33,7 +33,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import judge, lockout, log, runlock, runner, settings
+from . import judge, lockout, log, outcomes, runlock, runner, settings
 
 MODES = ("local", "auto", "claude")
 
@@ -73,6 +73,38 @@ MODE_SCHEMA = {
 STATUS_SCHEMA = {
     "description": "The session's escalation mode, and whether Claude Code is rate-limited.",
     "parameters": {"type": "object", "properties": {}},
+}
+RECORD_SCHEMA = {
+    "description": "Record the outcome of a delegated attempt AFTER you have run its "
+                   "acceptance check yourself. One row per attempt, written when the "
+                   "verdict is known; it joins the Laya probability that preceded the "
+                   "attempt so the effort and escalation thresholds can be read, not "
+                   "guessed. Call it after EVERY delegated attempt's check, child or "
+                   "Claude Code — a delegated attempt with no row is itself a finding.",
+    "parameters": {
+    "type": "object",
+    "properties": {
+        "ticket": {"type": "string",
+                   "description": "The .todo/ ticket path the attempt was working."},
+        "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
+                     "description": "Who did the work: 'child' (a delegate_task child) or "
+                                    "'claude' (an escalated Claude Code run)."},
+        "verdict": {"type": "string", "enum": list(outcomes.VERDICTS),
+                    "description": "The verdict YOUR OWN run of the acceptance check gave: "
+                                   "'pass' or 'fail'. The receiver's report is not evidence."},
+        "acceptance": {"type": "string",
+                       "description": "The acceptance command that produced the verdict."},
+        "effort": {"type": "string",
+                   "description": "The reasoning-effort level the turn ran at "
+                                  "(low/medium/xhigh). Best-effort: the authoritative level "
+                                  "is the shim's, reached through the turn join."},
+        "turn": {"type": "string",
+                 "description": "The last user message of the turn the attempt answered. "
+                                "Hashed to the correlation key that joins this row to the "
+                                "effort decision for that turn."},
+    },
+    "required": ["ticket", "receiver", "verdict", "acceptance", "turn"],
+    },
 }
 
 
@@ -165,6 +197,38 @@ class Escalator:
             "in_flight": running.waiting() if running else None,
             "judge_url": cfg["judge_url"],
         })
+
+    # -- the outcome ledger -----------------------------------------------------------
+
+    def record(self, args: Dict[str, Any], **kwargs: Any) -> str:
+        """One ledger row per delegated attempt, written by the orchestrator after it has
+        run the acceptance check itself. The verdict is the caller's, not the receiver's:
+        this exists so the two thresholds stop being guesses (see outcomes.py)."""
+        receiver = str(args.get("receiver") or "").strip()
+        verdict = str(args.get("verdict") or "").strip()
+        ticket = str(args.get("ticket") or "").strip()
+        acceptance = str(args.get("acceptance") or "").strip()
+        effort = str(args.get("effort") or "").strip()
+        turn = str(args.get("turn") or "")
+
+        if receiver not in outcomes.RECEIVERS:
+            return _error(f"receiver must be one of {list(outcomes.RECEIVERS)}")
+        if verdict not in outcomes.VERDICTS:
+            return _error(f"verdict must be one of {list(outcomes.VERDICTS)}")
+        if not ticket:
+            return _error("ticket is required: the .todo/ path the attempt worked")
+        if not acceptance:
+            return _error("acceptance is required: the command that produced the verdict")
+        if not turn.strip():
+            return _error("turn is required: the last user message, so the row joins to "
+                          "the effort decision for that turn")
+
+        key = outcomes.turn_key(turn)
+        outcomes.append(ticket=ticket, receiver=receiver, verdict=verdict,
+                        acceptance=acceptance, effort=effort, turn_key=key,
+                        session_id=kwargs.get("session_id"))
+        return _json({"status": "recorded", "verdict": verdict, "receiver": receiver,
+                      "turn_key": key})
 
     # -- escalation -----------------------------------------------------------------
 
@@ -356,4 +420,9 @@ def register(ctx, escalator: Optional[Escalator] = None) -> Escalator:
                       handler=escalator.status,
                       description="Escalation mode, and whether Claude Code is rate-limited.",
                       emoji="📊")
+    ctx.register_tool(name="record_outcome", toolset="coding", schema=RECORD_SCHEMA,
+                      handler=escalator.record,
+                      description="Record a delegated attempt's pass/fail after you ran its "
+                                  "acceptance check; joins the Laya probability that preceded it.",
+                      emoji="📒")
     return escalator

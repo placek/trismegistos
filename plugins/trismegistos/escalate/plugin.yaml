@@ -8,3 +8,4 @@ provides_tools:
   - escalate
   - escalation_mode
   - escalation_status
+  - record_outcome
