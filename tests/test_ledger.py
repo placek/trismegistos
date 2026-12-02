@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from escalate import outcomes, tool
+from escalate import outcomes, report, tool
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,3 +119,94 @@ def test_turn_key_matches_the_shim():
 def test_turn_key_trims_to_the_tail_like_the_judge():
     long_turn = "x" * 5000                       # over the 3000-char tail the judge trims to
     assert shim.turn_key([{"role": "user", "content": long_turn}]) == outcomes.turn_key(long_turn)
+
+
+# -- the join and the bucketing, with fixture rows (the acceptance criterion) ----------
+
+def test_analyze_buckets_and_joins():
+    rows = [
+        {"turn_key": "t1", "session_id": "s1", "verdict": "pass"},
+        {"turn_key": "t2", "session_id": "s1", "verdict": "fail"},
+        {"turn_key": "t3", "session_id": "s2", "verdict": "pass"},
+        {"turn_key": "t4", "session_id": "s9", "verdict": "pass"},   # joins to no decision
+    ]
+    effort = [
+        {"turn_key": "t1", "p": 0.65},
+        {"turn_key": "t2", "p": 0.32},
+        {"turn_key": "t3", "p": 0.90},
+        {"turn_key": "t5", "p": 0.10},          # a decision with no outcome (uncovered)
+    ]
+    escalation = [
+        {"session_id": "s1", "p_beyond": 0.70},
+        {"session_id": "s2", "p_beyond": 0.20},
+        {"session_id": "s3", "p_beyond": 0.80},  # no outcome (uncovered)
+        {"session_id": "s9", "p_beyond": None},  # no numeric p -> not a decision
+    ]
+    a = report.analyze(rows, effort, escalation, 0.5, 0.5)
+
+    # effort side
+    assert a["effort"]["decisions"] == 4
+    assert a["effort"]["decisions_above"] == 2       # t1, t3
+    assert a["effort"]["decisions_below"] == 2       # t2, t5
+    assert a["effort"]["above"]["joined"] == 2 and a["effort"]["above"]["rate"] == 1.0
+    assert a["effort"]["below"]["joined"] == 1 and a["effort"]["below"]["rate"] == 0.0
+    assert a["effort"]["unjoined_outcomes"] == 1     # t4
+    assert a["effort"]["uncovered"] == 1            # t5
+
+    # escalation side: s1 carries two outcomes (one pass, one fail)
+    assert a["escalation"]["decisions"] == 3         # s1, s2, s3 (s9 has no numeric p)
+    assert a["escalation"]["decisions_above"] == 2   # s1, s3
+    assert a["escalation"]["decisions_below"] == 1   # s2
+    assert a["escalation"]["above"]["joined"] == 2 and a["escalation"]["above"]["rate"] == 0.5
+    assert a["escalation"]["below"]["joined"] == 1 and a["escalation"]["below"]["rate"] == 1.0
+    assert a["escalation"]["unjoined_outcomes"] == 1  # t4/s9
+    assert a["escalation"]["uncovered"] == 1          # s3
+
+
+def test_analyze_is_empty_when_there_is_nothing():
+    a = report.analyze([], [], [], 0.5, 0.5)
+    assert a["effort"]["decisions"] == 0
+    assert a["escalation"]["decisions"] == 0
+    assert a["effort"]["above"]["rate"] is None      # no fabricated zeros
+
+
+def test_build_report_states_counts_and_coverage():
+    rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
+    effort = [{"turn_key": "t1", "p": 0.65}]
+    escalation = [{"session_id": "s1", "p_beyond": 0.70},
+                  {"session_id": "s2", "p_beyond": 0.90}]   # s2 has no outcome -> a miss
+    text = report.build_report(rows, effort, escalation, 0.5, 0.5)
+    assert "1 outcome row(s)" in text
+    assert "effort decision(s)" in text
+    assert "escalation decision(s)" in text
+    assert "Coverage:" in text
+    assert "with no recorded outcome" in text
+    assert "100.0%" in text                          # the pass rate in the above bucket
+
+
+# -- the driver (make report): reads both sides, and says so on an empty ledger --------
+
+def test_report_driver_on_empty_ledger(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    mod = _load("scripts_report_for_test", "scripts/report.py")
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "No outcome rows recorded yet" in out
+
+
+def test_report_driver_reads_the_ledger_and_reports(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    esc = home / "escalation"
+    esc.mkdir(parents=True)
+    (esc / "outcomes.jsonl").write_text(
+        '{"turn_key":"t1","session_id":"s1","verdict":"pass","ts":1}\n')
+    (esc / "decisions.jsonl").write_text(
+        '{"session_id":"s1","p_beyond":0.7,"ts":1}\n')
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    mod = _load("scripts_report_for_test", "scripts/report.py")
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "1 outcome row(s)" in out
+    assert "effort decisions unavailable" in out     # no journalctl in the sandbox

@@ -22,6 +22,7 @@
 #|   make effort-verify   measure what effort/README.md claims
 #|   make effort-logs     context, KV size, MTP acceptance, effort decisions
 #|   make effort-run      drive the shim by hand (EFFORT=auto|low|medium|xhigh)
+#|   make report          join the outcome ledger to the predictions, per threshold
 #|
 #| Setting up and changing it
 #|   make install         build and link everything; safe to re-run
@@ -130,7 +131,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-        ready model effort-verify effort-logs effort-run \
+        ready model effort-verify effort-logs effort-run report \
         install enable disable restart bump pin-llama uninstall \
         hermes profile defuddle graft sandbox llama effort wrapper menu
 
@@ -216,6 +217,12 @@ effort-run: $(EFFORT_STAMP)
 	env -u PYTHONPATH EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) \
 	    LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS HF_HOME=$(HF_HOME) \
 	    $(EFFORT_VENV)/bin/python effort/server.py
+
+# Read the outcome ledger against the two prediction logs, per threshold. A host op: it
+# reads the real $HERMES_HOME and the shim's journal, so it is not in `make test` -- the
+# join and the bucketing live there as pure functions (tests/test_ledger.py).
+report:
+	@HERMES_HOME=$(HERMES_HOME) python3 scripts/report.py
 
 
 # The Electron desktop app, as an alternative front end to `make tui`, and like `tui`
