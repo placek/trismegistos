@@ -1,7 +1,8 @@
 # AGENTS.md
 
-The trismegistos stack: llama.cpp router, pinned Hermes, the `trismegistos` profile, and
-the routing plugin. See [README.md](./README.md) for how the parts fit.
+The trismegistos stack: llama.cpp router, pinned Hermes, the `trismegistos` profile, the
+reasoning-effort shim, and two local plugins (`graft`, `escalate`). See
+[README.md](./README.md) for how the parts fit.
 
 ## This checkout is live
 
@@ -12,29 +13,42 @@ the routing plugin. See [README.md](./README.md) for how the parts fit.
 | `skills/` | the running agent's skills — a saved `SKILL.md` is live next time it loads |
 | `plugins/` | Hermes loads these; a Python change needs a new session |
 | `profile/config.yaml`, `profile/SOUL.md` | take effect **next session**, not this one |
-| `profile/routing.yaml` | re-read on every routing tool call |
 | `llama/presets.ini` | read at router start; `make install` restarts a running router |
 
 So a broken `SKILL.md`, `plugin.yaml` or plugin module breaks the agent editing
 it. After touching any of them:
 
 ```sh
-make test           # routing plugin, report, bake-off and stack-consistency tests
+make test           # the graft plugin and the stack-consistency rules
 make check-offline  # plugins load in the pinned Hermes, tools visible, profile wired
 ```
 
 Couplings a change must keep in step:
 
-- `llama/presets.ini`, `profile/config.yaml` and `profile/routing.yaml` agree
-  on the context size, slot count, judge preset, KV cache types and `--fit`
-  placement, and the judge's `WORKER` text describes the model
-  `delegation.model` names. `scripts/stack.py` holds the rules; `make test`
+- `llama/presets.ini` and `profile/config.yaml` agree on the context size,
+  slot count, KV cache types, `--fit` placement, and that every `base_url`
+  names the effort shim's port rather than llama.cpp's.
+  `scripts/stack.py` holds the rules; `make test`
   runs them on the repo, `make check` on the install. A mismatch there fails
   only at runtime, often silently, so fix what they report rather than
   loosening a rule.
 - Plugin tools register into the `coding` toolset. Under
   `agent.coding_context: focus` Hermes collapses tools to that toolset, so a
   tool registered anywhere else silently vanishes.
+- **Hermes writes `config.yaml` too, and the write detaches this repo.**
+  `hermes plugins enable/disable` and `hermes model` switches rewrite the file
+  atomically (`pm/publication.py` → `durable_write_bytes`), which replaces the
+  symlink with a regular file. Nothing breaks and nothing complains: the detached
+  copy is valid, the agent keeps working, and every later edit in this repo does
+  nothing. `make check` now fails on it; the fix is to port the change into
+  `profile/config.yaml` by hand and `make install` to relink.
+  Two consequences worth keeping in mind when editing that file:
+  - **Put no comments inside `plugins.enabled` / `plugins.disabled`.** Those lists
+    are rewritten as `sorted(selection)`, and a replaced sequence cannot carry
+    comments that were attached to its items — notes between entries are deleted.
+    They belong above the key, which is where they now are.
+  - **Keep both lists in sorted order**, so a rewrite by Hermes is a no-op diff
+    and the only thing left to port is the entry that actually changed.
 
 ## Writing a skill
 

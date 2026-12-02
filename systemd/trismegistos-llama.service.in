@@ -19,7 +19,25 @@ ExecStart=@DOCKER@ run --rm --name trismegistos-llama \
     @IMAGE@ \
     --host 0.0.0.0 --port 8080 \
     --models-preset /etc/trismegistos/presets.ini \
-    --models-max 2
+    --models-max 1
+# buddy's brain runs in its own compose project and cannot reach this
+# container any other way. The --publish above is on 127.0.0.1, which inside a
+# container means that container; and docker blocks traffic between separate
+# bridge networks, so this container's own 172.17 address is not routable from
+# buddy's network either. Both were measured, both time out. Joining that
+# network is the only route — and because `docker run --rm` above recreates the
+# container on every start of this unit, the membership does not survive a
+# restart and has to be re-made here rather than by hand.
+#
+# Tolerant on purpose (`-`), and deliberately NOT `--network buddy` on the run
+# line: that would make this router refuse to start whenever buddy's stack is
+# down, which is the dependency the wrong way round. Nothing here should care
+# whether the robot is plugged in. If the network does not exist yet, buddy
+# attaches us himself on his next `make up`.
+#
+# The wait is for the container, not the weights: `network connect` only needs
+# it to exist, and Type=simple runs this the moment `docker run` is forked.
+ExecStartPost=-/bin/sh -c 'n=0; while [ $$n -lt 60 ] && ! @DOCKER@ inspect trismegistos-llama >/dev/null 2>&1; do n=$$((n+1)); sleep 0.5; done; @DOCKER@ network connect buddy trismegistos-llama'
 ExecStop=@DOCKER@ stop --time 60 trismegistos-llama
 Restart=on-failure
 RestartSec=10

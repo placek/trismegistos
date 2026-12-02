@@ -1,23 +1,33 @@
 ---
 name: delegate
-description: Route, run, verify, record and escalate any implementation work bigger than a surgical few-line edit, across the local coder subagent, Claude Code and OpenRouter. The only path by which code gets written by someone other than you.
+description: Hand implementation work bigger than a surgical few-line edit to a delegate_task child, verify it yourself, and when it fails propose escalating to Claude Code. The only path by which code gets written by someone other than you, and the only path to the user's Max quota.
 ---
 
 # Delegate
 
-You keep the plan and the gates; someone else types the code. Where it goes is not a feeling. `route()` asks a local judge model how hard the brief is and whether the local coder can finish it, checks whether a limit has Claude Code locked out, and returns a starting rung plus a chain. You follow the chain. Every attempt gets verified by you and recorded.
+You keep the plan and the gates; someone else types the code. Two receivers, and they are
+not interchangeable:
 
-Claude Code is the default. The local coder goes first only when the judge is near-certain it will finish, or when Claude Code is locked out and the coder has a fair chance. OpenRouter is the last resort.
-
-| rung | how | cost |
+| receiver | what it is | what it costs |
 |---|---|---|
-| `coder` | `delegate_task`: a child on your own local model, with a fresh context | time only |
-| `claude` | `escalate(backend="claude")` — Claude Code on the Max plan | Max limits |
-| `openrouter` | `escalate(backend="openrouter")` — a one-shot run of this Hermes profile on a cheaper OpenRouter model | money |
+| `delegate_task` child | **this same model**, clean context, one at a time in the single slot | time |
+| `escalate` | Claude Code on the Max subscription, headless, in the ticket's checkout | the user's quota, and the user's say-so |
 
-## 1. Write the brief
+The child always goes first. A child buys a fresh context, not a better model; escalation
+buys a better model, and it is not yours to spend.
 
-One brief, reused verbatim for every rung, so attempts are comparable. It must stand alone — the receiver has none of this conversation:
+Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
+it. Spawning a child to fix a typo is as much a failure as grinding a task that does not
+fit and producing a half-change.
+
+## 1. The artefact is a ticket
+
+One `.todo/` ticket per child, written to `/to-tickets`' standard. The child has none of
+this conversation, so the ticket carries everything: what to build, the exact acceptance
+command, what is out of scope. Hand it the ticket's path and nothing else.
+
+If the work has no ticket yet and is small enough not to need one, a standalone brief in
+the same shape works:
 
 ```
 Goal: <one sentence, the behaviour that must exist afterwards>
@@ -27,40 +37,82 @@ Constraints: touch nothing outside <paths>; no refactors; no new dependencies un
 Context: <only what the receiver cannot find by reading the code>
 ```
 
-No acceptance command means the task is not ready to delegate. Write the failing test first (`/tdd`), then delegate making it pass.
+A brief handed over right now may name paths; a ticket that may sit for weeks may not.
+Same information, different shelf life.
 
-## 2. Route it
+**No acceptance command means it is not ready to delegate.** Write the failing test first
+(`/tdd`), then delegate making it pass.
 
-Call `route(brief, workdir)` once. Keep the `decision_id` and the `chain`. Read the `reason` — if it is obviously wrong (say, a one-line typo routed to a paid rung), note that in `route_outcome` later rather than overriding the chain.
+## 2. Run it
 
-`route()` follows the session's routing mode (`/routing-mode`): in `claude` the chain is `claude, claude` (its one retry), in `local` it is `coder` alone with no retry, and `escalate()` refuses the rungs a mode rules out. A `rung` of `user` means nothing may run the task now (Claude Code-only mode while it is locked out): tell the user the `reason` and stop.
+`delegate_task(tasks=[{"goal": <the ticket path, or the brief>}])`. One child at a time:
+it holds the slot while you wait, and it sees only what you gave it.
 
-## 3. Run the current rung
+## 3. Verify — every attempt, without exception
 
-- **coder** — `delegate_task(tasks=[{"goal": <brief>}])`. One child at a time: it runs on your own model, in its single slot, while you wait. It sees only the brief, never this conversation.
-- **claude / openrouter** — `escalate(brief, workdir, decision_id, backend=<rung>)`. It blocks until the run ends. On `claude`, if a Max limit hits mid-run, the result carries `claude_unavailable_until` and a new `chain`: the rest of this task's route with Claude Code locked out. Park whatever the run left behind (step 5.1), record nothing for it, and continue with that `chain` instead of the one `route()` returned. An empty `chain` (Claude Code-only mode) means tell the user when it resets and stop.
+1. Run the acceptance command yourself. Read the output. The child's "done" is a claim;
+   `/verify` applies in full.
+2. Read `git diff --stat`. Changes outside the ticket's scope are a failure **even when
+   the acceptance command passes**.
 
-## 4. Verify and record — every attempt
+## 4. On a failed check
 
-1. Run the acceptance command yourself. Read the output. (`/verify` rules apply: the receiver's "done" is a claim.)
-2. Look at `git diff --stat`: changes outside the stated paths are a failure, even if the check passes.
-3. `route_outcome(decision_id, rung, verified=<true only if both held>, notes=<one line on why not>)`.
+1. **Park it rather than building on it:** `git stash push -m "delegate <ticket>"`.
+   Nothing is lost, `escalate` does not look at the tree, and Claude Code starts from the
+   same clean base you gave the child.
+2. Decide between three moves, and say which one you took:
+   - retry with a tighter brief or a smaller slice;
+   - do the work inline;
+   - **propose escalating** (below). Proposing is free; the run is not.
 
-Skipping the record is the one mistake here that compounds: these labels are what the routing thresholds get tuned on.
+A failed check is the only thing that makes escalation available, and that is deliberate:
+judging a failure you watched happen is a far easier question than predicting one from a
+brief. Do not loop, and do not hand-patch a result into passing.
 
-## 5. On failure, move down the chain
+## 5. Proposing an escalation
 
-1. Park the failed attempt instead of building on it: `git stash push -m "delegate <decision_id> <rung>"`. Nothing is lost, and the next rung starts from the same clean base.
-2. Append to the brief's Context what the previous rung tried and the failing check output, trimmed to the lines that show the failure. Nothing more — not its reasoning, not its diff.
-3. Run the next rung in `chain`. Same verify-and-record step.
+```
+escalate(ticket=<path>, workdir=<the checkout>, failure=<the check output, trimmed to the
+         lines that show the failure>, attempt=<one line on what the child did>)
+```
 
-A rung listed twice (`claude, claude`) is one retry on that rung: the second attempt differs only by the failure in its Context.
+`failure` is required. Without it the question degenerates into predicting failure from a
+description, which is the thing this replaced.
 
-After the last rung in the chain, stop. Report to the user what each rung did, the failing output, and the stash names. Do not loop, do not hand-patch the result into passing.
+**What it does, so you do not expect it to just run:** it asks Laya one question about the
+failure you observed, then puts the decision to the **user** through the same approval gate
+that guards dangerous shell commands. It spends nothing on its own, and you cannot approve
+it on the user's behalf — the gate is not something you call.
+
+Three outcomes, one move each:
+
+- **`refused`** — not approved, nothing ran, no quota spent. Go back to step 4 and take one
+  of the other two moves. **Do not ask again for the same ticket.** A refusal is an answer.
+- **`locked_out`** — a limit is in force until the stated time. Tell the user when it
+  resets and stop; calling again before then refuses.
+- **`ran`** — read `next`. The report is a claim: run the ticket's acceptance command
+  yourself and read `git diff --stat`, exactly as for a child. A stronger model does not
+  make its "done" evidence.
+
+If the run reports `limit_hit`, nothing it did counts: park whatever it left, tell the user
+when the limit resets, and stop.
 
 ## Rules
 
-- Never run `claude` from the terminal. `escalate()` is the only path: it records limit hits so routing avoids Claude Code while it is locked out, hands back the rest of the chain when one hits, and writes the ledger.
-- Never pick a rung yourself because a task "feels big". If you disagree with `route()`, say so in `route_outcome` notes; the thresholds are tuned from the ledger, and an override leaves no trace there.
-- Never delegate `/ship`, an unscoped "make it work", or the decision that something is done.
-- `routing_status` shows whether Claude Code is available (or locked out, and until when) and this week's per-rung results, when the user asks how things stand.
+- **Never run `claude` from the terminal.** `escalate` is the only path, and not for
+  neatness: it strips the ten environment variables that would otherwise put the run on
+  metered API billing instead of the subscription, scopes the shell it hands over, records
+  the limit lockout, and writes the decision to a log. A hand-rolled `claude` call does
+  none of that and spends the quota invisibly.
+- Escalation is never yours to take. You propose; the user decides.
+- `/routing-mode local` makes `escalate` refuse before Laya is even asked. Check
+  `escalation_status()` if you are unsure where the session stands.
+- Never delegate `/ship`, an unscoped "make it work", or the decision that something is
+  done. Delegation does not transfer responsibility — for either receiver: you write the
+  ticket, you read the diff, you run the tests.
+- Keep the outer loop. You hold the plan, the tickets and the gates; a receiver executes a
+  bounded slice.
+- One child at a time is not a preference. The model serves a single slot, so a second
+  child queues and evicts the first one's KV cache.
+- An escalated run has about six minutes and a scoped shell. A ticket that cannot be
+  finished in that is a ticket that needs cutting smaller, not a bigger budget.

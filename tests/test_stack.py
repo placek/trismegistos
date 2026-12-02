@@ -1,17 +1,22 @@
 import copy
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
 import yaml
 
-from routing import settings
-from routing.judge import WORKER
-
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("stack", ROOT / "scripts" / "stack.py")
 stack = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(stack)
+
+
+def effort_port() -> int:
+    """The Makefile owns the shim's port; read it rather than hardcode a copy that drifts."""
+    makefile = (ROOT / "Makefile").read_text()
+    return int(re.search(r"^EFFORT_PORT \?= (\d+)$", makefile, re.M).group(1))
+
 
 PRESETS = """
 [*]
@@ -21,29 +26,29 @@ load-mode = mmap
 [big]
 model = /models/big.gguf
 ctx-size = 131072
-cache-type-k = q8_0
-cache-type-v = q8_0
+cache-type-k = q4_0
+cache-type-v = q4_0
 parallel = 1
 load-on-startup = true
-
-[judge]
-model = /models/judge.gguf
-n-gpu-layers = 0
-cache-type-k = f16
-cache-type-v = f16
 """
+SHIM = "http://127.0.0.1:8090/v1"
 CONFIG = {
-    "model": {"default": "big", "provider": "llama-router", "context_length": 131072},
-    "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}},
-                         {"name": "openrouter", "model": "x/y", "models": {"x/y": {}}}],
-    "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60},
+    "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
+    "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
+    "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
+    "plugins": {"enabled": ["trismegistos/graft", "trismegistos/escalate"]},
+    "skills": {"auto_load": ["verify", "delegate"]},
+    "agent": {"coding_context": "focus"},
 }
-ROUTING = {"llama": {"judge_model": "judge"}}
-GOOD_WORKER = "a model (128k context; at most 60 steps)"
 
 
-def check(presets=PRESETS, config=CONFIG, routing=ROUTING, worker=GOOD_WORKER):
-    return stack.problems(stack.parse(presets), config, routing, worker)
+ESCALATE = {"workdir_roots": ["/srv/data/projects"], "max_turns": 15, "max_turns_ceiling": 40,
+            "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380}
+
+
+def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None, local=None):
+    return stack.problems(stack.parse(presets), config, port,
+                          ESCALATE if escalate is None else escalate, local=local)
 
 
 def edited(**paths):
@@ -61,8 +66,16 @@ def edited(**paths):
 def test_the_repo_itself_is_consistent():
     presets = stack.parse((ROOT / "llama" / "presets.ini").read_text())
     config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
-    routing = settings.load(ROOT / "profile" / "routing.yaml")
-    assert stack.problems(presets, config, routing, WORKER) == []
+    # The repo's own plugins/ tree too: `make install` links these namespaces into the
+    # Hermes home, so a directory here that cannot load is one the agent tries to load.
+    local = stack.local_plugins(ROOT / "plugins")
+    assert stack.problems(presets, config, effort_port(), local=local) == []
+
+
+def test_there_is_exactly_one_preset():
+    """The premise of this stack: one model. A second preset means something crept back in."""
+    presets = stack.parse((ROOT / "llama" / "presets.ini").read_text())
+    assert stack.models(presets) == ["orchestrator"]
 
 
 def test_a_consistent_stack_has_no_problems():
@@ -76,8 +89,8 @@ def test_context_length_must_match_the_orchestrator_ctx_size():
 
 def test_context_below_hermes_minimum_is_refused():
     small = PRESETS.replace("ctx-size = 131072", "ctx-size = 32768")
-    assert any("below Hermes' minimum" in m for m in check(small, edited(**{"model.context_length": 32768}),
-                                                           worker="(32k context; at most 60 steps)"))
+    assert any("below Hermes' minimum" in m
+               for m in check(small, edited(**{"model.context_length": 32768})))
 
 
 def test_delegation_must_name_a_preset_with_as_many_slots_as_children():
@@ -89,22 +102,29 @@ def test_delegation_must_name_a_preset_with_as_many_slots_as_children():
 
 
 def test_the_local_provider_may_only_list_presets():
-    cfg = edited(**{"custom_providers": [{"name": "llama-router", "model": "big",
+    cfg = edited(**{"custom_providers": [{"name": "llama-router", "model": "big", "base_url": SHIM,
                                           "models": {"big": {}, "coder": {}}}]})
     [msg] = check(config=cfg)
     assert "'coder'" in msg
 
 
-def test_the_judge_must_be_a_separate_cpu_preset():
-    assert any("evict" in m for m in check(routing={"llama": {"judge_model": "big"}}))
-    on_gpu = PRESETS.replace("n-gpu-layers = 0\n", "")
-    assert any("n-gpu-layers = 0" in m for m in check(on_gpu))
+def test_every_base_url_must_be_the_shim():
+    """Pointed at llama.cpp directly everything still works, and the effort dial quietly
+    becomes the preset's server-wide default with Laya never asked."""
+    router = "http://127.0.0.1:8088/v1"
+    [msg] = check(config=edited(**{"model.base_url": router, "delegation.base_url": router,
+                                   "custom_providers": [{"name": "llama-router", "model": "big",
+                                                         "models": {"big": {}}, "base_url": router}]}))
+    assert "does not point at the effort shim" in msg and "8090" in msg
+    # A child that bypasses the shim while the parent goes through it is the subtler bug.
+    [msg] = check(config=edited(**{"delegation.base_url": router}))
+    assert "the same URL" in msg and "delegation.base_url" in msg
 
 
 def test_mixed_kv_cache_types_under_flash_attention_are_refused():
-    mixed = PRESETS.replace("cache-type-v = q8_0", "cache-type-v = q4_0")
+    mixed = PRESETS.replace("cache-type-v = q4_0", "cache-type-v = q8_0")
     [msg] = check(mixed)
-    assert "q8_0" in msg and "q4_0" in msg
+    assert "q4_0" in msg and "q8_0" in msg
     assert check(mixed.replace("flash-attn = on", "flash-attn = off")) == []
 
 
@@ -119,39 +139,304 @@ def test_hand_placed_layers_would_switch_fit_off(line):
     assert check(in_preset.replace("[big]\n", "[big]\nfit = off\n")) == []
 
 
-def test_the_judge_describes_the_worker_it_is_asked_about():
-    msgs = check(worker="a model (256k context; at most 60 steps)")
-    assert any("128k context" in m for m in msgs)
-    msgs = check(worker="a model (128k context; at most 30 steps)")
-    assert any("at most 60 steps" in m for m in msgs)
+def test_approvals_off_disables_the_escalation_gate():
+    [msg] = check(config=edited(**{"approvals": {"mode": "off"}}))
+    assert "auto-approves every Claude Code run" in msg
+    # Absent is fine: Hermes defaults to manual.
+    assert check() == []
+
+
+def test_a_required_plugin_missing_from_enabled_is_reported():
+    msgs = check(config=edited(**{"plugins": {"enabled": []}}))
+    # One sentence per plugin, so the fix is unambiguous when several are missing.
+    assert len(msgs) == len(stack.REQUIRED_PLUGINS)
+    assert any("trismegistos/graft is not in plugins.enabled" in m for m in msgs)
+    assert any("trismegistos/escalate is not in plugins.enabled" in m for m in msgs)
+    # Dropping just one is still caught.
+    [one] = check(config=edited(**{"plugins": {"enabled": ["trismegistos/graft"]}}))
+    assert "trismegistos/escalate" in one
+
+
+def test_a_top_level_plugin_is_not_mistaken_for_a_namespace(tmp_path):
+    """The installed tree is mixed: `hermes plugins install` writes a plugin at the top.
+
+    $HERMES_HOME/plugins/ holds mnemosyne as a plugin directly beside the trismegistos/
+    and web/ namespace links. Descending into it would report its own subdirectories as
+    plugins that cannot load -- a failure on `make check` with nothing wrong.
+    """
+    root = tmp_path / "plugins"
+    (root / "mnemosyne" / "src").mkdir(parents=True)
+    (root / "mnemosyne" / "plugin.yaml").write_text("name: mnemosyne\n")
+    (root / "trismegistos" / "graft").mkdir(parents=True)
+    (root / "trismegistos" / "graft" / "plugin.yaml").write_text("name: graft\n")
+
+    assert stack.local_plugins(root) == {"mnemosyne": True, "trismegistos/graft": True}
+
+
+def test_an_empty_top_level_directory_is_an_orphan_not_a_namespace(tmp_path):
+    """A half-deleted top-level plugin leaves exactly this: a directory and nothing in it.
+
+    It is the probe's shape one level up, where a catalog install lives. Reading it as an
+    empty namespace would report nothing at all, which is how the first one went unnoticed.
+    """
+    root = tmp_path / "plugins"
+    (root / "mnemosyne" / "__pycache__").mkdir(parents=True)
+
+    assert stack.local_plugins(root) == {"mnemosyne": False}
+
+
+def test_a_plugin_directory_without_a_manifest_is_reported():
+    """Discovery is iterdir(), so a leftover directory is offered to the loader as a plugin.
+
+    Deleting a plugin's modules and leaving its __pycache__ behind is the shape this
+    catches: nothing on either side of the old rule looked at what is actually on disk.
+    """
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True,
+             "trismegistos/probe": False}
+    [msg] = check(local=local)
+    assert "trismegistos/probe" in msg
+    assert "plugin.yaml" in msg
+
+
+def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
+    """The mirror of the required-plugins rule, which only ever looked one way.
+
+    Scoped to this repo's own namespace: `web/` is shared with the plugins Hermes
+    bundles, so an enabled `web/tavily` is not this repo's to account for.
+    """
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
+    enabled = ["trismegistos/escalate", "trismegistos/graft", "trismegistos/probe"]
+    [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}), local=local)
+    assert "trismegistos/probe" in msg
+    assert "plugins.enabled" in msg
+
+
+def test_an_enabled_plugin_outside_our_namespace_is_not_our_business():
+    """Hermes bundles web/tavily and installs mnemosyne into the home; neither is here."""
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
+    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/graft", "web/tavily"]
+    assert check(config=edited(**{"plugins": {"enabled": enabled}}), local=local) == []
+
+
+def test_the_disk_rules_are_skipped_when_the_caller_has_no_plugins_dir():
+    """check.py runs against the install, where the namespaces may be links or absent."""
+    assert check(local=None) == []
+
+
+def test_delegate_must_stay_auto_loaded():
+    [msg] = check(config=edited(**{"skills": {"auto_load": ["verify"]}}))
+    # It is the only account of how work is handed to a child or escalated.
+    assert "auto_load does not contain `delegate`" in msg
+
+
+def test_coding_context_must_be_focus():
+    [msg] = check(config=edited(**{"agent": {"coding_context": "full"}}))
+    # Both plugins register into `coding` because focus collapses the list to it.
+    assert "not 'focus'" in msg
+
+
+def test_the_escalation_settings_must_agree_with_the_shim():
+    # Absent settings are not an error: the caller may not have them.
+    assert stack.problems(stack.parse(PRESETS), CONFIG, 8090, None) == []
+
+    [msg] = check(escalate={**ESCALATE, "workdir_roots": []})
+    assert "every workdir is refused" in msg
+
+    [msg] = check(escalate={**ESCALATE, "max_turns": 99})
+    assert "clamped below itself" in msg
+
+    # Drifted off the shim's port: it would judge with a different Laya, or a dead port.
+    [msg] = check(escalate={**ESCALATE, "judge_url": "http://127.0.0.1:8088/judge"})
+    assert "not the effort shim on port 8090" in msg
+
+    # Past Hermes' deadline the subprocess is abandoned, not killed.
+    [msg] = check(escalate={**ESCALATE, "timeout_s": 1800})
+    assert "abandoned rather than" in msg and "420" in msg
+
+
+def test_the_repo_s_own_escalate_defaults_are_consistent():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "escalate_settings", ROOT / "plugins" / "trismegistos" / "escalate" / "settings.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert check(escalate=mod.DEFAULTS) == []
 
 
 def test_keys_the_router_did_not_echo_were_ignored():
     presets = stack.parse(PRESETS)
     file_keys = stack.effective(presets, "big")
     echoed = "[big]\nflash-attn = on\nload-mode = mmap\nmodel = /models/big.gguf\nctx-size = 131072\n" \
-             "cache-type-k = q8_0\ncache-type-v = q8_0\nparallel = 1\n"
+             "cache-type-k = q4_0\ncache-type-v = q4_0\nparallel = 1\n"
     assert stack.ignored_keys(file_keys, echoed) == []
-    assert stack.ignored_keys({**file_keys, "cache-typ-k": "q8_0"}, echoed) == ["cache-typ-k"]
+    assert stack.ignored_keys({**file_keys, "cache-typ-k": "q4_0"}, echoed) == ["cache-typ-k"]
 
 
-def test_the_judge_switch_names_two_different_built_in_judges():
-    def judged(**choice):
-        return check(routing={"llama": {"judge_model": "judge"}, "judge": choice})
+def test_the_venv_sync_re_applies_plugin_dependencies():
+    """`uv sync` prunes the plugin deps Hermes records as pm members, not in uv.lock.
 
-    assert judged(backend="julia", shadow="semif") == []
-    assert judged(backend="semif", shadow="none") == []
-    assert any("judge.backend is 'jev'" in m for m in judged(backend="jev", shadow="none"))
-    assert any("judge.shadow is 'maybe'" in m for m in judged(backend="semif", shadow="maybe"))
-    assert any("only agree with themselves" in m for m in judged(backend="julia", shadow="julia"))
-
-
-def test_julia_alone_needs_no_judge_preset():
-    no_judge = PRESETS.split("[judge]")[0]
-    assert check(no_judge, routing={"judge": {"backend": "julia", "shadow": "none"}}) == []
-    assert any("not a preset" in m for m in check(no_judge, routing={"judge": {"backend": "julia", "shadow": "semif"}}))
+    Without the repair step a bump returns a venv that is correct for Hermes and
+    silently missing every plugin dependency, which surfaces only as a plugin that
+    fails to load.
+    """
+    script = (ROOT / "scripts" / "hermes-install.sh").read_text()
+    assert "uv sync" in script
+    assert "pm repair" in script, "hermes-install.sh must re-apply plugin deps after uv sync"
+    assert script.index("uv sync") < script.index("pm repair"), \
+        "the repair has to run AFTER the sync that pruned the deps"
 
 
-def test_the_retired_shadow_judge_block_is_reported():
-    msgs = check(routing={"llama": {"judge_model": "judge"}, "shadow_judge": {"enabled": True}})
-    assert any("no longer read" in m for m in msgs)
+def test_every_path_to_the_installer_passes_the_profile_home():
+    """`hermes pm repair` records dependency state per home.
+
+    A recipe that reaches hermes-install.sh without HERMES_HOME would repair against
+    the default ~/.hermes and leave this profile's plugins broken, so both the stamp
+    rule and `bump` (which calls the installer twice, including the rollback) must
+    pass it.
+    """
+    makefile = (ROOT / "Makefile").read_text()
+    for line in makefile.splitlines():
+        if "hermes-install.sh" in line or "hermes-bump.sh" in line:
+            if not line.startswith("\t"):
+                continue  # a comment or the .PHONY/prereq list, not a recipe
+            assert "HERMES_HOME=" in line, f"recipe reaches the installer without HERMES_HOME: {line.strip()}"
+
+
+def projects_root() -> str:
+    """The Makefile owns the projects root; read it rather than hardcode a copy."""
+    makefile = (ROOT / "Makefile").read_text()
+    return re.search(r"^PROJECTS\s*\?= (\S+)$", makefile, re.M).group(1)
+
+
+def test_the_projects_root_agrees_everywhere_it_is_written_down():
+    """One tree, four files, and three of them cannot read the Makefile.
+
+    The wrapper hands this path to the container as TERMINAL_CWD, config.yaml is what
+    actually bind-mounts it, and the two plugins refuse any workdir outside it. A
+    disagreement means the agent starts in a directory the container cannot see, or a
+    plugin refuses the very tree the sandbox mounts.
+    """
+    root = projects_root()
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    mounts = config["terminal"]["docker_volumes"]
+    assert f"{root}:{root}" in mounts, f"{root} is not bind-mounted at the same path: {mounts}"
+    for plugin in ("graft", "escalate"):
+        settings = (ROOT / "plugins" / "trismegistos" / plugin / "settings.py").read_text()
+        assert f'"workdir_roots": ["{root}"]' in settings, f"{plugin} workdir_roots != {root}"
+
+
+def test_the_wrapper_falls_back_to_the_projects_root():
+    """A launch outside the tree must not hand the container a path it cannot see.
+
+    $PWD keeps the spelling you typed, so ~/Projects/foo would reach the container as
+    a path that is not mounted and it would start in /root. The template resolves the
+    physical path and clamps anything outside the tree to the root itself.
+    """
+    template = (ROOT / "bin" / "trismegistos.in").read_text()
+    assert "pwd -P" in template, "the wrapper must resolve $PWD before testing it"
+    assert "@PROJECTS@" in template, "the wrapper needs the projects root substituted in"
+    assert 'export TERMINAL_CWD="$workdir"' in template
+    makefile = (ROOT / "Makefile").read_text()
+    assert "s|@PROJECTS@|$(PROJECTS)|g" in makefile, "the wrapper rule must substitute @PROJECTS@"
+
+
+def test_the_desktop_target_hands_electron_its_libraries():
+    """electron-builder packages a prebuilt, generic-FHS Electron.
+
+    On NixOS it finds none of its GTK/NSS/X11 libraries and dies on libnspr4.so, and
+    ANGLE then dlopens libEGL.so.1, which no linker check can predict. shell.nix owns
+    both paths; the target must refuse rather than launch without them, the way
+    effort-run refuses without the wheel libs.
+    """
+    nix = (ROOT / "shell.nix").read_text()
+    for var in ("TRISMEGISTOS_ELECTRON_LIBS", "TRISMEGISTOS_ELECTRON_SCHEMAS"):
+        assert f"export {var}=" in nix, f"shell.nix must define {var}"
+    # The package list only — a name that survives in a neighbouring comment is not in
+    # the library path, and an earlier version of this test passed on exactly that.
+    body = nix.split("TRISMEGISTOS_ELECTRON_LIBS", 1)[1].split("])}", 1)[0]
+    listed = {tok for line in body.splitlines() if not line.lstrip().startswith("#")
+              for tok in re.findall(r"[A-Za-z][\w.-]*", line)}
+    for pkg in ("libglvnd", "libgbm", "nspr", "nss", "gtk3", "libdrm", "libxkbcommon"):
+        assert pkg in listed, f"{pkg} missing from the electron library set: {sorted(listed)}"
+
+    # The wrapper carries it, not `make desktop`: `trismegistos desktop` is what anyone
+    # actually types, and the desktop entry Hermes installs calls a bare hermes too.
+    template = (ROOT / "bin" / "trismegistos.in").read_text()
+    assert '[ "${1:-}" = "desktop" ]' in template, \
+        "the wrapper must set the library path for the desktop subcommand"
+    assert "@ELECTRON_LIBS@" in template and "@ELECTRON_SCHEMAS@" in template
+    assert "export LD_LIBRARY_PATH=" in template and "export GSETTINGS_SCHEMA_DIR=" in template
+    assert "exit 2" in template, "refuse when generated without the paths, do not launch"
+    # Scoped to that subcommand: a TUI session spawns docker, python and graft.
+    guarded = template.split('= "desktop" ]', 1)[1].split("\nfi\n", 1)[0]
+    assert "LD_LIBRARY_PATH" in guarded, "the export must sit inside the desktop guard"
+    # Without a backend root Desktop offers to install a SECOND, unpinned Hermes into
+    # the profile home, outside hermes.rev and `make bump`.
+    assert "HERMES_DESKTOP_HERMES_ROOT" in guarded, \
+        "Desktop must be pointed at the pinned checkout, or it offers to bootstrap its own"
+
+    makefile = (ROOT / "Makefile").read_text()
+    for placeholder in ("@ELECTRON_LIBS@", "@ELECTRON_SCHEMAS@"):
+        assert f"s|{placeholder}|" in makefile, f"the wrapper rule must substitute {placeholder}"
+
+
+def test_the_menu_entry_launches_through_the_wrapper():
+    """A launcher launch has to reach the wrapper, and the file has to survive Hermes.
+
+    `hermes desktop` rewrites the two entries it owns on every launch — its app id
+    (com.nousresearch.hermes.desktop) and the hermes.desktop alias kept for old taskbar
+    pins — so any Exec edited into those is gone by the next start, and both point at a
+    bare hermes that gets neither the Electron libraries nor this profile. Ours is a third
+    file name, and it has to stay a third file name.
+    """
+    template = (ROOT / "menu" / "trismegistos.desktop.in").read_text()
+    body = [ln for ln in template.splitlines() if not ln.lstrip().startswith("#")]
+    keys = dict(ln.split("=", 1) for ln in body if "=" in ln)
+
+    assert keys.get("Exec") == "@WRAPPER@ desktop", \
+        "Exec must go through the wrapper: a bare hermes gets no libraries and no HERMES_HOME"
+    # A launcher silently ignores an entry missing any of these, which looks exactly like
+    # the menu item not existing at all.
+    assert body[0] == "[Desktop Entry]", "the group header must be the first non-comment line"
+    for key in ("Type", "Name", "Icon", "Terminal", "Categories"):
+        assert keys.get(key), f"{key}= is required for the entry to show up and launch"
+    assert keys["Type"] == "Application"
+
+    makefile = (ROOT / "Makefile").read_text()
+    for placeholder in re.findall(r"@[A-Z_]+@", template):
+        assert f"s|{placeholder}|" in makefile, f"the menu rule must substitute {placeholder}"
+
+    # The installed file name, and the two Hermes claims it must not collide with.
+    menu = re.search(r"^MENU\s+:= .*/(\S+)$", makefile, re.M)
+    assert menu, "the Makefile must name the installed entry in MENU"
+    assert menu.group(1) not in ("com.nousresearch.hermes.desktop", "hermes.desktop"), \
+        "that name is rewritten by `hermes desktop` on every launch"
+
+    # Installed with everything else, and removed again — a stale Exec in the launcher
+    # outlives `make uninstall` otherwise, pointing at a wrapper that is gone.
+    assert re.search(r"^install:.*\bmenu\b", makefile, re.M), "`install` must build the menu entry"
+    assert re.search(r"^\trm -f .*\$\(MENU\)", makefile, re.M), "`uninstall` must remove it"
+    assert re.search(r"^\.PHONY:(?:.*\\\n)*.*\bmenu\b", makefile, re.M), "`menu` must be .PHONY"
+
+
+def skill_index() -> set:
+    """The names in the README's skill index table, which is the only list of them."""
+    readme = (ROOT / "README.md").read_text()
+    section = readme[readme.index("### Skill index"):readme.index("## Troubleshooting")]
+    names = set()
+    for row in re.findall(r"^\| `([^|]+?)` \|", section, re.M):
+        names.update(n.strip(" `") for n in row.split("`, `"))
+    return names
+
+
+def test_the_readme_skill_index_matches_the_skills_on_disk():
+    """The index is the only place a skill is advertised, and nothing else checks it.
+
+    It drifted both ways at once: `routing-mode` outlived its deletion by a commit, and a
+    skill added without a row is one nobody is told about. Discovery is per-directory, so
+    the top-level directories under skills/ are the list.
+    """
+    on_disk = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    listed = skill_index()
+    assert sorted(listed - on_disk) == [], "listed in the README, not in skills/"
+    assert sorted(on_disk - listed) == [], "in skills/, missing a README row"

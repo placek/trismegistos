@@ -1,0 +1,31 @@
+# The menu item, as a template: `make menu` substitutes @WRAPPER@ and writes the result to
+# $(HOME)/.local/share/applications/trismegistos.desktop.
+#
+# Exec names the wrapper because `trismegistos desktop` is the only correct way to start
+# the Electron app on this box: it carries the library path NixOS does not give a prebuilt
+# Electron, HERMES_HOME, the profile's .env and HERMES_DESKTOP_HERMES_ROOT. A menu launch
+# that calls hermes directly gets none of those, which is exactly why the entry Hermes
+# installs for itself does nothing here.
+#
+# Its own file name on purpose, rather than a patch to that entry: Hermes rewrites the two
+# files it owns on every desktop launch (hermes_cli/linux_desktop_entry.py — APP_ID's
+# com.nousresearch.hermes.desktop and the hermes.desktop alias kept for old taskbar pins),
+# so an Exec= edited into either one is gone by the next start. Those two stay broken and
+# this third name, which Hermes never touches, is the one that survives.
+[Desktop Entry]
+Type=Application
+Name=Trismegistos
+GenericName=AI agent (Hermes desktop)
+Exec=@WRAPPER@ desktop
+Icon=hermes
+Terminal=false
+# One main category only: desktop-file-validate warns that two (Development;Utility;)
+# can put the same item in the menu twice.
+Categories=Development;
+StartupNotify=true
+# electron-builder bakes the app id into the bundle, so the string Electron hands the
+# compositor is the same whichever launcher started it. A window is linked back to a
+# launcher by this key or by an <app_id>.desktop file name, so this is the id to claim even
+# though Hermes' own two entries claim it too — the file-name rung still belongs to them,
+# which is a grouping ambiguity, not a launch failure.
+StartupWMClass=com.nousresearch.hermes

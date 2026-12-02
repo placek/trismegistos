@@ -15,13 +15,19 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
-import stack  # scripts/stack.py: the settings that must agree across presets, config and routing
+import stack  # scripts/stack.py: the settings that must agree between presets and config
 
-REQUIRED_PLUGINS = {"trismegistos/routing": {"route", "escalate", "route_outcome", "routing_status", "routing_mode"},
+REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
+                    "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status"},
                     "web/defuddle": {"web_research"}}
+# The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
+# config.yaml names only the shim, so the router has to be reached some other way.
+LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
+EFFORT_URL = os.environ.get("TRISMEGISTOS_EFFORT_URL", "http://127.0.0.1:8090/v1")
 
 failures: list[str] = []
 
@@ -65,34 +71,74 @@ def check_plugins() -> None:
     from toolsets import get_toolset
 
     coding = set((get_toolset("coding") or {}).get("tools", []))
-    missing = REQUIRED_PLUGINS["trismegistos/routing"] - coding
+    # The union, not one plugin's set: hardcoding graft's left every later plugin's tools
+    # unchecked for exactly the trap this check exists for.
+    wanted = set().union(*(t for k, t in REQUIRED_PLUGINS.items() if k.startswith("trismegistos/")))
+    missing = wanted - coding
     if missing:
         fail(f"coding toolset lacks {sorted(missing)}: under coding_context: focus the agent would not see them")
     else:
-        ok("routing tools are in the coding toolset (visible under coding_context: focus)")
+        ok(f"{sorted(wanted)} are in the coding toolset (visible under coding_context: focus)")
+
+
+# Everything the home links back into the repo, so editing the checkout edits the live
+# agent. Hermes writes config.yaml itself on `plugins enable/disable` and `hermes model`
+# switches, and it writes ATOMICALLY (pm/publication.py -> durable_write_bytes), which
+# replaces the symlink with a regular file. The profile then silently detaches: the repo
+# is no longer live, and the next edit here changes nothing. It is invisible without this
+# check, because the detached file is perfectly valid and everything keeps working.
+# `make install` relinks it; the write Hermes made has to be ported back by hand.
+LINKED_INTO_REPO = ("config.yaml", "SOUL.md", "skills")
 
 
 def check_profile() -> None:
     print("profile")
     home = Path(os.environ["HERMES_HOME"])
-    for name in ("config.yaml", "SOUL.md", "routing.yaml", "skills", "plugins"):
+    presets = os.environ.get("TRISMEGISTOS_PRESETS")
+    repo = Path(presets).resolve().parents[1] if presets else None
+    for name in LINKED_INTO_REPO:
         path = home / name
-        if path.exists():
-            ok(f"{name} -> {os.path.realpath(path)}")
-        else:
+        if not path.exists():
             fail(f"{name} missing from {home}")
+        elif not path.is_symlink():
+            fail(f"{name} is a regular file, not a link into the repo — the profile has "
+                 f"detached (Hermes rewrote it). Port the change into {repo or 'the repo'} "
+                 f"and run `make install` to relink")
+        elif repo is not None and repo not in Path(os.path.realpath(path)).parents:
+            fail(f"{name} -> {os.path.realpath(path)}, which is outside {repo}")
+        else:
+            ok(f"{name} -> {os.path.realpath(path)}")
+    # plugins/ is the other way round: a real directory Hermes owns, because a catalog
+    # install writes into it and refuses a target that resolves outside the home.
+    plugins = home / "plugins"
+    if not plugins.is_dir():
+        fail(f"plugins missing from {home}")
+    elif plugins.is_symlink():
+        fail("plugins is a symlink; `hermes plugins install` refuses that — run `make install`")
+    else:
+        linked = sorted(d.name for d in plugins.iterdir() if d.is_symlink())
+        ok(f"plugins is a real dir, namespaces linked in: {linked}")
     from hermes_yaml import safe_load
 
     cfg = safe_load((home / "config.yaml").read_text())
+    port = int(EFFORT_URL.rsplit(":", 1)[1].split("/")[0])
     sys.path.insert(0, str(home / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import WORKER
-
-    found = stack.problems(_presets(), cfg, settings.load(), WORKER)
+    try:
+        from escalate import settings as escalate_settings
+        escalate_cfg = escalate_settings.load()
+    except Exception as exc:  # noqa: BLE001 - report it, do not take the whole check down
+        warn(f"the escalate plugin's settings could not be read ({exc}); its rules were skipped")
+        escalate_cfg = None
+    # The installed plugins tree, not the repo's: the namespaces are links into this
+    # checkout, so a half-deleted plugin shows up here the same way -- and an enabled
+    # entry that resolves to nothing shows up only here, where the config being read is
+    # the one Hermes loads.
+    found = stack.problems(_presets(), cfg, port, escalate_cfg,
+                           local=stack.local_plugins(home / "plugins"))
     for msg in found:
         fail(msg)
     if not found:
-        ok("presets, config.yaml and routing.yaml agree (context, slots, judge, KV types, --fit, WORKER)")
+        ok("presets and config.yaml agree (context, slots, base_urls, KV types, --fit, plugins on disk)")
     if not (home / "skills" / "delegate" / "SKILL.md").is_file():
         fail("skills/delegate/SKILL.md not found through the skills link")
 
@@ -106,20 +152,6 @@ def _presets() -> stack.Presets:
 
 def check_tools() -> None:
     print("host tools")
-    claude = shutil.which("claude")
-    if claude:
-        out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30)
-        ok(f"claude CLI: {out.stdout.strip() or claude}")
-    else:
-        fail("claude CLI not on PATH: escalate() cannot run the Claude Code rung")
-    if os.environ.get("OPENROUTER_API_KEY"):
-        ok("OPENROUTER_API_KEY present")
-    else:
-        warn("OPENROUTER_API_KEY not set: the openrouter rung's Hermes run cannot reach OpenRouter")
-    if shutil.which("trismegistos"):
-        ok("trismegistos on PATH (the openrouter rung runs it one-shot)")
-    else:
-        warn("trismegistos not on PATH: the openrouter rung cannot start (set openrouter.hermes_bin)")
     defuddle = os.environ.get("HERMES_DEFUDDLE_BIN", "")
     if defuddle and os.access(defuddle, os.X_OK):
         ok(f"defuddle: {defuddle}")
@@ -130,19 +162,95 @@ def check_tools() -> None:
     if graft:
         _graft_version("host", [graft, "--version"], want)
     else:
-        fail("graft not on PATH: route() cannot wire projects (make graft)")
+        fail("graft not on PATH: graft_wire cannot wire projects (make graft)")
     image = os.environ.get("TRISMEGISTOS_SANDBOX_IMAGE", "trismegistos-sandbox:local")
     if shutil.which("docker"):
         res = subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=30)
         (ok if res.returncode == 0 else fail)(f"sandbox image {image}" + ("" if res.returncode == 0 else " not built"))
         if res.returncode == 0:
             _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
+            _sandbox_checkers(image)
     else:
         fail("docker not on PATH")
 
 
+# The tools that can say a change is wrong, as opposed to find it. An image rebuilt from
+# a Dockerfile whose download step broke leaves them missing, and nothing else notices:
+# the agent simply stops being able to check its own work and says it verified anyway.
+SANDBOX_CHECKERS = ("ruff", "pyright", "gitleaks")
+
+
+def _sandbox_checkers(image: str) -> None:
+    """One container for all of them; a start costs more than the three lookups."""
+    probe = "; ".join(f"command -v {tool} >/dev/null || echo MISSING:{tool}"
+                      for tool in SANDBOX_CHECKERS)
+    try:
+        res = subprocess.run(["docker", "run", "--rm", image, "sh", "-c", probe],
+                             capture_output=True, text=True, timeout=120)
+    except subprocess.SubprocessError as exc:  # noqa: BLE001 - report, do not abort the run
+        warn(f"could not probe the sandbox checkers ({exc})")
+        return
+    missing = [line.split(":", 1)[1] for line in res.stdout.split() if line.startswith("MISSING:")]
+    if missing:
+        fail(f"sandbox is missing {', '.join(missing)}: the agent has no way to typecheck or "
+             "lint what it writes, or to scan a diff for secrets. `make install` rebuilds it")
+    else:
+        ok(f"sandbox checkers: {', '.join(SANDBOX_CHECKERS)}")
+
+
+def check_claude() -> None:
+    """The escalation rung: the binary, the subscription login, and the lockout.
+
+    Offline-safe on purpose -- none of this touches the network, and all of it is the
+    difference between `escalate` working and `escalate` failing at the moment someone
+    is waiting on it.
+    """
+    print("claude code (the escalation rung)")
+    claude = shutil.which("claude")
+    if not claude:
+        fail("claude not on PATH: escalate cannot run (and nothing else will tell you)")
+        return
+    out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30)
+    ok(f"claude: {out.stdout.strip() or claude}")
+
+    # The subscription credential lives here. No login, no rung -- and the failure would
+    # otherwise surface as an opaque run failure after the user approved spending quota.
+    config_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude"))
+    if config_dir.is_dir():
+        creds = config_dir / ".credentials.json"
+        ok(f"claude config dir: {config_dir}" + ("" if creds.exists() else " (no .credentials.json: run `claude` once to log in)"))
+    else:
+        fail(f"{config_dir} does not exist: escalate would run with no subscription login")
+
+    # make check sources the profile .env, so it sees exactly what the agent sees. Any of
+    # these outranks the subscription credential; escalate strips them, but anything else
+    # running claude by hand would be on metered billing.
+    leaked = [v for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+                          "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK")
+              if os.environ.get(v)]
+    if leaked:
+        warn(f"{leaked} set in the environment: escalate strips them, so the Max plan still pays "
+             "for its runs -- but running claude by hand here would be metered API billing")
+
+    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
+    try:
+        from escalate import lockout, runlock
+    except ImportError as exc:
+        fail(f"the escalate plugin is not importable: {exc}")
+        return
+    running = runlock.holder()
+    if running:
+        warn(f"an escalated run is in flight ({running.waiting()}): escalate refuses a second one")
+    lock = lockout.read()
+    if lock:
+        warn(f"Claude Code is locked out until {lock.until} ({lock.source}): escalate refuses "
+             "until then. The first thing to check when escalation refuses.")
+    else:
+        ok("no limit lockout in force")
+
+
 def _graft_version(where: str, argv: list, want: str) -> None:
-    """Hermes (sandbox) and Claude Code (host) must query the graph with the same graft."""
+    """Hermes (in the sandbox) and anything on the host must query the graph with the same graft."""
     try:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=120,
                              env={**os.environ, "DO_NOT_TRACK": "1"})
@@ -160,12 +268,7 @@ def _graft_version(where: str, argv: list, want: str) -> None:
 
 def check_llama() -> None:
     print("llama.cpp router")
-    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import Judge, JudgeError, SemIfBackend
-
-    cfg = settings.load()
-    base = cfg["llama"]["base_url"].rstrip("/")
+    base = LLAMA_URL.rstrip("/")
     presets = _presets()
     wanted = set(stack.models(presets))
     try:
@@ -193,25 +296,6 @@ def check_llama() -> None:
                                                     if ignored else "every preset key was accepted"))
     _check_context(base)
     _check_vram()
-    if "semif" not in (cfg["judge"]["backend"], cfg["judge"]["shadow"]):
-        ok("the SemIf judge is not asked (judge.backend and judge.shadow)")
-        return
-    if cfg["llama"]["judge_model"] in missing:
-        return
-    try:
-        v = Judge(SemIfBackend(base, cfg["llama"]["judge_model"], cfg["llama"]["timeout_s"])).judge(
-            "Goal: fix the typo 'recieve' in README.md.\nAcceptance: grep -q receive README.md\n"
-            "Constraints: touch nothing else.")
-    except JudgeError as exc:
-        fail(f"judge: {exc}")
-        return
-    line = f"judge: P(local)={v.p_local:.2f}, difficulty≈{v.expected_difficulty:.2f}, coverage={v.coverage:.2f}"
-    if v.coverage < float(cfg["policy"]["min_coverage"]):
-        warn(line + " — below policy.min_coverage: route() would ignore this verdict; try another judge model")
-    elif v.p_local < 0.5:
-        warn(line + " — it doubts the coder on a one-word typo fix; its scale may need other thresholds")
-    else:
-        ok(line)
 
 
 def _check_context(base: str) -> None:
@@ -249,38 +333,74 @@ def _check_vram() -> None:
                                           else ""))
 
 
-def check_julia() -> None:
-    """Julia-1's service. Routing on it, a stopped container means every task starts on Claude
-    Code; as the shadow, route() survives it but the comparison it is there for gets a gap."""
-    print("julia-1")
-    sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
-    from routing import settings
-    from routing.judge import JudgeError
-    from routing.tools import make_judge
-
-    cfg = settings.load()
-    role = ("routes" if cfg["judge"]["backend"] == "julia"
-            else "shadow" if cfg["judge"]["shadow"] == "julia" else None)
-    if role is None:
-        ok("not asked (judge.backend and judge.shadow)")
-        return
-    base = cfg["julia"]["base_url"].rstrip("/")
+def check_effort() -> None:
+    """The shim Hermes actually talks to. While it is down there is no model at all, so this
+    is the one failure that stops every task rather than degrading something."""
+    print("effort shim")
+    base = EFFORT_URL.rstrip("/")
+    # Read the body to the end, not just the status: a shim that answers 200 and never closes
+    # it looks healthy to a status-only probe and hangs Hermes on its first call.
     try:
-        with urllib.request.urlopen(base + "/health", timeout=10) as resp:
-            info = json.loads(resp.read())
+        with urllib.request.urlopen(base + "/models", timeout=20) as resp:
+            served = [m.get("id") for m in json.loads(resp.read()).get("data", [])]
     except OSError as exc:
-        fail(f"{base}/health unreachable ({exc}): make julia && systemctl --user start trismegistos-julia, "
-             "or stop asking it (judge.backend / judge.shadow)")
+        fail(f"{base}/models unreachable ({exc}): systemctl --user start trismegistos-effort")
         return
-    ok(f"{info.get('repo')}@{str(info.get('commit'))[:12]}, weights {str(info.get('weights_sha256'))[:12]}…, "
-       f"max_length {info.get('max_length')}, {info.get('threads')} threads")
+    ok(f"answering and closing the body; serves {served}")
+    _check_template_validates()
+    _check_shim_injects(base)
+
+
+def _check_template_validates() -> None:
+    """A level the template rejects must fail. If it succeeds, the template is ignoring
+    reasoning_effort and the whole dial does nothing.
+
+    Probed on llama.cpp directly, never through the shim: the shim replaces whatever the
+    caller put in chat_template_kwargs, which is its entire job, so a bad level sent through
+    it is discarded before the template ever sees it. Probing the shim here reported the
+    dial broken when it was working."""
+    body = json.dumps({"model": "orchestrator", "max_tokens": 1,
+                       "messages": [{"role": "user", "content": "hi"}],
+                       "chat_template_kwargs": {"reasoning_effort": "nonsense"}}).encode()
+    req = urllib.request.Request(LLAMA_URL.rstrip("/") + "/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
     try:
-        v = make_judge(cfg, "julia").judge("Goal: fix the typo 'recieve' in README.md.\nAcceptance: grep -q receive README.md\n"
-                                    "Constraints: touch nothing else.")
-    except JudgeError as exc:
-        fail(f"julia-1 ({role}): {exc}")
+        with urllib.request.urlopen(req, timeout=120):
+            fail("the chat template accepted reasoning_effort = 'nonsense': it is ignoring the "
+                 "value, so the effort dial does nothing")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode()
+        if "reasoning effort" in detail.lower():
+            ok("the chat template reads reasoning_effort (it refused a bad level)")
+        else:
+            warn(f"llama.cpp returned {exc.code} for a bad level, but not about the effort: "
+                 f"{detail[:160]}")
+    except OSError as exc:
+        fail(f"{LLAMA_URL}/chat/completions failed ({exc})")
+
+
+def _check_shim_injects(base: str) -> None:
+    """One real request through the shim. It reports the level it chose as X-Effort, which is
+    the only external evidence that it injected anything."""
+    body = json.dumps({"model": "orchestrator", "max_tokens": 1,
+                       "messages": [{"role": "user", "content": "hi"}]}).encode()
+    req = urllib.request.Request(base + "/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            level = resp.headers.get("X-Effort")
+            resp.read()
+    except OSError as exc:
+        fail(f"{base}/chat/completions failed ({exc})")
         return
-    ok(f"julia-1 ({role}): P(local)={v.p_local:.2f}, difficulty≈{v.expected_difficulty:.2f} on a one-word typo fix")
+    if level in ("low", "medium", "xhigh"):
+        ok(f"the shim injected reasoning_effort = {level}")
+    elif level:
+        fail(f"the shim chose {level!r}, which Qwen's template rejects: only low, medium and "
+             "xhigh exist, and a bad one fails every request")
+    else:
+        fail("the shim sent no X-Effort header: it is forwarding requests without adding a "
+             "level, so the model runs at the preset's server-wide default")
 
 
 def main() -> int:
@@ -290,9 +410,10 @@ def main() -> int:
     check_profile()
     check_plugins()
     check_tools()
+    check_claude()
     if not args.offline:
         check_llama()
-        check_julia()
+        check_effort()
     if failures:
         print(f"\n{len(failures)} check(s) failed")
         return 1

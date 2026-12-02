@@ -55,6 +55,20 @@ A list of implementation decisions that were made. This can include:
 - API contracts
 - Specific interactions
 
+Two contract rules bind the API-contract part of this section:
+
+- **An external interface is a contract, with examples.** Anything a caller
+  outside the change will touch (an endpoint, a CLI flag, a public function,
+  a file format) is written down as a contract: the shape, the values, and one
+  concrete request/response (or call/return) example. Prose that says "returns
+  the balance" is not a contract; a request with the fields and a response
+  with the numbers is.
+- **A breaking change is a named decision.** If the change alters anything an
+  existing caller depends on — a removed field, a renamed flag, a changed
+  default, a stricter validation — it is listed as its own decision with what
+  breaks and what replaces it, so the implementer and the reviewer see the
+  break at the spec gate instead of in the diff.
+
 Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
 Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.

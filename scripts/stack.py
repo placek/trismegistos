@@ -1,4 +1,4 @@
-"""The settings that must agree across llama/presets.ini, profile/config.yaml and routing.yaml.
+"""The settings that must agree between llama/presets.ini and profile/config.yaml.
 
 None of these mismatches fails where it is made. Hermes rejects a model whose context it
 believes too small; a delegate_task child queues for a slot that does not exist; a hand-set
@@ -10,6 +10,7 @@ Plain Python on purpose: the tests import it without Hermes, check.py inside Her
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Optional
 
 # hermes-agent's MINIMUM_CONTEXT_LENGTH: a smaller model context is refused.
@@ -23,9 +24,15 @@ PLACEMENT = {
     "override-tensor", "ot",
     "tensor-split", "ts", "LLAMA_ARG_TENSOR_SPLIT",
 }
-# The judges route() can ask; keep in step with routing/tools.py (JUDGES, NO_SHADOW).
-JUDGES = ("semif", "julia")
-NO_SHADOW = "none"
+# agent/tool_executor.py's _DEFAULT_CONCURRENT_TOOL_TIMEOUT_S. A plugin tool cannot join
+# the deadline-exempt frozenset, so anything it launches must die before this.
+HERMES_TOOL_DEADLINE_S = 420
+# Local plugins that must be enabled for the stack to work as documented.
+REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate")
+# This repo's own plugin namespace. Nothing outside it ships under this name, so an
+# enabled `trismegistos/*` that is not on disk here is always a mistake -- unlike `web/`,
+# which this repo shares with the providers Hermes bundles.
+OWN_NAMESPACE = "trismegistos"
 # Preset-only keys: the router consumes them and does not echo them back as options.
 PRESET_ONLY = {"load-on-startup"}
 DEFAULTS_SECTION = "*"
@@ -57,6 +64,42 @@ def effective(presets: Presets, name: str) -> Dict[str, str]:
     return {**presets.get(DEFAULTS_SECTION, {}), **presets.get(name, {})}
 
 
+def local_plugins(plugins_dir) -> Dict[str, bool]:
+    """Every plugin directory under *plugins_dir*, against whether it can load.
+
+    Loadable means it has a plugin.yaml. Discovery is `iterdir()`
+    (plugins/plugin_loader.py), so every directory here is offered to the loader whether
+    or not anything is left inside it -- which is why the half-deleted plugin is worth a
+    rule of its own rather than a glance at the config.
+
+    Both layouts the stack has: this repo's plugins/ is strictly `<namespace>/<name>`,
+    while $HERMES_HOME/plugins/ is mixed -- `hermes plugins install` writes a plugin
+    straight into it (mnemosyne) beside the namespace links. A directory carrying its own
+    plugin.yaml is therefore read as a plugin and not descended into.
+    """
+    root = Path(plugins_dir)
+    out: Dict[str, bool] = {}
+    if not root.is_dir():
+        return out
+
+    def dirs(parent):
+        return sorted(p for p in parent.iterdir() if p.is_dir() and p.name != "__pycache__")
+
+    for entry in dirs(root):
+        if (entry / "plugin.yaml").is_file():
+            out[entry.name] = True
+            continue
+        children = dirs(entry)
+        if not children:
+            # Neither a plugin nor a namespace holding one: the same leftover directory,
+            # at the level a catalog install writes to.
+            out[entry.name] = False
+            continue
+        for plugin in children:
+            out[f"{entry.name}/{plugin.name}"] = (plugin / "plugin.yaml").is_file()
+    return out
+
+
 def _int(value) -> Optional[int]:
     try:
         return int(str(value).strip())
@@ -68,8 +111,20 @@ def _off(value: Optional[str]) -> bool:
     return str(value).strip().lower() in ("off", "false", "0", "no", "disabled")
 
 
-def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str] = None) -> List[str]:
-    """Every disagreement found, as sentences that say what to change. Empty when consistent."""
+def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
+             escalate: Optional[dict] = None,
+             local: Optional[Dict[str, bool]] = None) -> List[str]:
+    """Every disagreement found, as sentences that say what to change. Empty when consistent.
+
+    *escalate* is the escalation plugin's merged settings, when the caller has them. It
+    lives in its own file ($HERMES_HOME/escalate.yaml), so the rules that involve it are
+    cross-file ones: a port that has drifted from the shim Hermes actually talks to, or a
+    blast radius that has been emptied.
+
+    *local* is `local_plugins()` over the plugins tree the caller can see, when it can see
+    one. The rules that need it compare the config against what is actually on disk; given
+    None they are skipped rather than guessed at.
+    """
     found: List[str] = []
     names = set(models(presets))
     model = config.get("model") or {}
@@ -109,31 +164,91 @@ def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str
         for name in sorted(n for n in listed if n and n not in names):
             found.append(f"the {provider['name']} provider lists model {name!r}, which is not a preset")
 
-    choice = routing.get("judge") or {}
-    # The fallbacks are routing/settings.py's defaults; callers normally pass settings already merged.
-    backend, shadow = choice.get("backend", "semif"), choice.get("shadow", "julia")
-    if "shadow_judge" in routing:
-        found.append("routing.yaml still has shadow_judge, which is no longer read: the judges are "
-                     "judge.backend and judge.shadow now, and Julia-1's service is julia.base_url")
-    if backend not in JUDGES:
-        found.append(f"judge.backend is {backend!r}; it must be one of {', '.join(JUDGES)}")
-    if shadow not in (*JUDGES, NO_SHADOW):
-        found.append(f"judge.shadow is {shadow!r}; it must be one of {', '.join(JUDGES)} or {NO_SHADOW}")
-    elif shadow == backend:
-        found.append(f"judge.shadow is the routing judge ({backend}): its verdicts would only agree with "
-                     f"themselves; set it to the other judge or {NO_SHADOW}")
+    # Hermes must talk to the effort shim, not to llama.cpp. Pointed straight at the
+    # router everything still works -- and the reasoning effort silently becomes whatever
+    # the preset's server-wide default is, with Laya never asked. Nothing else notices.
+    urls = {"model.base_url": model.get("base_url"),
+            "delegation.base_url": delegation.get("base_url")}
+    for provider in config.get("custom_providers") or []:
+        if provider.get("name") == model.get("provider"):
+            urls[f"the {provider['name']} provider's base_url"] = provider.get("base_url")
+    distinct = {u for u in urls.values() if u}
+    if len(distinct) > 1:
+        found.append("these must be the same URL, or some turns bypass the effort shim: "
+                     + ", ".join(f"{k} = {v}" for k, v in sorted(urls.items())))
+    elif effort_port is not None and distinct:
+        url = distinct.pop()
+        if f":{effort_port}" not in url:
+            found.append(f"{url} does not point at the effort shim on port {effort_port}: the reasoning "
+                         "effort would be the preset's server-wide default and Laya would never be asked")
 
-    # The SemIf judge's preset matters only while it is asked; with Julia-1 alone it may go.
-    if "semif" in (backend, shadow):
-        judge = ((routing.get("llama") or {}).get("judge_model")) or "judge"
-        if judge not in names:
-            found.append(f"llama.judge_model is {judge!r}, which is not a preset in llama/presets.ini")
-        elif judge in (orchestrator, child):
-            found.append(f"llama.judge_model is {judge!r}, a single-slot model the agent runs on: every judge "
-                         "query would evict its KV cache")
-        elif _int(effective(presets, judge).get("n-gpu-layers")) != 0:
-            found.append(f"the {judge} preset must set n-gpu-layers = 0: the judge runs on the CPU and leaves "
-                         "the VRAM to the orchestrator")
+    # The escalation gate rests on approvals being on. approvals.mode: off makes
+    # request_tool_approval auto-approve every run (tools/approval.py), so Claude Code
+    # would spend quota with nobody asked -- which is the whole point of the tool. An
+    # absent block is fine: Hermes defaults to manual.
+    approvals = config.get("approvals") or {}
+    if str(approvals.get("mode") or "").strip().lower() == "off":
+        found.append("approvals.mode is off, so the escalation gate auto-approves every Claude Code "
+                     "run without asking: escalate exists to put that decision to a human")
+
+    # A plugin on disk but absent from plugins.enabled loads nothing and says nothing.
+    enabled = set((config.get("plugins") or {}).get("enabled") or [])
+    for plugin in REQUIRED_PLUGINS:
+        if plugin not in enabled:
+            found.append(f"{plugin} is not in plugins.enabled, so none of its tools are registered")
+
+    # ...and the mirror of it, which the rule above never checked. Deleting a plugin's
+    # modules leaves two separate traces: a directory the loader is still offered, and a
+    # name in plugins.enabled that now resolves to nothing. Neither fails loudly.
+    if local is not None:
+        for plugin in sorted(name for name, loadable in local.items() if not loadable):
+            found.append(f"plugins/{plugin}/ has no plugin.yaml, so it is not a plugin and cannot "
+                         "load; discovery still offers the directory to the loader. Delete it, or "
+                         "finish it")
+        for plugin in sorted(p for p in enabled
+                             if p.split("/")[0] == OWN_NAMESPACE and p not in local):
+            found.append(f"plugins.enabled names {plugin}, which this repo does not ship: nothing "
+                         f"under plugins/{OWN_NAMESPACE}/ provides it, so the entry registers no "
+                         "tools. Remove the line, or restore the plugin")
+
+    # config.yaml's own comment calls this load-bearing: a recall miss on `delegate` means
+    # big work done inline, and it is now also the only description of how to reach
+    # Claude Code. Nothing else enforces it.
+    if "delegate" not in set((config.get("skills") or {}).get("auto_load") or []):
+        found.append("skills.auto_load does not contain `delegate`: it is the only account of how "
+                     "work is handed to a child or escalated, and a recall miss means neither happens")
+
+    # Both plugins register into the `coding` toolset specifically because focus collapses
+    # the tool list to it. On any other value that reasoning is wrong and the comments lie.
+    context = str(((config.get("agent") or {}).get("coding_context")) or "")
+    if context != "focus":
+        found.append(f"agent.coding_context is {context!r}, not 'focus': the plugins register into "
+                     "the `coding` toolset on the assumption that focus collapses the list to it")
+
+    if escalate is not None:
+        # An empty roots list makes check_dir refuse every workdir, so escalation simply
+        # never works -- and the failure surfaces as a confusing refusal rather than a
+        # misconfiguration.
+        if not (escalate.get("workdir_roots") or []):
+            found.append("escalate.workdir_roots is empty, so every workdir is refused and "
+                         "escalation can never run")
+        turns, ceiling = _int(escalate.get("max_turns")), _int(escalate.get("max_turns_ceiling"))
+        if turns is not None and ceiling is not None and turns > ceiling:
+            found.append(f"escalate.max_turns is {turns} but max_turns_ceiling is {ceiling}: the "
+                         "default would be clamped below itself on every run")
+        # The plugin must ask the same shim Hermes talks to. Drifted, it would be judging
+        # with one Laya while the effort dial uses another -- or asking a dead port.
+        judge_url = str(escalate.get("judge_url") or "")
+        if effort_port is not None and judge_url and f":{effort_port}" not in judge_url:
+            found.append(f"escalate.judge_url is {judge_url}, which is not the effort shim on port "
+                         f"{effort_port}: the escalation judge must be the Laya the shim has loaded")
+        # A run that outlives Hermes' tool deadline is abandoned, not killed: it keeps
+        # editing the checkout while the model is told it timed out and told to retry.
+        timeout = _int(escalate.get("timeout_s"))
+        if timeout is not None and timeout >= HERMES_TOOL_DEADLINE_S:
+            found.append(f"escalate.timeout_s is {timeout}, at or past Hermes' {HERMES_TOOL_DEADLINE_S}s "
+                         "tool deadline: past it the claude subprocess is abandoned rather than "
+                         "killed, so it keeps editing the checkout as an orphan")
 
     for name in sorted(names):
         opts = effective(presets, name)
@@ -153,13 +268,6 @@ def problems(presets: Presets, config: dict, routing: dict, worker: Optional[str
                 found.append(f"{', '.join(hand_set)} in [{section}] makes --fit step aside for {name}: drop it, "
                              "or set fit = off and place the layers by hand")
 
-    if worker is not None and child in names:
-        ctx = _int(effective(presets, child).get("ctx-size"))
-        if ctx and f"{ctx // 1024}k context" not in worker:
-            found.append(f"the judge's WORKER text does not say '{ctx // 1024}k context' ({child}'s ctx-size)")
-        steps = delegation.get("max_iterations")
-        if steps is not None and f"at most {steps} steps" not in worker:
-            found.append(f"the judge's WORKER text does not say 'at most {steps} steps' (delegation.max_iterations)")
     return found
 
 

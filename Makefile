@@ -1,48 +1,95 @@
-# trismegistos — local coding agent stack: llama.cpp router + pinned Hermes + profile.
+# trismegistos — one local model, with a reasoning-effort dial in front of it.
 #
-# `make install` builds everything into place, like any other build: each
-# target is a real file (a symlink, a unit, a venv stamp, an image stamp) and
-# is only redone when its source changed. Nothing here needs root; NixOS only
-# provides the Nvidia driver, Docker and nvidia-container-toolkit.
+# `make install` builds everything into place, like any other build: each target is
+# a real file (a symlink, a unit, a venv stamp, an image stamp) and is only redone
+# when its source changed. Nothing here needs root; NixOS provides the Nvidia
+# driver, Docker and nvidia-container-toolkit, and shell.nix provides the rest.
 #
-#   make install        build/link everything (idempotent)
-#   make enable         start the llama.cpp router and the Julia-1 judge, now and at login
-#   make check          prove the installed stack is wired (plugins, tools, router, judge)
-#   make tui            open the agent
-#   make bump [REV=…]   move Hermes to a new revision, keep it only if `check` passes
-#   make report         what the ledger says about the routing goals, the rungs and the judge
-#   make bakeoff MODELS=a,b [TASKS=10]   replay recent tasks on candidate OpenRouter models
-#   make julia          build the Julia-1 shadow judge image (part of install)
-#   make test           unit tests and the presets/config consistency rules (no Hermes needed)
+# Lines starting `#|` are what `make help` prints. Keep them to things a person
+# would actually type: the targets further down that only exist as pieces of
+# `install` are deliberately not listed.
+
+#| trismegistos — Qwen3.8-27B with a Laya-chosen reasoning-effort dial.
+#|
+#| Every day
+#|   make tui             open the agent (same as: trismegistos)
+#|   make status          are both services up, and is the model served?
+#|   make logs            follow the router and the shim
+#|   make check           prove the whole stack is wired, end to end
+#|
+#| The model and the effort dial          (what is measured: effort/README.md)
+#|   make ready           can this box run it? flags, display, VRAM, model files
+#|   make effort-verify   measure what effort/README.md claims
+#|   make effort-logs     context, KV size, MTP acceptance, effort decisions
+#|   make effort-run      drive the shim by hand (EFFORT=auto|low|medium|xhigh)
+#|
+#| Setting up and changing it
+#|   make install         build and link everything; safe to re-run
+#|   make enable          start both services now and at login
+#|   make restart         after `install` regenerated a unit
+#|   make test            consistency rules and unit tests; needs no Hermes
+#|   make check-offline   `check` without the router or the shim running
+#|   make bump [REV=…]    move Hermes, kept only if `check` passes
+#|   make pin-llama       pin a new llama.cpp image digest
+#|   make uninstall       remove what `install` put outside the repo (PURGE=1: state too)
+#|
+#| Useful variables: MODELS PORT EFFORT EFFORT_PORT PREFIX STATE GPU_ARGS
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
 .DEFAULT_GOAL := help
 
+# -- Where things go -------------------------------------------------------------------
 REPO        := $(abspath .)
 PREFIX      ?= $(HOME)/.local/share/trismegistos
 STATE       ?= $(HOME)/.local/state/trismegistos
 HERMES_HOME ?= $(STATE)/home
 BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
-
+MENU_DIR    ?= $(HOME)/.local/share/applications
 MODELS      ?= /srv/data/models
-PORT        ?= 8088
-# NixOS' nvidia-container-toolkit exposes GPUs through CDI. With the legacy
-# runtime hook instead, use: make GPU_ARGS='--gpus all' install
-GPU_ARGS    ?= --device=nvidia.com/gpu=all
-DOCKER      ?= $(shell command -v docker)
-LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
-SANDBOX_IMAGE := trismegistos-sandbox:local
-# Julia-1, one of the two judges (routing.yaml: judge, julia). The weights hash is SupersonicLabs/Julia-1's
-# model.safetensors: the build fails if upstream changes it. Pin JULIA_REVISION to the commit
-# `make status` reports once you trust it.
-JULIA_IMAGE          := trismegistos-julia:local
-JULIA_PORT           ?= 8089
-JULIA_REPO           ?= SupersonicLabs/Julia-1
-JULIA_REVISION       ?= main
-JULIA_WEIGHTS_SHA256 ?= df853bf7fe424420011f3d0c47a05d7341aa9eefa7fb9f203ea4aada4ad95b72
+# The projects tree, and the one directory the sandbox container can see. Must agree
+# with terminal.docker_volumes in config.yaml and with workdir_roots in both plugins
+# (make test checks). ~/Projects is a symlink to it; the real path is what gets
+# mounted, so the real path is what the wrapper hands the container.
+PROJECTS    ?= /srv/data/projects
+# Laya's checkpoints are the only thing in this cache; the GGUFs go straight to
+# $(MODELS) with `hf download --local-dir`. On the big partition beside them, and
+# declared only here: shell.nix used to export it too, which silently beat this
+# `?=` and had the checkpoints downloaded into two caches.
+HF_HOME     ?= $(MODELS)/.cache/huggingface
 
+# -- The box ---------------------------------------------------------------------------
+PORT        ?= 8088
+DOCKER      ?= $(shell command -v docker)
+# NixOS' nvidia-container-toolkit exposes GPUs through CDI. With the legacy runtime
+# hook instead, use: make GPU_ARGS='--gpus all' install
+GPU_ARGS    ?= --device=nvidia.com/gpu=all
+
+# -- The one model ---------------------------------------------------------------------
+# The -mtp file is what the preset loads. Upstream never evaluated it
+# ("evaluated": false, null KLD in release-manifest.json), so the plain file comes
+# down too and `make effort-verify` can measure one against the other.
+QWEN_REPO   ?= ukisai/Swift-1.5-Qwen3.8-27B-GSQ-RCO-GGUF
+QWEN_MTP    ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S-mtp.gguf
+QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
+
+# -- The effort dial -------------------------------------------------------------------
+# Hermes talks to the shim, not to llama.cpp, because Qwen3.8 reads reasoning_effort
+# out of chat_template_kwargs and nothing in Hermes can put it there. EFFORT applies
+# only to `make effort-run`; the unit always runs auto.
+EFFORT      ?= auto
+EFFORT_PORT ?= 8090
+EFFORT_VENV := effort/.venv
+LAYA_VERSION ?= 0.4.12
+# The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs, so
+# a failed install would leave a target make considers up to date and silently skip
+# the install next time -- which is how a venv with torch but no typing-extensions
+# got built. The version is in the name, so a bump reinstalls.
+EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
+
+# -- Pinned versions -------------------------------------------------------------------
+LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 # ddgs: keyless search backend (web/ddgs in config.yaml).
 HERMES_EXTRAS    ?= ddgs
 DEFUDDLE_VERSION ?= 0.19.4
@@ -50,6 +97,7 @@ DEFUDDLE_VERSION ?= 0.19.4
 GRAFT_VERSION    ?= 0.20.0
 REV              ?= main
 
+# -- Derived: what install actually writes ---------------------------------------------
 HERMES_REV    := $(shell cat hermes.rev)
 HERMES_STAMP  := $(PREFIX)/hermes/.trismegistos-rev
 HERMES_PY     := $(PREFIX)/hermes/.venv/bin/python
@@ -57,49 +105,216 @@ DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
 GRAFT_DIR     := $(PREFIX)/tools/graft
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
 LLAMA_IMAGE    = $(shell cat llama/image.lock)
-
-PROFILE_FILES := config.yaml SOUL.md routing.yaml
+SANDBOX_IMAGE := trismegistos-sandbox:local
+PROFILE_FILES := config.yaml SOUL.md
 PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
-DIR_LINKS     := $(HERMES_HOME)/skills $(HERMES_HOME)/plugins
+DIR_LINKS     := $(HERMES_HOME)/skills
+# plugins/ is NOT a whole-dir link: `hermes plugins install` refuses a target whose
+# resolved path leaves the home, or that is itself a symlink (pm/publication.py), so
+# linking the root blocked every catalog plugin. The namespaces this repo owns get
+# linked in individually instead; catalog installs land beside them.
+PLUGIN_NS     := $(patsubst plugins/%/,%,$(wildcard plugins/*/))
+PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
-JULIA_UNIT    := $(UNIT_DIR)/trismegistos-julia.service
-UNITS         := trismegistos-llama.service trismegistos-julia.service
+EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
+UNITS         := trismegistos-llama.service trismegistos-effort.service
 WRAPPER       := $(BIN_DIR)/trismegistos
+MENU          := $(MENU_DIR)/trismegistos.desktop
 
+# check.py needs two URLs: config.yaml names only the shim, so the router has to be
+# reached some other way.
 CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_PRESETS=$(REPO)/llama/presets.ini TRISMEGISTOS_SANDBOX_IMAGE=$(SANDBOX_IMAGE) \
-            TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH
+            TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH \
+            TRISMEGISTOS_LLAMA_URL=http://127.0.0.1:$(PORT)/v1 \
+            TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
 
-.PHONY: help install hermes profile llama julia sandbox defuddle graft wrapper enable disable restart \
-        status logs check check-offline test bump tui report bakeoff pin-llama uninstall
+.PHONY: help tui desktop status logs check check-offline test plugin-links \
+        ready model effort-verify effort-logs effort-run \
+        install enable disable restart bump pin-llama uninstall \
+        hermes profile defuddle graft sandbox llama effort wrapper menu
 
 help:
-	@sed -n 's/^#   make /  make /p' Makefile
+	@sed -n 's/^#|//p' Makefile
 
-install: hermes profile defuddle graft sandbox llama julia wrapper
+
+# ======================================================================================
+# Every day
+# ======================================================================================
+
+tui:
+	@exec $(WRAPPER)
+
+status:
+	@for u in $(UNITS); do systemctl --user --no-pager status $$u | head -3 || true; done
+	@curl -fsS http://127.0.0.1:$(PORT)/v1/models | python3 -c \
+	    'import json,sys; print("presets:", [m["id"] for m in json.load(sys.stdin)["data"]])' || true
+	@code=$$(curl -sS -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:$(EFFORT_PORT)/v1/models || true); \
+	    if [ "$$code" = 200 ]; then echo "effort shim: answering on $(EFFORT_PORT)"; \
+	    else echo "effort shim: NOT answering on $(EFFORT_PORT) (code $$code) -- Hermes has no model"; fi
+
+logs:
+	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -f
+
+# The profile .env is sourced so the check sees what the running agent sees.
+check:
+	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
+	    $(CHECK_ENV) $(HERMES_PY) scripts/check.py
+
+check-offline:
+	@$(CHECK_ENV) $(HERMES_PY) scripts/check.py --offline
+
+test:
+	uv run --no-project --quiet --with pytest --with pyyaml pytest -q tests
+
+
+# ======================================================================================
+# The model and the effort dial
+#
+# What each claim behind this setup is worth, and which are measured rather than
+# assumed, is in effort/README.md.
+# ======================================================================================
+
+# Everything that can stop the preset loading, before a single token is generated.
+ready:
+	@effort/verify.sh flags
+	@echo
+	@echo "=== can this box load the preset ==="
+	@printf '  display on this card: '; nvidia-smi --query-gpu=display_active --format=csv,noheader
+	@nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader | sed 's/^/  VRAM now: /'
+	@echo "  Measured: KV costs 18.0 KiB/token at q4_0, 34.1 at q8_0. Weights and"
+	@echo "  buffers were 10,923 MiB just after load and 11,449 after sustained use;"
+	@echo "  the budget below uses the larger, since an optimistic figure fails a load."
+	@echo "  Display on this card: room for ~169k at q4_0 or ~90k at q8_0. Display on"
+	@echo "  the iGPU: ~217k and ~115k. The preset asks 128k at q4_0 -- fits either"
+	@echo "  way. 128k at q8_0 does not fit at all, and 112k at q8_0 clears by 15 MiB,"
+	@echo "  which is not a margin."
+	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
+	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make model)"; fi; \
+	done
+
+effort-verify:
+	@effort/verify.sh
+
+# "KV self size" is deliberately absent: this llama.cpp build never prints it, even at
+# verbosity 3 (confirmed by loading the model CPU-only and reading the whole log), so
+# the KV figure comes from the nvidia-smi delta instead. See `make ready`.
+effort-logs:
+	@journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service \
+	    --since "-1h" --no-pager \
+	    | grep -i -E "n_ctx_slot|common_speculative|draft acceptance|effort=|error|failed" \
+	    | grep -v "Unexpected reasoning effort" | tail -30 \
+	    || echo "nothing in the last hour; are the units running?"
+
+# The unit runs the shim; this is for driving it by hand, in the foreground, with one
+# effort= line per request in front of you. Stop the unit first or it holds the port:
+# `make effort-run EFFORT=medium EFFORT_PORT=8091` runs beside it instead.
+effort-run: $(EFFORT_STAMP)
+	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
+	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run this inside the nix shell"; \
+	    echo "(direnv allow, or nix-shell), or torch dies on libstdc++.so.6."; exit 2; }
+	env -u PYTHONPATH EFFORT=$(EFFORT) EFFORT_PORT=$(EFFORT_PORT) \
+	    LD_LIBRARY_PATH=$$TRISMEGISTOS_WHEEL_LIBS HF_HOME=$(HF_HOME) \
+	    $(EFFORT_VENV)/bin/python effort/server.py
+
+
+# The Electron desktop app, as an alternative front end to `make tui`, and like `tui`
+# only an alias: `trismegistos desktop` is the real entry point and carries the fix
+# itself, because that is the command anyone actually types. The wrapper hands the
+# prebuilt Electron the libraries NixOS does not give it; see bin/trismegistos.in and
+# shell.nix for why they are needed at all.
+#
+# The desktop entry `hermes desktop` installs still will NOT work: its Exec names the
+# pm venv's hermes directly, so it bypasses the wrapper and gets neither those
+# libraries nor HERMES_HOME and .env. Point its Exec at $(WRAPPER) if you want the
+# menu item.
+desktop: $(WRAPPER)
+	@exec $(WRAPPER) desktop
+
+
+# ======================================================================================
+# Setting up and changing it
+# ======================================================================================
+
+install: hermes profile defuddle graft sandbox llama model effort wrapper menu
 	@echo "installed. next: make enable && make check"
 
-# -- Hermes: pinned checkout + uv venv ------------------------------------------
+enable:
+	systemctl --user enable --now $(UNITS)
+
+disable:
+	systemctl --user disable --now $(UNITS)
+
+restart:
+	systemctl --user restart $(UNITS)
+
+bump:
+	HERMES_HOME=$(HERMES_HOME) scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
+	cp hermes.rev $(HERMES_STAMP)
+
+# Resolve the moving tag to a digest once; the unit runs the digest. Re-run to upgrade.
+pin-llama:
+	$(DOCKER) pull --quiet $(LLAMA_TAG) >/dev/null
+	$(DOCKER) image inspect --format '{{index .RepoDigests 0}}' $(LLAMA_TAG) > llama/image.lock
+	@echo "llama/image.lock -> $$(cat llama/image.lock); commit it"
+
+# Removes what `install` placed outside the repo. State (the Hermes home with sessions
+# and memories) survives unless PURGE=1.
+uninstall:
+	-systemctl --user disable --now $(UNITS)
+	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(MENU) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
+	@# $(HERMES_HOME)/plugins itself is left alone: catalog-installed plugins are
+	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
+	systemctl --user daemon-reload
+	rm -rf $(PREFIX)
+	$(if $(PURGE),rm -rf $(STATE))
+
+
+# ======================================================================================
+# Pieces of `install`
+#
+# Each of these is one component, named so `install` reads as a list and so a single
+# piece can be rebuilt after changing its source. They are not in `make help` on
+# purpose: `install` is idempotent and only redoes what changed, so reach for it
+# first and for one of these only when you know which piece you mean.
+# ======================================================================================
+
+# Hermes: pinned checkout + uv venv.
 hermes: $(HERMES_STAMP)
 
 $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh
-	scripts/hermes-install.sh $(HERMES_REV) $(PREFIX) $(HERMES_EXTRAS) >/dev/null
+	HERMES_HOME=$(HERMES_HOME) scripts/hermes-install.sh $(HERMES_REV) $(PREFIX) $(HERMES_EXTRAS) >/dev/null
 	cp hermes.rev $@
 
-# -- Profile: the Hermes home, every source file a symlink into this repo -------
-profile: $(PROFILE_LINKS) $(DIR_LINKS) $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
+# The Hermes home: every source file a symlink back into this repo, so editing the
+# checkout changes the live agent (AGENTS.md says what takes effect when).
+profile: $(PROFILE_LINKS) $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
 
-$(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR):
+$(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 	mkdir -p $@
 
 $(HERMES_HOME)/%: profile/% | $(HERMES_HOME)
 	ln -sfn $(REPO)/$< $@
 
-# Skill discovery (rglob) will not descend into a symlink INSIDE a skills root,
-# so the root itself is the link. Refuse to clobber a real directory.
+# Skill discovery (rglob) will not descend into a symlink INSIDE a skills root, so the
+# root itself is the link. Refuse to clobber a real directory.
 $(DIR_LINKS): | $(HERMES_HOME)
 	@if [ -e $@ ] && [ ! -L $@ ]; then echo "$@ is a real directory; move it away first" >&2; exit 1; fi
 	ln -sfn $(REPO)/$(notdir $@) $@
+
+# Plugins invert that: the root is real and Hermes owns it, because a catalog install
+# writes into it and pm/publication.py rejects a target that resolves outside the home
+# or one that is itself a symlink. Safe because plugin discovery is iterdir()
+# (plugins/plugin_loader.py), which DOES follow a symlinked subdirectory — so this
+# repo's namespaces stay live-editable, unlike skills above.
+#
+# One idempotent recipe rather than a target per link, and phony on purpose: while an
+# older install's root link is still in place, $(HERMES_HOME)/plugins/<ns> already
+# resolves, so file targets look up to date and the migration never runs.
+plugin-links: | $(HERMES_HOME)
+	@if [ -L $(HERMES_HOME)/plugins ]; then rm $(HERMES_HOME)/plugins; fi
+	@mkdir -p $(HERMES_HOME)/plugins
+	@for ns in $(PLUGIN_NS); do ln -sfn $(REPO)/plugins/$$ns $(HERMES_HOME)/plugins/$$ns; done
 
 # `hermes update`-style bundled-skill syncing must never write into the repo.
 $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)
@@ -108,16 +323,16 @@ $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)
 # Secrets stay out of the repo: created once from the template, never overwritten.
 $(HERMES_HOME)/.env: | $(HERMES_HOME)
 	install -m 600 profile/env.example $@
-	@echo "fill in $@ (OPENROUTER_API_KEY)"
+	@echo "fill in $@ (optional: TAVILY_API_KEY, FIRECRAWL_API_KEY)"
 
-# -- Tools the host-side plugins call -------------------------------------------
+# Tools the host-side plugins call.
 defuddle: $(DEFUDDLE_BIN)
 
 $(DEFUDDLE_BIN):
 	npm install --silent --no-audit --no-fund --prefix $(PREFIX)/tools/defuddle defuddle@$(DEFUDDLE_VERSION)
 	test -x $@
 
-# Graft on the host: route() wires projects with it, and Claude Code's MCP server runs it.
+# Graft on the host: graft_wire runs it, and a project's MCP server runs it too.
 graft: $(GRAFT_STAMP)
 
 $(GRAFT_STAMP):
@@ -125,40 +340,18 @@ $(GRAFT_STAMP):
 	test -x $(GRAFT_DIR)/node_modules/.bin/graft
 	rm -f $(GRAFT_DIR)/.trismegistos-* && touch $@
 
-# -- Terminal sandbox image ------------------------------------------------------
+# The container every agent terminal() call runs in.
 sandbox: $(STATE)/sandbox-$(GRAFT_VERSION).stamp
 
 $(STATE)/sandbox-$(GRAFT_VERSION).stamp: sandbox/Dockerfile
 	$(DOCKER) build --quiet --build-arg GRAFT_VERSION=$(GRAFT_VERSION) --tag $(SANDBOX_IMAGE) sandbox
 	@mkdir -p $(STATE) && rm -f $(STATE)/sandbox*.stamp && touch $@
 
-# -- Julia-1 shadow judge (CPU) ------------------------------------------------------------
-julia: $(JULIA_UNIT) $(STATE)/julia.stamp
-
-# The build downloads the model, verifies the weights and answers a self-test.
-$(STATE)/julia.stamp: julia/Dockerfile julia/fetch.py julia/server.py Makefile
-	$(DOCKER) build --quiet --build-arg JULIA_REPO=$(JULIA_REPO) --build-arg JULIA_REVISION=$(JULIA_REVISION) \
-	    --build-arg JULIA_WEIGHTS_SHA256=$(JULIA_WEIGHTS_SHA256) --tag $(JULIA_IMAGE) julia
-	@if systemctl --user is-active --quiet trismegistos-julia; then \
-	    echo "julia image rebuilt: restarting trismegistos-julia"; systemctl --user restart trismegistos-julia; fi
-	@mkdir -p $(STATE) && touch $@
-
-$(JULIA_UNIT): systemd/trismegistos-julia.service.in Makefile | $(UNIT_DIR)
-	sed -e 's|@REPO@|$(REPO)|g' -e 's|@DOCKER@|$(DOCKER)|g' -e 's|@JULIA_PORT@|$(JULIA_PORT)|g' \
-	    -e 's|@IMAGE@|$(JULIA_IMAGE)|g' $< > $@
-	systemctl --user daemon-reload
-
-# -- llama.cpp router ---------------------------------------------------------------
+# The llama.cpp router, pinned by digest.
 llama: $(LLAMA_UNIT) $(STATE)/presets.stamp | $(STATE)/llama-cache
 
 llama/image.lock:
 	$(MAKE) --no-print-directory pin-llama
-
-# Resolve the moving tag to a digest once; the unit runs the digest. Re-run to upgrade.
-pin-llama:
-	$(DOCKER) pull --quiet $(LLAMA_TAG) >/dev/null
-	$(DOCKER) image inspect --format '{{index .RepoDigests 0}}' $(LLAMA_TAG) > llama/image.lock
-	@echo "llama/image.lock -> $$(cat llama/image.lock); commit it"
 
 $(LLAMA_UNIT): systemd/trismegistos-llama.service.in llama/image.lock Makefile | $(UNIT_DIR)
 	sed -e 's|@REPO@|$(REPO)|g' -e 's|@STATE@|$(STATE)|g' -e 's|@MODELS@|$(MODELS)|g' \
@@ -173,66 +366,70 @@ $(STATE)/presets.stamp: llama/presets.ini
 	    echo "presets changed: restarting trismegistos-llama"; systemctl --user restart trismegistos-llama; fi
 	@mkdir -p $(STATE) && touch $@
 
-# -- Entry point -----------------------------------------------------------------------
+# The model itself. Real file targets, so weights already on disk are not fetched
+# again and a resumed install does not re-download 24 GB.
+model: $(MODELS)/$(QWEN_MTP) $(MODELS)/$(QWEN_PLAIN)
+
+$(MODELS)/$(QWEN_MTP):
+	hf download $(QWEN_REPO) $(QWEN_MTP) --local-dir $(MODELS)
+
+$(MODELS)/$(QWEN_PLAIN):
+	hf download $(QWEN_REPO) $(QWEN_PLAIN) --local-dir $(MODELS)
+
+# The effort shim: its unit, and the venv Laya needs.
+effort: $(EFFORT_UNIT) $(EFFORT_STAMP)
+
+$(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/laya_judge.py Makefile | $(UNIT_DIR)
+	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \
+	    echo "TRISMEGISTOS_WHEEL_LIBS is unset: run make inside the nix shell"; \
+	    echo "(direnv allow, or nix-shell). The unit bakes the path in, so torch"; \
+	    echo "can find libstdc++ without a shell being active."; exit 2; }
+	sed -e 's|@REPO@|$(REPO)|g' -e 's|@EFFORT_PORT@|$(EFFORT_PORT)|g' -e 's|@PORT@|$(PORT)|g' \
+	    -e 's|@HF_HOME@|$(HF_HOME)|g' -e 's|@VENV_PY@|$(REPO)/$(EFFORT_VENV)/bin/python|g' \
+	    -e 's|@WHEEL_LIBS@|$(TRISMEGISTOS_WHEEL_LIBS)|g' $< > $@
+	@if systemctl --user is-active --quiet trismegistos-effort; then \
+	    echo "effort unit changed: restarting trismegistos-effort"; \
+	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort; fi
+
+# Throwaway and gitignored: laya pulls torch and the CUDA wheels, ~5.6 GB, which belong
+# in neither the repo nor shell.nix. Not --quiet: when this fails, the reason is the
+# only useful thing on screen.
+#
+# `env -u PYTHONPATH` on every venv invocation, here and in effort-run, because
+# shell.nix puts nix's own huggingface-hub on PYTHONPATH for the `hf` CLI -- and
+# PYTHONPATH outranks a venv's site-packages, so the venv python would import
+# huggingface-hub 1.16.0 instead of the 2.2.0 laya needs and fail on ResolvedRevision.
+# The systemd unit is unaffected: it inherits no PYTHONPATH at all.
+$(EFFORT_STAMP):
+	env -u PYTHONPATH python3 -m venv $(EFFORT_VENV)
+	env -u PYTHONPATH $(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
+	touch $@
+
+# The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
+# @HERMES_HOME@, @PREFIX@ and @PROJECTS@ are substituted here and the result is made
+# executable.
 wrapper: $(WRAPPER)
 
 $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
-	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' $< > $@
+	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' \
+	    -e 's|@PROJECTS@|$(PROJECTS)|g' \
+	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
+	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
 	chmod +x $@
 
-# -- Operating it ---------------------------------------------------------------------
-enable:
-	systemctl --user enable --now $(UNITS)
 
-disable:
-	systemctl --user disable --now $(UNITS)
+# The menu item, so the desktop app can be started from the launcher and not only from a
+# shell. Exec names the wrapper, which is the whole point: the entry Hermes installs for
+# itself calls a bare hermes and so gets neither the Electron libraries nor this profile.
+#
+# $(WRAPPER) is order-only: the entry must not point at a launcher that is not there, but a
+# re-generated wrapper does not change a byte of this file and need not rewrite it.
+#
+# No `update-desktop-database` afterwards: that builds mimeinfo.cache, which is consulted
+# when opening a file by type, and this entry registers no MimeType. Launchers read the
+# directory itself. The themed Icon=hermes resolves through the hicolor copy `hermes
+# desktop` puts there; without it the item still launches, just with a generic icon.
+menu: $(MENU)
 
-restart:
-	systemctl --user restart $(UNITS)
-
-status:
-	@for u in $(UNITS); do systemctl --user --no-pager status $$u | head -3 || true; done
-	@curl -fsS http://127.0.0.1:$(PORT)/v1/models | python3 -c \
-	    'import json,sys; print("presets:", [m["id"] for m in json.load(sys.stdin)["data"]])' || true
-	@curl -fsS http://127.0.0.1:$(JULIA_PORT)/health | python3 -c \
-	    'import json,sys; h=json.load(sys.stdin); print("julia:", h.get("repo"), h.get("commit"))' || true
-
-logs:
-	journalctl --user -u trismegistos-llama.service -u trismegistos-julia.service -f
-
-tui:
-	@exec $(WRAPPER)
-
-# -- Verification ---------------------------------------------------------------------
-# The profile .env is sourced so the check sees what the running agent sees.
-check:
-	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
-	    $(CHECK_ENV) $(HERMES_PY) scripts/check.py
-
-check-offline:
-	@$(CHECK_ENV) $(HERMES_PY) scripts/check.py --offline
-
-test:
-	uv run --no-project --quiet --with pytest --with pyyaml pytest -q tests
-
-bump:
-	scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
-	cp hermes.rev $(HERMES_STAMP)
-
-report:
-	@HERMES_HOME=$(HERMES_HOME) $(HERMES_PY) scripts/report.py
-
-# Replay recent delegated tasks on candidate OpenRouter models: make bakeoff MODELS=a,b [TASKS=10]
-bakeoff:
-	@test -n "$(MODELS)" || { echo "usage: make bakeoff MODELS=model-a,model-b [TASKS=10]"; exit 2; }
-	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
-	    HERMES_HOME=$(HERMES_HOME) $(HERMES_PY) scripts/bakeoff.py --models $(MODELS) --tasks $(or $(TASKS),10)
-
-# Removes what `install` placed outside the repo. State (the Hermes home with
-# sessions, memories and the routing ledger) survives unless PURGE=1.
-uninstall:
-	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(JULIA_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS)
-	systemctl --user daemon-reload
-	rm -rf $(PREFIX)
-	$(if $(PURGE),rm -rf $(STATE))
+$(MENU): menu/trismegistos.desktop.in Makefile | $(MENU_DIR) $(WRAPPER)
+	sed -e 's|@WRAPPER@|$(WRAPPER)|g' $< > $@

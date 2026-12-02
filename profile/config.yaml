@@ -1,483 +1,22 @@
 model:
   default: orchestrator
   provider: llama-router
-  base_url: http://127.0.0.1:8088/v1
+  # The effort shim (effort/server.py), NOT llama.cpp's own 8088. Qwen3.8 reads
+  # reasoning_effort out of chat_template_kwargs and nothing here can put it
+  # there, so the shim injects it on the way past and Laya chooses the level.
+  # Hermes has no model at all while the shim is down: `make effort` starts it,
+  # and `make check` says so when it is missing.
+  base_url: http://127.0.0.1:8090/v1
   # MUST equal the orchestrator preset's ctx-size in llama/presets.ini (make test).
   context_length: 131072
 
 custom_providers:
   - name: llama-router
-    base_url: http://127.0.0.1:8088/v1
+    base_url: http://127.0.0.1:8090/v1
     model: orchestrator
     models:
       orchestrator: {}
-      judge: {}
     models_discovered: true
-  - name: openrouter
-    base_url: https://openrouter.ai/api/v1
-    model: ~openai/gpt-luna-latest
-    api_key_env: OPENROUTER_API_KEY
-    models:
-      ~deepseek/deepseek-pro-latest: {}
-      ~deepseek/deepseek-flash-latest: {}
-      inference-net/schematron-v2-turbo: {}
-      inference-net/schematron-v2-small: {}
-      ~openai/gpt-astra-latest: {}
-      ~openai/gpt-sol-latest: {}
-      ~openai/gpt-terra-latest: {}
-      ~openai/gpt-luna-latest: {}
-      sakana/fugu-ultra-v2: {}
-      sakana/fugu-max: {}
-      inclusionai/ling-3.0-flash-vl: {}
-      deepseek/deepseek-v4.1-flash: {}
-      inception/mercury-2.5: {}
-      openai/gpt-6-astra: {}
-      openai/gpt-6-astra:batch: {}
-      openai/gpt-6-astra-pro: {}
-      openai/gpt-6-astra-pro:batch: {}
-      inclusionai/ling-3.0-flash-sante:free: {}
-      qwen/qwen3.8-max-0902: {}
-      meta/muse-spark-1.3-contributor: {}
-      meta/muse-spark-1.3: {}
-      google/gemini-3.8-flash: {}
-      google/gemini-3.8-flash:batch: {}
-      anthropic/claude-fable-5.1: {}
-      anthropic/claude-fable-5.1:batch: {}
-      ibm-granite/granite-4.2-8b: {}
-      tencent/hy4-preview: {}
-      inclusionai/ling-3.0-flash-fin: {}
-      inclusionai/ling-3.0-flash-fin:free: {}
-      ~z-ai/glm-flash-latest: {}
-      qwen/qwen3.8-flash: {}
-      z-ai/glm-5.3-flash: {}
-      z-ai/glm-5.3-flash:batch: {}
-      meta/muse-spark-1.2-contributor: {}
-      deepseek/deepseek-v4-flash-vision-exp: {}
-      tencent/hy-mt2-1.8b: {}
-      tencent/hy-mt2-30b-a3b: {}
-      ~z-ai/glm-latest: {}
-      tencent/hy-mt2-7b: {}
-      z-ai/glm-5.3: {}
-      z-ai/glm-5.3:batch: {}
-      qwen/qwen3.8-27b: {}
-      dots-studio/dots-3-note-preview:free: {}
-      google/gemini-3.7-flash: {}
-      google/gemini-3.7-flash:batch: {}
-      bytedance-seed/seed-2-1-turbo: {}
-      qwen/qwen3.8-2.4t-a95b: {}
-      bytedance-seed/seed-2.0-code: {}
-      deepseek/deepseek-v4-pro-0813: {}
-      x-ai/grok-4.6: {}
-      liquid/lfm-2.5-2.6b:free: {}
-      nvidia/nemotron-3.5-lightning: {}
-      nvidia/nemotron-3.5-lightning:free: {}
-      sakana/sakana-namazu: {}
-      upstage/solar-pro4: {}
-      meta/muse-glimmer-30b: {}
-      meta/muse-spark-1.2: {}
-      ~deepseek/deepseek-v4-flash-latest: {}
-      deepseek/deepseek-v4-flash-0731: {}
-      thinkingmachines/inkling-small: {}
-      thinkingmachines/inkling-small:free: {}
-      qwen/qwen3.7-flash: {}
-      anthropic/claude-opus-5: {}
-      anthropic/claude-opus-5:batch: {}
-      inclusionai/ling-3.0-flash: {}
-      poolside/laguna-s-2.1: {}
-      poolside/laguna-s-2.1:free: {}
-      google/gemini-3.6-flash: {}
-      google/gemini-3.6-flash:batch: {}
-      google/gemini-3.5-flash-lite: {}
-      google/gemini-3.5-flash-lite:batch: {}
-      meituan/longcat-2.0: {}
-      thinkingmachines/inkling: {}
-      thinkingmachines/inkling:free: {}
-      openrouter/auto-beta: {}
-      moonshotai/kimi-k3: {}
-      moonshotai/kimi-k3:batch: {}
-      meta/muse-spark-1.1: {}
-      kwaipilot/kat-coder-pro-v2.5: {}
-      openai/gpt-5.6-luna-pro: {}
-      openai/gpt-5.6-luna-pro:batch: {}
-      openai/gpt-5.6-luna: {}
-      openai/gpt-5.6-luna:batch: {}
-      openai/gpt-5.6-terra-pro: {}
-      openai/gpt-5.6-terra-pro:batch: {}
-      openai/gpt-5.6-terra: {}
-      openai/gpt-5.6-terra:batch: {}
-      openai/gpt-5.6-sol-pro: {}
-      openai/gpt-5.6-sol-pro:batch: {}
-      openai/gpt-5.6-sol: {}
-      openai/gpt-5.6-sol:batch: {}
-      x-ai/grok-4.5: {}
-      ~x-ai/grok-latest: {}
-      aion-labs/aion-3.0-mini: {}
-      aion-labs/aion-3.0: {}
-      tencent/hy3: {}
-      poolside/laguna-xs-2.1: {}
-      poolside/laguna-xs-2.1:free: {}
-      anthropic/claude-sonnet-5: {}
-      anthropic/claude-sonnet-5:batch: {}
-      google/gemini-3.1-flash-lite-image: {}
-      sakana/fugu-ultra: {}
-      google/gemini-3.1-flash-image: {}
-      google/gemini-3-pro-image: {}
-      cohere/north-mini-code:free: {}
-      z-ai/glm-5.2: {}
-      openrouter/fusion: {}
-      moonshotai/kimi-k2.7-code: {}
-      ~anthropic/claude-fable-latest: {}
-      anthropic/claude-fable-5: {}
-      anthropic/claude-fable-5:batch: {}
-      nvidia/nemotron-3.5-content-safety: {}
-      nvidia/nemotron-3.5-content-safety:free: {}
-      nvidia/nemotron-3-ultra-550b-a55b: {}
-      nvidia/nemotron-3-ultra-550b-a55b:free: {}
-      qwen/qwen3.7-plus: {}
-      minimax/minimax-m3: {}
-      stepfun/step-3.7-flash: {}
-      anthropic/claude-opus-4.8: {}
-      anthropic/claude-opus-4.8:batch: {}
-      qwen/qwen3.7-max: {}
-      x-ai/grok-build-0.1: {}
-      google/gemini-3.5-flash: {}
-      google/gemini-3.5-flash:batch: {}
-      perceptron/perceptron-mk1: {}
-      google/gemini-3.1-flash-lite: {}
-      google/gemini-3.1-flash-lite:batch: {}
-      openai/gpt-chat-latest: {}
-      x-ai/grok-4.3: {}
-      x-ai/grok-4.3:batch: {}
-      mistralai/mistral-medium-3-5: {}
-      mistralai/mistral-medium-3-5:batch: {}
-      nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free: {}
-      ~anthropic/claude-haiku-latest: {}
-      ~openai/gpt-mini-latest: {}
-      ~google/gemini-pro-latest: {}
-      ~moonshotai/kimi-latest: {}
-      ~google/gemini-flash-latest: {}
-      ~anthropic/claude-sonnet-latest: {}
-      qwen/qwen3.5-plus-20260420: {}
-      qwen/qwen3.6-flash: {}
-      qwen/qwen3.6-35b-a3b: {}
-      qwen/qwen3.6-max-preview: {}
-      qwen/qwen3.6-27b: {}
-      openai/gpt-5.5-pro: {}
-      openai/gpt-5.5-pro:batch: {}
-      openai/gpt-5.5: {}
-      openai/gpt-5.5:batch: {}
-      deepseek/deepseek-v4-pro: {}
-      deepseek/deepseek-v4-flash: {}
-      tencent/hy3-preview: {}
-      xiaomi/mimo-v2.5-pro: {}
-      xiaomi/mimo-v2.5: {}
-      openai/gpt-5.4-image-2: {}
-      ~anthropic/claude-opus-latest: {}
-      openrouter/pareto-code: {}
-      moonshotai/kimi-k2.6: {}
-      anthropic/claude-opus-4.7: {}
-      anthropic/claude-opus-4.7:batch: {}
-      z-ai/glm-5.1: {}
-      google/gemma-4-26b-a4b-it: {}
-      google/gemma-4-26b-a4b-it:free: {}
-      google/gemma-4-31b-it: {}
-      google/gemma-4-31b-it:free: {}
-      qwen/qwen3.6-plus: {}
-      z-ai/glm-5v-turbo: {}
-      arcee-ai/trinity-large-thinking: {}
-      x-ai/grok-4.20-multi-agent: {}
-      x-ai/grok-4.20: {}
-      google/lyria-3-pro-preview: {}
-      google/lyria-3-clip-preview: {}
-      rekaai/reka-edge: {}
-      minimax/minimax-m2.7: {}
-      openai/gpt-5.4-nano: {}
-      openai/gpt-5.4-nano:batch: {}
-      openai/gpt-5.4-mini: {}
-      openai/gpt-5.4-mini:batch: {}
-      mistralai/mistral-small-2603: {}
-      mistralai/mistral-small-2603:batch: {}
-      z-ai/glm-5-turbo: {}
-      nvidia/nemotron-3-super-120b-a12b: {}
-      nvidia/nemotron-3-super-120b-a12b:free: {}
-      bytedance-seed/seed-2.0-lite: {}
-      qwen/qwen3.5-9b: {}
-      openai/gpt-5.4-pro: {}
-      openai/gpt-5.4-pro:batch: {}
-      openai/gpt-5.4: {}
-      openai/gpt-5.4:batch: {}
-      inception/mercury-2: {}
-      google/gemini-3.1-flash-lite-preview: {}
-      bytedance-seed/seed-2.0-mini: {}
-      google/gemini-3.1-flash-image-preview: {}
-      qwen/qwen3.5-35b-a3b: {}
-      qwen/qwen3.5-27b: {}
-      qwen/qwen3.5-122b-a10b: {}
-      qwen/qwen3.5-flash-02-23: {}
-      google/gemini-3.1-pro-preview-customtools: {}
-      openai/gpt-5.3-codex: {}
-      aion-labs/aion-2.0: {}
-      google/gemini-3.1-pro-preview: {}
-      google/gemini-3.1-pro-preview:batch: {}
-      anthropic/claude-sonnet-4.6: {}
-      anthropic/claude-sonnet-4.6:batch: {}
-      qwen/qwen3.5-plus-02-15: {}
-      qwen/qwen3.5-397b-a17b: {}
-      minimax/minimax-m2.5: {}
-      z-ai/glm-5: {}
-      qwen/qwen3-max-thinking: {}
-      anthropic/claude-opus-4.6: {}
-      anthropic/claude-opus-4.6:batch: {}
-      qwen/qwen3-coder-next: {}
-      openrouter/free: {}
-      stepfun/step-3.5-flash: {}
-      moonshotai/kimi-k2.5: {}
-      upstage/solar-pro-3: {}
-      minimax/minimax-m2-her: {}
-      writer/palmyra-x5: {}
-      openai/gpt-audio: {}
-      openai/gpt-audio-mini: {}
-      z-ai/glm-4.7-flash: {}
-      openai/gpt-5.2-codex: {}
-      bytedance-seed/seed-1.6-flash: {}
-      bytedance-seed/seed-1.6: {}
-      minimax/minimax-m2.1: {}
-      z-ai/glm-4.7: {}
-      google/gemini-3-flash-preview: {}
-      google/gemini-3-flash-preview:batch: {}
-      nvidia/nemotron-3-nano-30b-a3b: {}
-      openai/gpt-5.2-chat: {}
-      openai/gpt-5.2-pro: {}
-      openai/gpt-5.2-pro:batch: {}
-      openai/gpt-5.2: {}
-      openai/gpt-5.2:batch: {}
-      mistralai/devstral-2512: {}
-      relace/relace-search: {}
-      z-ai/glm-4.6v: {}
-      openrouter/bodybuilder: {}
-      openai/gpt-5.1-codex-max: {}
-      amazon/nova-2-lite-v1: {}
-      mistralai/ministral-14b-2512: {}
-      mistralai/ministral-8b-2512: {}
-      mistralai/ministral-8b-2512:batch: {}
-      mistralai/ministral-3b-2512: {}
-      mistralai/mistral-large-2512:batch: {}
-      deepseek/deepseek-v3.2: {}
-      anthropic/claude-opus-4.5: {}
-      anthropic/claude-opus-4.5:batch: {}
-      google/gemini-3-pro-image-preview: {}
-      openai/gpt-5.1: {}
-      openai/gpt-5.1:batch: {}
-      openai/gpt-5.1-codex: {}
-      openai/gpt-5.1-codex-mini: {}
-      moonshotai/kimi-k2-thinking: {}
-      amazon/nova-premier-v1: {}
-      perplexity/sonar-pro-search: {}
-      mistralai/voxtral-small-24b-2507: {}
-      openai/gpt-oss-safeguard-20b: {}
-      minimax/minimax-m2: {}
-      qwen/qwen3-vl-32b-instruct: {}
-      ibm-granite/granite-4.0-h-micro: {}
-      openai/gpt-5-image-mini: {}
-      anthropic/claude-haiku-4.5: {}
-      anthropic/claude-haiku-4.5:batch: {}
-      qwen/qwen3-vl-8b-thinking: {}
-      qwen/qwen3-vl-8b-instruct: {}
-      openai/gpt-5-image: {}
-      google/gemini-2.5-flash-image: {}
-      qwen/qwen3-vl-30b-a3b-thinking: {}
-      qwen/qwen3-vl-30b-a3b-instruct: {}
-      openai/gpt-5-pro: {}
-      openai/gpt-5-pro:batch: {}
-      z-ai/glm-4.6: {}
-      anthropic/claude-sonnet-4.5: {}
-      anthropic/claude-sonnet-4.5:batch: {}
-      deepseek/deepseek-v3.2-exp: {}
-      thedrummer/cydonia-24b-v4.1: {}
-      relace/relace-apply-3: {}
-      qwen/qwen3-vl-235b-a22b-thinking: {}
-      qwen/qwen3-vl-235b-a22b-instruct: {}
-      qwen/qwen3-max: {}
-      qwen/qwen3-coder-plus: {}
-      deepseek/deepseek-v3.1-terminus: {}
-      qwen/qwen3-coder-flash: {}
-      qwen/qwen3-next-80b-a3b-thinking: {}
-      qwen/qwen3-next-80b-a3b-instruct: {}
-      qwen/qwen-plus-2025-07-28: {}
-      moonshotai/kimi-k2-0905: {}
-      qwen/qwen3-30b-a3b-thinking-2507: {}
-      nousresearch/hermes-4-405b: {}
-      deepseek/deepseek-chat-v3.1: {}
-      mistralai/mistral-medium-3.1: {}
-      mistralai/mistral-medium-3.1:batch: {}
-      z-ai/glm-4.5v: {}
-      openai/gpt-5: {}
-      openai/gpt-5:batch: {}
-      openai/gpt-5-mini: {}
-      openai/gpt-5-mini:batch: {}
-      openai/gpt-5-nano: {}
-      openai/gpt-5-nano:batch: {}
-      openai/gpt-oss-120b: {}
-      openai/gpt-oss-20b: {}
-      anthropic/claude-opus-4.1: {}
-      anthropic/claude-opus-4.1:batch: {}
-      mistralai/codestral-2508: {}
-      mistralai/codestral-2508:batch: {}
-      qwen/qwen3-coder-30b-a3b-instruct: {}
-      qwen/qwen3-30b-a3b-instruct-2507: {}
-      z-ai/glm-4.5: {}
-      z-ai/glm-4.5-air: {}
-      qwen/qwen3-235b-a22b-thinking-2507: {}
-      qwen/qwen3-coder: {}
-      bytedance/ui-tars-1.5-7b: {}
-      google/gemini-2.5-flash-lite: {}
-      google/gemini-2.5-flash-lite:batch: {}
-      qwen/qwen3-235b-a22b-2507: {}
-      moonshotai/kimi-k2: {}
-      cognitivecomputations/dolphin-mistral-24b-venice-edition: {}
-      tencent/hunyuan-a13b-instruct: {}
-      morph/morph-v3-large: {}
-      morph/morph-v3-fast: {}
-      baidu/ernie-4.5-vl-424b-a47b: {}
-      mistralai/mistral-small-3.2-24b-instruct: {}
-      minimax/minimax-m1: {}
-      google/gemini-2.5-flash: {}
-      google/gemini-2.5-flash:batch: {}
-      google/gemini-2.5-pro: {}
-      google/gemini-2.5-pro:batch: {}
-      openai/o3-pro: {}
-      google/gemini-2.5-pro-preview: {}
-      deepseek/deepseek-r1-0528: {}
-      anthropic/claude-sonnet-4: {}
-      mistralai/mistral-medium-3: {}
-      meta-llama/llama-guard-4-12b: {}
-      qwen/qwen3-30b-a3b: {}
-      qwen/qwen3-8b: {}
-      qwen/qwen3-14b: {}
-      qwen/qwen3-32b: {}
-      qwen/qwen3-235b-a22b: {}
-      openai/o4-mini-high: {}
-      openai/o3: {}
-      openai/o3:batch: {}
-      openai/o4-mini: {}
-      openai/o4-mini:batch: {}
-      openai/gpt-4.1: {}
-      openai/gpt-4.1:batch: {}
-      openai/gpt-4.1-mini: {}
-      openai/gpt-4.1-mini:batch: {}
-      openai/gpt-4.1-nano: {}
-      openai/gpt-4.1-nano:batch: {}
-      meta-llama/llama-4-maverick: {}
-      meta-llama/llama-4-scout: {}
-      deepseek/deepseek-chat-v3-0324: {}
-      openai/o1-pro: {}
-      mistralai/mistral-small-3.1-24b-instruct: {}
-      google/gemma-3-4b-it: {}
-      google/gemma-3-12b-it: {}
-      cohere/command-a: {}
-      rekaai/reka-flash-3: {}
-      google/gemma-3-27b-it: {}
-      thedrummer/skyfall-36b-v2: {}
-      perplexity/sonar-reasoning-pro: {}
-      perplexity/sonar-pro: {}
-      perplexity/sonar-deep-research: {}
-      mistralai/mistral-saba: {}
-      openai/o3-mini-high: {}
-      aion-labs/aion-rp-llama-3.1-8b: {}
-      qwen/qwen2.5-vl-72b-instruct: {}
-      qwen/qwen-plus: {}
-      openai/o3-mini: {}
-      openai/o3-mini:batch: {}
-      mistralai/mistral-small-24b-instruct-2501: {}
-      perplexity/sonar: {}
-      deepseek/deepseek-r1-distill-llama-70b: {}
-      deepseek/deepseek-r1: {}
-      minimax/minimax-01: {}
-      microsoft/phi-4: {}
-      deepseek/deepseek-chat: {}
-      sao10k/l3.3-euryale-70b: {}
-      openai/o1: {}
-      cohere/command-r7b-12-2024: {}
-      meta-llama/llama-3.3-70b-instruct: {}
-      amazon/nova-lite-v1: {}
-      amazon/nova-micro-v1: {}
-      amazon/nova-pro-v1: {}
-      openai/gpt-4o-2024-11-20: {}
-      mistralai/mistral-large-2407: {}
-      qwen/qwen-2.5-coder-32b-instruct: {}
-      thedrummer/unslopnemo-12b: {}
-      anthracite-org/magnum-v4-72b: {}
-      qwen/qwen-2.5-7b-instruct: {}
-      meta-llama/llama-3.2-1b-instruct: {}
-      meta-llama/llama-3.2-3b-instruct: {}
-      qwen/qwen-2.5-72b-instruct: {}
-      cohere/command-r-08-2024: {}
-      cohere/command-r-plus-08-2024: {}
-      sao10k/l3.1-euryale-70b: {}
-      nousresearch/hermes-3-llama-3.1-70b: {}
-      nousresearch/hermes-3-llama-3.1-405b: {}
-      sao10k/l3-lunaris-8b: {}
-      openai/gpt-4o-2024-08-06: {}
-      meta-llama/llama-3.1-70b-instruct: {}
-      meta-llama/llama-3.1-8b-instruct: {}
-      mistralai/mistral-nemo: {}
-      openai/gpt-4o-mini: {}
-      openai/gpt-4o-mini-2024-07-18: {}
-      openai/gpt-4o-mini:batch: {}
-      google/gemma-2-27b-it: {}
-      openai/gpt-4o: {}
-      openai/gpt-4o-2024-05-13: {}
-      openai/gpt-4o:batch: {}
-      mistralai/mixtral-8x22b-instruct: {}
-      microsoft/wizardlm-2-8x22b: {}
-      openai/gpt-4-turbo: {}
-      openai/gpt-4-turbo:batch: {}
-      mistralai/mistral-large: {}
-      openai/gpt-3.5-turbo-0613: {}
-      openrouter/auto: {}
-      openai/gpt-3.5-turbo-instruct: {}
-      openai/gpt-3.5-turbo-16k: {}
-      mancer/weaver: {}
-      undi95/remm-slerp-l2-13b: {}
-      gryphe/mythomax-l2-13b: {}
-      openai/gpt-3.5-turbo: {}
-      openai/gpt-3.5-turbo:batch: {}
-      openai/gpt-4: {}
-      upstage/solar-mini4: {}
-      cohere/command-a-plus: {}
-      openai/gpt-6-luna-pro: {}
-      openai/gpt-6-luna-pro:batch: {}
-      openai/gpt-6-luna: {}
-      openai/gpt-6-luna:batch: {}
-      openai/gpt-6-sol-pro: {}
-      openai/gpt-6-sol-pro:batch: {}
-      openai/gpt-6-sol: {}
-      openai/gpt-6-sol:batch: {}
-      anthropic/claude-opus-5.5: {}
-      anthropic/claude-opus-5.5:batch: {}
-      xiaomi/mimo-v2.6-pro-ultraspeed: {}
-      xiaomi/mimo-v2.6-flash: {}
-      xiaomi/mimo-v2.6-pro: {}
-      x-ai/grok-4.7: {}
-      qwen/qwen3.8-omni-flash: {}
-      prism-ml/ternary-bonsai-2-27b: {}
-      z-ai/glm-5.3-flashx: {}
-      unbiased/pareto: {}
-      deepseek/deepseek-v4.1-flash:batch: {}
-      qwen/qwen3.8-27b:free: {}
-      openai/gpt-oss-20b:batch: {}
-      typesafe/jev-router: {}
-      perceptron/perceptron-mk1.5: {}
-      fireworks/ember-1: {}
-      z-ai/glm-5.3-prime: {}
-      qwen/qwen3.8-max-prime: {}
-      stealth/space-bunny-alpha: {}
-      aion-labs/aion-3.5-mini: {}
-      aion-labs/aion-3.5: {}
-      mistralai/mistral-large-2512: {}
-      openai/gpt-oss-120b:batch: {}
-    models_discovered: true
-
 # ─────────────────────────────────────────────────────────────────────────────
 # Everything below is tuned for one job: being a coding agent driven by the
 # skills in this repository (skills/, surfaced as /ship, /tdd, /verify, ...).
@@ -487,7 +26,7 @@ custom_providers:
 # Hermes runs on the host; the commands the agent runs do not. Every terminal()
 # call executes in the trismegistos-sandbox container (sandbox/Dockerfile, built by
 # `make install`). Projects are mounted at the SAME path as on the host, so a
-# workdir the agent sees is a workdir escalate() can hand to Claude Code.
+# workdir the agent sees is the same path a delegate_task child sees.
 #
 # There is deliberately no `cwd` key: an explicit one here overrides TERMINAL_CWD
 # (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper
@@ -547,20 +86,24 @@ agent:
     - "Never claim done, fixed, passing, or ready without /verify: run the command, read the output, then say it. 'Should pass' and 'looks right' are not evidence."
     - "Issues live as markdown in .todo/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
     - "Find work with: grep -rl '^Status: ready-for-agent' .todo"
+    - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
     - "Handing work to a fresh agent -> /to-agent (writes the handoff doc). Reporting to a person -> /to-report. The skill is named to-agent because Hermes owns the built-in /handoff command."
-    - "IMPLEMENTATION GOES THROUGH /delegate. Surgical edits of a few lines you make yourself; anything bigger, write the brief (goal, files or seam, the exact acceptance command, 'touch nothing else'), call route(brief) once, and start where it says: Claude Code via escalate() by default, the local coder (a delegate_task child on your own model) when the judge is near-certain or Claude Code is locked out, OpenRouter last. If an attempt fails its acceptance check, move to the next rung in the chain route() returned; after the last, report back to the user. Never pick the rung by feel, and never call claude from the terminal: escalate() is the only path, because it records Claude Code's limit hits; when one hits mid-run, continue with the chain escalate() returns."
-    - "After EVERY delegated attempt, run the acceptance check yourself and call route_outcome(decision_id, rung, verified). The report that comes back is a claim, not evidence; /verify still applies. Unrecorded outcomes are lost training data for the routing."
-    - "Keep the outer loop yourself. You decide the plan, the tickets, and the gates; the coder or Claude Code executes a bounded slice. Never hand either of them /ship, an unscoped 'make it work', or the decision about whether something is done."
+    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a .todo/ ticket to /to-tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
+    - "A child that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the work inline, or propose escalating. Park the failure first (git stash push), because escalate does not look at the tree."
+    - "Escalation is never yours to take. escalate(ticket, workdir, failure) asks Laya about the failure you observed and then asks the USER, through a gate you do not control; it spends nothing on its own. A refusal is an answer: take one of the other two moves and do not ask twice for the same ticket."
+    - "Never run claude from the terminal. escalate is the only path: it strips the variables that would put the run on metered billing instead of the subscription, scopes the shell it hands over, records a limit lockout, and logs the decision. A hand-rolled call does none of that and spends the user's quota invisibly."
+    - "After EVERY delegated attempt, from a child or from Claude Code, run the acceptance check yourself. The report is a claim, not evidence; /verify still applies, and a stronger model does not make its 'done' evidence."
+    - "Keep the outer loop yourself. You decide the plan, the tickets, and the gates; a receiver executes a bounded slice. Never hand one /ship, an unscoped 'make it work', or the decision about whether something is done."
     - "Research is available and keyless: web_search finds sources, web_extract reads the page. Use /research for anything non-trivial (it runs in the background and writes a cited file). Never answer a factual or API question from memory when a primary source is one search away, and cite what you actually read rather than the search snippet."
     - "Default to web_research(query): one call that searches AND returns the top pages as clean markdown, main content only. Use plain web_search only when you want a list of links you do not intend to read, and web_extract when you already have the URL."
     - "A search snippet is a lead, not a source. Never quote, cite, or rely on a result you have not opened — web_research already fetched it, so read the content field rather than the description."
 
   # Forced true, NOT "auto". "auto" substring-matches the model NAME against
-  # ("gpt","codex","grok","deepseek","kimi","qwen","glm",...) — the models here
-  # are named "orchestrator"/"judge", which match nothing, so "auto" would
-  # silently leave both blocks OFF. Local models need this discipline most:
+  # ("gpt","codex","grok","deepseek","kimi","qwen","glm",...) — the one model here
+  # is named "orchestrator", which matches nothing, so "auto" would silently
+  # leave both blocks OFF. Local models need this discipline most:
   # tool persistence, tools instead of prose, read-back after writes,
   # count reconciliation, literal identifiers, verification-gated completion.
   tool_use_enforcement: true
@@ -590,12 +133,13 @@ agent:
   gateway_notify_interval: 180
 
 delegation:
-  # The `coder` rung: children run on the orchestrator's own model, the
-  # strongest local one, in its single slot while the parent waits. The llama.cpp
-  # prompt cache (cache-ram in the preset) keeps the parent's KV in RAM meanwhile.
+  # Children run on the one model, in its single slot, while the parent waits.
+  # The llama.cpp prompt cache (cache-ram in the preset) keeps the parent's KV in
+  # RAM meanwhile. They go through the effort shim too, so a child's turns get
+  # their own effort rather than inheriting the parent's.
   model: orchestrator
   provider: llama-router
-  base_url: http://127.0.0.1:8088/v1
+  base_url: http://127.0.0.1:8090/v1
   max_spawn_depth: 2
   orchestrator_enabled: true
   # MUST equal that preset's `parallel` in llama/presets.ini (1; make test checks).
@@ -609,6 +153,102 @@ delegation:
   # /ship to run fully unattended after its three gates.
   subagent_auto_approve: false
   inherit_mcp_toolsets: true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Auxiliary models. Every auxiliary.<task> left unset is provider "auto", and
+# "auto" means the side job runs on the orchestrator: the 27B, through the
+# effort shim, in llama.cpp's ONE slot. A title or a compaction therefore
+# evicts the conversation's KV cache, and the next turn re-reads its whole
+# context. These two tasks are the ones that fire unprompted — nobody asks for
+# a title — so they go off the GPU entirely. Everything else stays "auto".
+#
+# Both pins need OPENROUTER_API_KEY in the profile .env (already set there).
+# Swap either one from the TUI without a restart or an edit here:
+#   `hermes model` → Configure auxiliary models… → Title Gen / Compression
+#   POST /api/model/set {"scope":"auxiliary","task":"title_generation",...}
+auxiliary:
+  # NOT true, deliberately. This reads like a guard on the fallback lane, but
+  # _resolve_openrouter_branch hands an explicitly pinned model to the SAME
+  # gate (agent/auxiliary_client.py:2288), so turning it on would reject both
+  # pins below as non-":free" and skip the task with a warning. Free SKUs also
+  # train on their prompts, and compression ships the whole conversation.
+  free_only: false
+
+  # The IMPLICIT lane only: `or_model = model or cfg_model`, so the pins below
+  # win and this is what an aux task with no model of its own gets. Hermes'
+  # default here is a PAID gemini-flash; a :free SKU means an unpinned task can
+  # never quietly start spending.
+  openrouter_model: nvidia/nemotron-3.5-lightning:free
+
+  # Titles: one call per session, a few hundred tokens in, ~10 out. A 3B dense
+  # micro model — "small and fast" is the entire specification. Measured on
+  # this key: 0.43 s, zero reasoning tokens, $0.0000014 a title, so the free
+  # tier's rate limits and prompt-training policy buy nothing.
+  #
+  # NOT openai/gpt-oss-20b, which was the obvious pick and is wrong: every one
+  # of its endpoints answers 400 "Reasoning is mandatory for this endpoint and
+  # cannot be disabled", and with reasoning forced on, the thinking tokens eat
+  # the title's max_tokens budget and it returns a single letter. Measured, not
+  # reasoned about. liquid/lfm-2.5-2.6b:free refuses on the same grounds.
+  #
+  # The one real weakness here is a single endpoint (Cloudflare), so an outage
+  # takes titles with it — survivable only because model_upgrade_enabled leaves
+  # the derived title standing. Verified alternates, both reasoning-disablable:
+  #   nvidia/nemotron-3.5-lightning:free   3B active, free, 1M ctx, 0.65 s
+  #   inclusionai/ling-3.0-flash           $0.021/M, 262k ctx, 0.82 s
+  title_generation:
+    enabled: true
+    # A model call that fails leaves the instant derived title in place, which
+    # is why a title is the safe place to try an unproven model.
+    model_upgrade_enabled: true
+    provider: openrouter
+    model: ibm-granite/granite-4.0-h-micro
+    # Not prefer_fast_model: that asks the MAIN provider's catalog for a fast
+    # tier, and llama-router publishes exactly one model, named "orchestrator".
+    prefer_fast_model: false
+    # Folded into `reasoning: {enabled: false}` by _get_task_extra_body +
+    # parse_reasoning_effort. gpt-oss thinks before answering unless told not
+    # to, and a title is not worth a reasoning trace.
+    reasoning_effort: none
+    timeout: 20
+    # OpenRouter picks among several hosts for this model; titles want the one
+    # that answers soonest, not the one with the best tokens/s.
+    extra_body:
+      provider:
+        sort: latency
+
+  # Compression: the one aux task that can lose work. It is handed the whole
+  # conversation — up to context_length, 131072 — and its summary is what the
+  # session continues from. Hence 1M context (it can never truncate what it is
+  # summarising), 8B active on input for speed, and $0.049/M in, which puts a
+  # full-context compaction well under a cent. Measured: 0.44 s, zero reasoning
+  # tokens. 38 endpoints serve it and not one is below 1M ctx, so routing
+  # cannot land it on a window too small for the conversation it was handed —
+  # the failure mode that actually matters for this task.
+  #
+  # No fallback_chain on either task, deliberately. It fires only when a client
+  # cannot be BUILT — a dead or capped key — and never on a request-level 4xx
+  # (_try_configured_fallback_for_unavailable_client), and the main-agent model
+  # is already the runtime last resort. A chain here would only insert a free
+  # SKU, and its prompt-training policy, ahead of the local 27B for the one
+  # task that ships the whole conversation. Slower beats leaked.
+  #
+  # Alternates:
+  #   inclusionai/ling-3.0-flash   $0.021/$0.063, 262k ctx, cheaper
+  #   qwen/qwen3.7-flash           $0.03/$0.13, 1M ctx, same family as local
+  compression:
+    provider: openrouter
+    model: deepseek/deepseek-v4.1-flash
+    # Summarising is not reasoning; thinking tokens here are pure latency.
+    reasoning_effort: none
+    # Informational only: Hermes clamps compression to a 300 s floor
+    # (_COMPRESSION_TIMEOUT_FLOOR_SECONDS), so a lower value here cannot make a
+    # stuck compaction fail sooner.
+    timeout: 120
+    # 131k of input in one request: prefer the host that can actually chew it.
+    extra_body:
+      provider:
+        sort: throughput
 
 skills:
   # This profile's skills/ dir is a symlink to this repo's skills/, so the
@@ -639,8 +279,8 @@ skills:
 
   # Pinned fully-loaded in every session. verify is 2.3 KB and is the one rule
   # that must never be a recall miss: no completion claim without evidence.
-  # delegate is the other: it is the only path to the coder and the paid rungs,
-  # and a recall miss means work silently done by feel instead of by route().
+  # delegate is the other: it is the only path to a delegate_task child, and a
+  # recall miss means big work done inline instead of in a fresh context.
   # Keep this list tiny — the full skills/ tree is ~107 KB (~27k tokens) against
   # a 128k context, so everything else stays description-only until loaded.
   auto_load:
@@ -662,31 +302,54 @@ skills:
 
   disabled: []
 
+# Memory. mnemosyne is `kind: exclusive`: the plugin below is loaded ONLY while this
+# names it, and it REPLACES the built-in curated memory rather than adding to it, so
+# this key is the switch for how memory works and not a feature flag. Local-first —
+# SQLite with vector + FTS5 hybrid recall, and `mnemosyne-memory[embeddings]`, so
+# embedding runs here on fastembed rather than against a hosted endpoint.
+#
+# Its Python packages live in the Hermes venv as pm "members", not in uv.lock; the
+# installer re-applies them after each venv sync (scripts/hermes-install.sh), which is
+# what keeps it alive across `make bump`.
+memory:
+  provider: mnemosyne
+
 plugins:
+  # NOTHING BUT LIST ITEMS BELOW. `hermes plugins enable/disable` rewrites both lists
+  # as `sorted(selection)` through ruamel (pm/publication.py), and a replaced sequence
+  # cannot keep comments that were attached to its items — the notes that used to sit
+  # between these entries were silently deleted the first time a plugin was enabled.
+  # They live up here instead, where a rewrite leaves them alone. Both lists are kept
+  # in the sorted order Hermes writes, so such a rewrite is a no-op diff.
+  #
+  # web/tavily, web/firecrawl — the /research backends. web_search and web_extract
+  #   already work keyless via the Keenable free tier (enabled by default, unlisted);
+  #   these two join the keyless ring so one provider's rate limit or outage does not
+  #   take research down, and firecrawl extracts primary sources better. Set
+  #   TAVILY_API_KEY / FIRECRAWL_API_KEY in the profile .env for higher limits.
+  # web/ddgs — keyless search, one more member of that rescue ring. Possible only
+  #   because Hermes lives in a uv venv now (`make install` adds the ddgs extra); the
+  #   old Nix build shipped a sealed interpreter that could never import it.
+  # web/defuddle — local, plugins/web/defuddle/. Pinned as web.extract_backend below.
+  # trismegistos/graft — local: graft_wire, which wires graft into a project and
+  #   commits only graft's own files. Settings in graft.yaml beside this file.
+  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status.
+  #   Claude Code on the Max subscription, headless, after Laya advises and you confirm
+  #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
+  #   to enable before that gate is proven to reach a human: it fails closed, so an
+  #   unreachable gate means escalate refuses rather than runs.
+  # mnemosyne — the memory provider selected above; catalog plugin, community tier,
+  #   pinned at d7384873. Installed into $HERMES_HOME/plugins/, not into this repo.
   enabled:
-    # (model-providers/claude-code was listed here before; no such plugin exists
-    # in Hermes, so it was a silent no-op. Claude Code is reached through the
-    # routing plugin's escalate() tool instead.)
-    - model-providers/openrouter
-    # Web research backends for the /research skill. web_search + web_extract
-    # both work keyless via the Keenable free tier (enabled by default, not
-    # listed here); tavily and firecrawl join the keyless ring so a rate-limit
-    # or outage on one provider doesn't take research down, and firecrawl adds
-    # stronger content extraction for reading primary sources.
-    # Set TAVILY_API_KEY / FIRECRAWL_API_KEY in the profile .env for higher limits.
-    - web/tavily
-    - web/firecrawl
-    # Local user plugin (plugins/web/defuddle/ in this repo, symlinked to the
-    # profile's plugins/ dir). Pinned as web.extract_backend below.
-    - web/defuddle
-    # Local user plugin (plugins/trismegistos/routing/): route, escalate,
-    # route_outcome, routing_status, routing_mode. Settings live in routing.yaml
-    # beside this file.
-    - trismegistos/routing
-    # Keyless search, one more member of the rescue ring. Possible now that
-    # Hermes lives in a uv venv (`make install` adds the ddgs extra); the old
-    # Nix build shipped a sealed interpreter that could never import it.
+    - mnemosyne
+    - trismegistos/escalate
+    - trismegistos/graft
     - web/ddgs
+    - web/defuddle
+    - web/firecrawl
+    - web/tavily
+  # superpowers/.hermes-plugin is disabled on purpose: it ships competing process
+  # skills (brainstorming, TDD, verification) that would fight the skills/ tree above.
   disabled:
     - browser/browser_use
     - browser/browserbase
@@ -763,8 +426,6 @@ plugins:
     - platforms/whatsapp
     - security-guidance
     - spotify
-    # Disabled on purpose: superpowers ships its own competing process skills
-    # (brainstorming, TDD, verification) that would fight the skills/ tree above.
     - superpowers/.hermes-plugin
     - teams_pipeline
     - video_gen/deepinfra
@@ -804,10 +465,12 @@ web:
 
 security:
   redact_secrets: true
-  tirith_enabled: true
-  tirith_fail_open: true
-
-_config_version: 46
+_config_version: 51
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2

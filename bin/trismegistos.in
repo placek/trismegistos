@@ -5,14 +5,14 @@
 # `plugins list`, `skills list`) is plain hermes, just aimed at this profile.
 export HERMES_HOME="@HERMES_HOME@"
 export HERMES_DEFUDDLE_BIN="@PREFIX@/tools/defuddle/node_modules/.bin/defuddle"
-# The pinned graft: route() wires projects with it, and with it on PATH `graft init`
-# writes `.mcp.json` as `graft mcp`, so Claude Code runs this version too.
+# The pinned graft: graft_wire runs it, and with it on PATH `graft init` writes
+# `.mcp.json` as `graft mcp`, so a project's MCP server runs this version too.
 export PATH="@PREFIX@/tools/graft/node_modules/.bin:$PATH"
 # Graft (and anything else that honours it) sends no usage telemetry.
 export DO_NOT_TRACK=1
-# escalate() starts child processes (claude, a one-shot trismegistos run) that read
-# keys such as OPENROUTER_API_KEY from their environment, so the profile's .env
-# must be in the environment, not only read by Hermes.
+# Child processes (delegate_task, the sandbox, graft) read keys from their
+# environment rather than from Hermes' own config, so the profile's .env has to be
+# exported here and not merely read by Hermes.
 if [ -f "$HERMES_HOME/.env" ]; then
     set -a
     # shellcheck disable=SC1091
@@ -21,8 +21,54 @@ if [ -f "$HERMES_HOME/.env" ]; then
 fi
 # terminal() runs in the sandbox container, and its working directory comes from
 # terminal.cwd in config.yaml — an explicit key there overrides this env var
-# (hermes_cli/config.py: apply_terminal_config_to_env), so the key is deliberately
-# absent and the launch directory fills it instead. Outside the docker_volumes
-# mounts the container has no such path and starts in /root.
-export TERMINAL_CWD="$PWD"
+# (hermes_cli/config.py: apply_terminal_config_to_env), so the key stays absent and
+# the launch directory fills it instead. That keeps both behaviours available: launch
+# inside a project and the agent starts there; launch anywhere else and it starts at
+# the projects root, which is the right default now that the whole tree is mounted and
+# a session usually names the project it is about.
+#
+# `pwd -P`, not $PWD: a shell keeps the spelling you typed, so launching from
+# ~/Projects/foo leaves $PWD as /home/placek/Projects/foo. Only the real path is
+# bind-mounted, so that spelling does not exist inside the container and it would
+# silently start in /root — the same failure as launching from outside the tree.
+workdir="$(pwd -P 2>/dev/null || printf '%s' "$PWD")"
+case "$workdir" in
+    "@PROJECTS@" | "@PROJECTS@"/*) ;;
+    *) workdir="@PROJECTS@" ;;
+esac
+export TERMINAL_CWD="$workdir"
+
+# `desktop` only. electron-builder packages a prebuilt, generic-FHS Electron that
+# finds none of its 26 GTK/NSS/X11 libraries on NixOS and dies on libnspr4.so; ANGLE
+# then dlopens libEGL.so.1, which no linker check can predict. shell.nix owns both
+# paths and `make install` bakes them in here — the same bargain the effort unit makes
+# for torch, with the same consequence: after a nixpkgs update, `make wrapper` re-bakes
+# them.
+#
+# Scoped to this one subcommand rather than exported for every run: a TUI session
+# spawns docker, python and graft, and none of them asked for these libraries. Verified
+# harmless for node/npm/uv/python either way, so the build step can see them too.
+if [ "${1:-}" = "desktop" ]; then
+    if [ -z "@ELECTRON_LIBS@" ]; then
+        echo "trismegistos: the desktop app needs the library set from shell.nix, and this" >&2
+        echo "wrapper was generated without it (make install ran outside the nix shell)." >&2
+        echo "Fix with:  direnv allow && make wrapper" >&2
+        exit 2
+    fi
+    export LD_LIBRARY_PATH="@ELECTRON_LIBS@${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export GSETTINGS_SCHEMA_DIR="@ELECTRON_SCHEMAS@"
+
+    # Which Hermes the app runs as its backend. Without this it asks on first launch
+    # and offers to install a SECOND Hermes at $HERMES_HOME/hermes-agent: unpinned,
+    # its own venv, outside hermes.rev and `make bump`, and without the pm-recorded
+    # plugin dependencies. Desktop looks there because it has no idea the real one
+    # lives under @PREFIX@.
+    #
+    # resolveHermesBackend (apps/desktop/electron/main.ts) takes this first and
+    # "honours it as-is (no bootstrap; the user is driving)", which is what skips that
+    # prompt. It needs hermes_cli/main.py under the root, which the pinned checkout
+    # has. HERMES_HOME is already exported above, so the backend it spawns lands on
+    # this profile.
+    export HERMES_DESKTOP_HERMES_ROOT="@PREFIX@/hermes"
+fi
 exec "@PREFIX@/hermes/.venv/bin/hermes" "$@"

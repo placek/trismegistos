@@ -1,0 +1,35 @@
+[Unit]
+Description=trismegistos: reasoning-effort shim (Laya chooses, Qwen obeys)
+Documentation=file://@REPO@/effort/README.md
+# Hermes' model.base_url points at this, not at llama.cpp: while it is down there
+# is no model at all. It starts after the router so its first forward succeeds,
+# but it does not require it -- llama.cpp loading takes a while and the shim
+# answers 502 with a readable reason in the meantime.
+After=trismegistos-llama.service
+Wants=trismegistos-llama.service
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+# auto: Laya judges each turn and picks medium or xhigh. Override to a fixed
+# level with `systemctl --user edit trismegistos-effort` to A/B by hand.
+Environment=EFFORT=auto
+# The two Laya thresholds, written out rather than left to laya_judge.py's defaults: both
+# are guesses until the logs say otherwise, and a guess you cannot see is one you will not
+# revisit. HARD_THRESHOLD picks medium or xhigh per turn; BEYOND_THRESHOLD advises on
+# escalation. Read effort/README.md and the decision log before moving either.
+Environment=HARD_THRESHOLD=0.5
+Environment=BEYOND_THRESHOLD=0.5
+Environment=EFFORT_PORT=@EFFORT_PORT@
+Environment=LLAMA_URL=http://127.0.0.1:@PORT@
+Environment=HF_HOME=@HF_HOME@
+# torch and laya come from PyPI as manylinux wheels, which dlopen a libstdc++
+# that NixOS does not put on the loader path. @WHEEL_LIBS@ is baked in at install
+# time from the nix shell, so the unit does not depend on one being active.
+Environment=LD_LIBRARY_PATH=@WHEEL_LIBS@
+ExecStart=@VENV_PY@ @REPO@/effort/server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
