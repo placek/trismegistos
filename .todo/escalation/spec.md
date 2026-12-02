@@ -60,15 +60,17 @@ failed) against 0.570 (a migration that ran out of context) — recorded in
 
 Outstanding, all of it needing a live TUI session:
 
-1. Run `approval_probe` and `approval_probe_async` (`plugins/trismegistos/probe/`, a
-   throwaway). Sync should prompt; async should return BLOCKED, which is what pins the
-   handlers synchronous. Delete the probe afterwards.
+1. Confirm the TUI sets the approval callback on the thread a plugin tool is dispatched
+   on. The throwaway probe this used to name (`plugins/trismegistos/probe/`) was deleted
+   on 2026-10-21 with this item still open, so it is now
+   `02-prove-the-tui-gate.md`, which asks for a test rather than another throwaway.
 2. Walk the path once: a ticket a 27B will fail, let the child fail, decline the proposal
    and confirm nothing ran, then accept and confirm `claude -p` executes in the right
    directory.
 3. `cat $HERMES_HOME/escalation/decisions.jsonl` — both decisions present, with
    `p_beyond`, `dirty` and the gate's answer.
-4. `/routing-mode local`, then confirm a proposal refuses before Laya is asked.
+4. `escalation_mode(mode="local")` — the `/routing-mode` skill that used to set this is
+   gone — then confirm a proposal refuses before Laya is asked.
 
 ## Verified against the real gate (headless, 2026-10-21)
 
@@ -109,8 +111,10 @@ Driven outside the TUI with the real `request_tool_approval` and the real `/judg
 **What this does not prove.** This reached the *CLI* prompt renderer. The profile runs
 `display.interface: tui`, which routes through `tui_gateway`, and whether that sets the
 approval callback on the thread that later dispatches a plugin tool is still untested. The
-probe (`plugins/trismegistos/probe/`) answers that in one session, and it is now a
-low-stakes confirmation rather than the thing the design rests on.
+probe that was to answer it in one session was deleted before it ever ran, so this is
+still open: `02-prove-the-tui-gate.md`. It remains a low-stakes confirmation rather than
+the thing the design rests on — `escalate` fails closed, so an unreachable gate means
+escalation refuses rather than runs.
 
 ## Further notes
 

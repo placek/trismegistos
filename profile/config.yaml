@@ -86,6 +86,7 @@ agent:
     - "Never claim done, fixed, passing, or ready without /verify: run the command, read the output, then say it. 'Should pass' and 'looks right' are not evidence."
     - "Issues live as markdown in .todo/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
     - "Find work with: grep -rl '^Status: ready-for-agent' .todo"
+    - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
     - "Handing work to a fresh agent -> /to-agent (writes the handoff doc). Reporting to a person -> /to-report. The skill is named to-agent because Hermes owns the built-in /handoff command."
@@ -343,7 +344,6 @@ plugins:
     - mnemosyne
     - trismegistos/escalate
     - trismegistos/graft
-    - trismegistos/probe
     - web/ddgs
     - web/defuddle
     - web/firecrawl
@@ -465,10 +465,12 @@ web:
 
 security:
   redact_secrets: true
-  tirith_enabled: true
-  tirith_fail_open: true
-
-_config_version: 46
+_config_version: 51
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2

@@ -10,6 +10,7 @@ Plain Python on purpose: the tests import it without Hermes, check.py inside Her
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Dict, List, Optional
 
 # hermes-agent's MINIMUM_CONTEXT_LENGTH: a smaller model context is refused.
@@ -28,6 +29,10 @@ PLACEMENT = {
 HERMES_TOOL_DEADLINE_S = 420
 # Local plugins that must be enabled for the stack to work as documented.
 REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate")
+# This repo's own plugin namespace. Nothing outside it ships under this name, so an
+# enabled `trismegistos/*` that is not on disk here is always a mistake -- unlike `web/`,
+# which this repo shares with the providers Hermes bundles.
+OWN_NAMESPACE = "trismegistos"
 # Preset-only keys: the router consumes them and does not echo them back as options.
 PRESET_ONLY = {"load-on-startup"}
 DEFAULTS_SECTION = "*"
@@ -59,6 +64,42 @@ def effective(presets: Presets, name: str) -> Dict[str, str]:
     return {**presets.get(DEFAULTS_SECTION, {}), **presets.get(name, {})}
 
 
+def local_plugins(plugins_dir) -> Dict[str, bool]:
+    """Every plugin directory under *plugins_dir*, against whether it can load.
+
+    Loadable means it has a plugin.yaml. Discovery is `iterdir()`
+    (plugins/plugin_loader.py), so every directory here is offered to the loader whether
+    or not anything is left inside it -- which is why the half-deleted plugin is worth a
+    rule of its own rather than a glance at the config.
+
+    Both layouts the stack has: this repo's plugins/ is strictly `<namespace>/<name>`,
+    while $HERMES_HOME/plugins/ is mixed -- `hermes plugins install` writes a plugin
+    straight into it (mnemosyne) beside the namespace links. A directory carrying its own
+    plugin.yaml is therefore read as a plugin and not descended into.
+    """
+    root = Path(plugins_dir)
+    out: Dict[str, bool] = {}
+    if not root.is_dir():
+        return out
+
+    def dirs(parent):
+        return sorted(p for p in parent.iterdir() if p.is_dir() and p.name != "__pycache__")
+
+    for entry in dirs(root):
+        if (entry / "plugin.yaml").is_file():
+            out[entry.name] = True
+            continue
+        children = dirs(entry)
+        if not children:
+            # Neither a plugin nor a namespace holding one: the same leftover directory,
+            # at the level a catalog install writes to.
+            out[entry.name] = False
+            continue
+        for plugin in children:
+            out[f"{entry.name}/{plugin.name}"] = (plugin / "plugin.yaml").is_file()
+    return out
+
+
 def _int(value) -> Optional[int]:
     try:
         return int(str(value).strip())
@@ -71,13 +112,18 @@ def _off(value: Optional[str]) -> bool:
 
 
 def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
-             escalate: Optional[dict] = None) -> List[str]:
+             escalate: Optional[dict] = None,
+             local: Optional[Dict[str, bool]] = None) -> List[str]:
     """Every disagreement found, as sentences that say what to change. Empty when consistent.
 
     *escalate* is the escalation plugin's merged settings, when the caller has them. It
     lives in its own file ($HERMES_HOME/escalate.yaml), so the rules that involve it are
     cross-file ones: a port that has drifted from the shim Hermes actually talks to, or a
     blast radius that has been emptied.
+
+    *local* is `local_plugins()` over the plugins tree the caller can see, when it can see
+    one. The rules that need it compare the config against what is actually on disk; given
+    None they are skipped rather than guessed at.
     """
     found: List[str] = []
     names = set(models(presets))
@@ -146,12 +192,24 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
                      "run without asking: escalate exists to put that decision to a human")
 
     # A plugin on disk but absent from plugins.enabled loads nothing and says nothing.
-    # trismegistos/escalate joins this list when it is enabled; it is deliberately absent
-    # while the approval gate it depends on is unverified.
     enabled = set((config.get("plugins") or {}).get("enabled") or [])
     for plugin in REQUIRED_PLUGINS:
         if plugin not in enabled:
             found.append(f"{plugin} is not in plugins.enabled, so none of its tools are registered")
+
+    # ...and the mirror of it, which the rule above never checked. Deleting a plugin's
+    # modules leaves two separate traces: a directory the loader is still offered, and a
+    # name in plugins.enabled that now resolves to nothing. Neither fails loudly.
+    if local is not None:
+        for plugin in sorted(name for name, loadable in local.items() if not loadable):
+            found.append(f"plugins/{plugin}/ has no plugin.yaml, so it is not a plugin and cannot "
+                         "load; discovery still offers the directory to the loader. Delete it, or "
+                         "finish it")
+        for plugin in sorted(p for p in enabled
+                             if p.split("/")[0] == OWN_NAMESPACE and p not in local):
+            found.append(f"plugins.enabled names {plugin}, which this repo does not ship: nothing "
+                         f"under plugins/{OWN_NAMESPACE}/ provides it, so the entry registers no "
+                         "tools. Remove the line, or restore the plugin")
 
     # config.yaml's own comment calls this load-bearing: a recall miss on `delegate` means
     # big work done inline, and it is now also the only description of how to reach

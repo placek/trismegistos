@@ -129,11 +129,16 @@ def check_profile() -> None:
     except Exception as exc:  # noqa: BLE001 - report it, do not take the whole check down
         warn(f"the escalate plugin's settings could not be read ({exc}); its rules were skipped")
         escalate_cfg = None
-    found = stack.problems(_presets(), cfg, port, escalate_cfg)
+    # The installed plugins tree, not the repo's: the namespaces are links into this
+    # checkout, so a half-deleted plugin shows up here the same way -- and an enabled
+    # entry that resolves to nothing shows up only here, where the config being read is
+    # the one Hermes loads.
+    found = stack.problems(_presets(), cfg, port, escalate_cfg,
+                           local=stack.local_plugins(home / "plugins"))
     for msg in found:
         fail(msg)
     if not found:
-        ok("presets and config.yaml agree (context, slots, base_urls, KV types, --fit)")
+        ok("presets and config.yaml agree (context, slots, base_urls, KV types, --fit, plugins on disk)")
     if not (home / "skills" / "delegate" / "SKILL.md").is_file():
         fail("skills/delegate/SKILL.md not found through the skills link")
 
@@ -164,8 +169,33 @@ def check_tools() -> None:
         (ok if res.returncode == 0 else fail)(f"sandbox image {image}" + ("" if res.returncode == 0 else " not built"))
         if res.returncode == 0:
             _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
+            _sandbox_checkers(image)
     else:
         fail("docker not on PATH")
+
+
+# The tools that can say a change is wrong, as opposed to find it. An image rebuilt from
+# a Dockerfile whose download step broke leaves them missing, and nothing else notices:
+# the agent simply stops being able to check its own work and says it verified anyway.
+SANDBOX_CHECKERS = ("ruff", "pyright", "gitleaks")
+
+
+def _sandbox_checkers(image: str) -> None:
+    """One container for all of them; a start costs more than the three lookups."""
+    probe = "; ".join(f"command -v {tool} >/dev/null || echo MISSING:{tool}"
+                      for tool in SANDBOX_CHECKERS)
+    try:
+        res = subprocess.run(["docker", "run", "--rm", image, "sh", "-c", probe],
+                             capture_output=True, text=True, timeout=120)
+    except subprocess.SubprocessError as exc:  # noqa: BLE001 - report, do not abort the run
+        warn(f"could not probe the sandbox checkers ({exc})")
+        return
+    missing = [line.split(":", 1)[1] for line in res.stdout.split() if line.startswith("MISSING:")]
+    if missing:
+        fail(f"sandbox is missing {', '.join(missing)}: the agent has no way to typecheck or "
+             "lint what it writes, or to scan a diff for secrets. `make install` rebuilds it")
+    else:
+        ok(f"sandbox checkers: {', '.join(SANDBOX_CHECKERS)}")
 
 
 def check_claude() -> None:

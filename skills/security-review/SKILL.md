@@ -19,7 +19,19 @@ Walk each, in order, against the diff since the fixed point:
    closes the gap (parameterisation, quoting, escaping, allow-list) is a finding.
 2. **Secrets.** Nothing in code, fixtures, config examples, logs, or commit
    messages carries a credential. Log lines print only what they must, scrubbed
-   for what a request can contain.
+   for what a request can contain. Run the scanner over the range first — reading
+   a diff for entropy by eye is not a control:
+
+   ```sh
+   gitleaks git --log-opts="<fixed-point>..HEAD" --no-banner
+   ```
+
+   **Read the commit count, not the verdict.** Gitleaks prints `no leaks found`
+   and exits 0 after scanning nothing at all, so `0 commits scanned` is a failed
+   run wearing an all-clear. A wrong range says `0`; so does a repo git refuses to
+   open (`safe.directory`, which is what a container running as the wrong user
+   hits). Confirm the count matches the range, then walk the axis by hand anyway:
+   the scanner finds shapes it knows, not a credential named `example_token`.
 3. **Trust boundaries.** Name the caller of every new or changed entry point.
    Does the code assume a caller is trusted where it is not — an internal
    function now exposed, a path taken from a user, a flag that skips a check?

@@ -102,7 +102,7 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `plugins/trismegistos/graft/` | `graft_wire`: wire graft into a project and commit it | namespace symlinked into the plugins dir |
 | `plugins/trismegistos/escalate/` | `escalate`, `escalation_mode`, `escalation_status`: Claude Code as the rung above, after Laya advises and you confirm | namespace symlinked into the plugins dir |
 | `plugins/web/defuddle/` | clean page extraction + `web_research` | namespace symlinked into the plugins dir |
-| `sandbox/Dockerfile` | the container every agent `terminal()` call runs in, with the pinned graft | image `trismegistos-sandbox:local` |
+| `sandbox/Dockerfile` | the container every agent `terminal()` call runs in: the pinned graft, and the checkers (`ruff`, `pyright`, `gitleaks`) as a fallback tier for projects that pin none of their own | image `trismegistos-sandbox:local` |
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
 | `scripts/` | install, bump, check | — |
 | `tests/` | the graft plugin and the stack consistency rules (no Hermes needed) | — |
@@ -201,7 +201,12 @@ profile moves, or point that service at this repo's venv
 `trismegistos` (installed in `~/.local/bin`) is the whole entry point; `make tui`
 just execs it, so it only works from this checkout while the command works
 anywhere. `trismegistos desktop` opens the Electron front end instead of the
-TUI, and `make desktop` is the same alias for it.
+TUI, and `make desktop` is the same alias for it. `make install` also puts a
+**Trismegistos** item in the desktop menu (`menu/trismegistos.desktop.in` ->
+`~/.local/share/applications/trismegistos.desktop`) whose `Exec` is that same
+command, which is the only way a launcher launch gets the Electron libraries and
+this profile; the item Hermes installs for itself does not and cannot (see
+[troubleshooting](#troubleshooting)).
 
 There is one agent with one long-lived container, and the whole projects tree is
 bind-mounted at the same path it has on the host, so a session can work on any
@@ -387,11 +392,15 @@ ticket's acceptance check:
 4. The orchestrator runs the ticket's acceptance command itself afterwards. Claude Code's
    report is a claim on exactly the same terms as a child's.
 
-```sh
-/routing-mode local     # never escalate; a failed child comes back to you
-/routing-mode auto      # Laya advises, you confirm (every session starts here)
-/routing-mode claude    # skip Laya, still ask you
-```
+The policy is a tool, not a slash command — the `/routing-mode` skill that used to drive
+it went with the routing. Ask the agent for a mode and it calls `escalation_mode(mode=…)`,
+which holds for the conversation and defaults to `auto`:
+
+| mode | what it does |
+|---|---|
+| `local` | escalation refuses before Laya is even asked; a failed child comes back to you |
+| `auto` | Laya advises, you confirm (every session starts here) |
+| `claude` | Laya is skipped, you still confirm |
 
 No mode spends quota without your say-so — `claude` means *stop consulting the
 classifier*, not *stop asking me*. `escalation_status()` reports the mode and whether a
@@ -483,10 +492,11 @@ make check          the installed stack is wired: profile, plugins, host tools, 
 make check-offline  the same without the router and the shim
 make tui            open the agent (same as `trismegistos`)
 make desktop        the Electron desktop app (alias for `trismegistos desktop`)
+make menu           re-write the desktop menu item (part of `install`)
 make test           unit tests, no Hermes needed
 make bump [REV=…]   move Hermes, kept only if `make check` passes
 make pin-llama      pin a new llama.cpp image digest
-make uninstall      remove the units, wrapper, links and the Hermes install; PURGE=1 also deletes the state
+make uninstall      remove the units, wrapper, menu item, links and the Hermes install; PURGE=1 also deletes the state
 ```
 
 ### Skill index
@@ -496,7 +506,6 @@ Invoke any of them as `/<name>`.
 | skill | what it is for |
 |---|---|
 | `delegate` | brief, run and verify implementation work bigger than a surgical edit |
-| `routing-mode` | **stale.** Kept on request, but the routing tools it drives no longer exist |
 | `ship` | run a feature end to end: grill, spec, tickets, failing tests, implement, verify, document |
 | `implement` | implement a piece of work from a spec or tickets |
 | `tdd` | test-first, red-green-refactor |
@@ -541,7 +550,8 @@ Invoke any of them as `/<name>`.
 | Claude Code is skipped although its limit has reset | the lockout came from the fallback or a misread reset; see [handle a Claude Code limit](#handle-a-claude-code-limit) |
 | `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | the wrapper was generated outside the nix shell, so it baked no library path: `direnv allow && make wrapper`. electron-builder packages a prebuilt, generic-FHS Electron and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path — nix-ld resolves the *interpreter*, which is why the error names a library and not the loader. The wrapper hands them over for the `desktop` subcommand only |
 | the desktop app opens on **"Set up Hermes Desktop"**, offering to install to `$HERMES_HOME/hermes-agent` | it could not find a backend, because the pinned install is under `$(PREFIX)` and Desktop looks in the profile home. **Do not pick "Install Hermes locally"** — that builds a second, unpinned Hermes with its own venv, outside `hermes.rev`, `make bump` and the pm-recorded plugin dependencies. The wrapper now exports `HERMES_DESKTOP_HERMES_ROOT`, which `resolveHermesBackend` honours before any bootstrap; re-run `make wrapper` if you still see the screen |
-| the **menu entry** for Hermes Desktop does nothing | `hermes desktop` installs `~/.local/share/applications/hermes.desktop` with `Exec=` pointing at the pm venv's `hermes`, which bypasses the wrapper: no libraries, no `HERMES_HOME`, no `.env`. Point its `Exec=` at `~/.local/bin/trismegistos desktop`; note that `hermes desktop` rewrites the file on every launch |
+| the **menu entry** for Hermes Desktop does nothing | expected, and not fixable in place: `hermes desktop` installs `com.nousresearch.hermes.desktop` (plus a hidden `hermes.desktop` alias for old taskbar pins) with `Exec=` pointing at the pm venv's `hermes`, which bypasses the wrapper — no libraries, no `HERMES_HOME`, no `.env` — and it **rewrites both files on every launch**, so an `Exec=` edited into them does not survive. Use the **Trismegistos** item instead: `make menu` writes a third entry, which Hermes never touches, with `Exec=~/.local/bin/trismegistos desktop` |
+| the **Trismegistos** menu item is missing, or its icon is generic | `make menu` (it is part of `make install`, so this only happens if the file was deleted or `BIN_DIR`/`MENU_DIR` moved). The icon is the themed name `hermes`, which resolves through the copy `hermes desktop` puts in `~/.local/share/icons/hicolor`; if that tree was cleared the item still launches, just with a placeholder |
 | the desktop app starts, then logs `Could not dlopen native EGL: libEGL.so.1` | the same cause one layer down: ANGLE dlopens EGL at runtime, so it never appears in `ldd`. `libglvnd` covers it, and the wrapper includes it |
 | a skill does not show up in `trismegistos skills list` | a symlink inside `skills/`, a `name` that differs from its directory, or invalid frontmatter; see `AGENTS.md` |
 | `graft_wire` says `skipped — uncommitted changes in files graft writes` | commit or stash those files (`AGENTS.md`, `.mcp.json`, `.gitignore`, `.claude/…`), then call it again |
@@ -565,7 +575,10 @@ Invoke any of them as `/<name>`.
 - **Outcomes are no longer recorded.** The ledger went with the routing, so
   nothing accumulates labels: there is no `make report`, and the only evidence
   about the effort switch is what `make effort-logs` happens to still hold.
-  Calibrating the threshold properly would mean recording outcomes again.
+  Calibrating either threshold properly means recording outcomes again, which is
+  `.todo/ledger/01-record-outcomes.md` — note that the hard part there is not the
+  file but who writes a row, since the acceptance verdict exists only in the
+  orchestrator's head.
 - **An escalated run gets about six minutes.** Hermes abandons a sequential tool call at
   420 s (`agent/tool_executor.py`) and the exemption list is a hardcoded frozenset that a
   plugin cannot join — and past the deadline it tells the model the tool timed out
@@ -610,7 +623,10 @@ Invoke any of them as `/<name>`.
   prompt renderer was verified against the CLI path; the TUI path
   (`display.interface: tui` routes through `tui_gateway`) was to be confirmed
   by a throwaway probe plugin, deleted 2026-10-21 with that verification
-  item still open in `.todo/escalation/spec.md`.
+  item still open in `.todo/escalation/spec.md`. It is now
+  `.todo/escalation/02-prove-the-tui-gate.md`, which asks for a test rather than
+  another throwaway. `escalate` fails closed, so the risk is not an ungated run
+  but escalation being quietly dead in the one interface the profile uses.
 
 ## Credits
 

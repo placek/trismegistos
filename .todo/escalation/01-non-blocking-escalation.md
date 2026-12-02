@@ -39,8 +39,8 @@ is designed for.
 - The decision log still gets exactly one line per decision. It is currently written at the
   end of a blocking call; with a launch/poll split, the line is written when the outcome is
   known, not when the launch happens.
-- `delegate`, `routing-mode` and the README all describe a blocking call that returns a
-  result. They change with it.
+- `delegate` and the README both describe a blocking call that returns a result. They
+  change with it. (`routing-mode` used to be on this list and has since been deleted.)
 
 ## Acceptance criteria
 

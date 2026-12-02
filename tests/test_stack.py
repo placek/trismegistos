@@ -46,9 +46,9 @@ ESCALATE = {"workdir_roots": ["/srv/data/projects"], "max_turns": 15, "max_turns
             "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380}
 
 
-def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None):
+def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None, local=None):
     return stack.problems(stack.parse(presets), config, port,
-                          ESCALATE if escalate is None else escalate)
+                          ESCALATE if escalate is None else escalate, local=local)
 
 
 def edited(**paths):
@@ -66,7 +66,10 @@ def edited(**paths):
 def test_the_repo_itself_is_consistent():
     presets = stack.parse((ROOT / "llama" / "presets.ini").read_text())
     config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
-    assert stack.problems(presets, config, effort_port()) == []
+    # The repo's own plugins/ tree too: `make install` links these namespaces into the
+    # Hermes home, so a directory here that cannot load is one the agent tries to load.
+    local = stack.local_plugins(ROOT / "plugins")
+    assert stack.problems(presets, config, effort_port(), local=local) == []
 
 
 def test_there_is_exactly_one_preset():
@@ -152,6 +155,72 @@ def test_a_required_plugin_missing_from_enabled_is_reported():
     # Dropping just one is still caught.
     [one] = check(config=edited(**{"plugins": {"enabled": ["trismegistos/graft"]}}))
     assert "trismegistos/escalate" in one
+
+
+def test_a_top_level_plugin_is_not_mistaken_for_a_namespace(tmp_path):
+    """The installed tree is mixed: `hermes plugins install` writes a plugin at the top.
+
+    $HERMES_HOME/plugins/ holds mnemosyne as a plugin directly beside the trismegistos/
+    and web/ namespace links. Descending into it would report its own subdirectories as
+    plugins that cannot load -- a failure on `make check` with nothing wrong.
+    """
+    root = tmp_path / "plugins"
+    (root / "mnemosyne" / "src").mkdir(parents=True)
+    (root / "mnemosyne" / "plugin.yaml").write_text("name: mnemosyne\n")
+    (root / "trismegistos" / "graft").mkdir(parents=True)
+    (root / "trismegistos" / "graft" / "plugin.yaml").write_text("name: graft\n")
+
+    assert stack.local_plugins(root) == {"mnemosyne": True, "trismegistos/graft": True}
+
+
+def test_an_empty_top_level_directory_is_an_orphan_not_a_namespace(tmp_path):
+    """A half-deleted top-level plugin leaves exactly this: a directory and nothing in it.
+
+    It is the probe's shape one level up, where a catalog install lives. Reading it as an
+    empty namespace would report nothing at all, which is how the first one went unnoticed.
+    """
+    root = tmp_path / "plugins"
+    (root / "mnemosyne" / "__pycache__").mkdir(parents=True)
+
+    assert stack.local_plugins(root) == {"mnemosyne": False}
+
+
+def test_a_plugin_directory_without_a_manifest_is_reported():
+    """Discovery is iterdir(), so a leftover directory is offered to the loader as a plugin.
+
+    Deleting a plugin's modules and leaving its __pycache__ behind is the shape this
+    catches: nothing on either side of the old rule looked at what is actually on disk.
+    """
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True,
+             "trismegistos/probe": False}
+    [msg] = check(local=local)
+    assert "trismegistos/probe" in msg
+    assert "plugin.yaml" in msg
+
+
+def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
+    """The mirror of the required-plugins rule, which only ever looked one way.
+
+    Scoped to this repo's own namespace: `web/` is shared with the plugins Hermes
+    bundles, so an enabled `web/tavily` is not this repo's to account for.
+    """
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
+    enabled = ["trismegistos/escalate", "trismegistos/graft", "trismegistos/probe"]
+    [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}), local=local)
+    assert "trismegistos/probe" in msg
+    assert "plugins.enabled" in msg
+
+
+def test_an_enabled_plugin_outside_our_namespace_is_not_our_business():
+    """Hermes bundles web/tavily and installs mnemosyne into the home; neither is here."""
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
+    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/graft", "web/tavily"]
+    assert check(config=edited(**{"plugins": {"enabled": enabled}}), local=local) == []
+
+
+def test_the_disk_rules_are_skipped_when_the_caller_has_no_plugins_dir():
+    """check.py runs against the install, where the namespaces may be links or absent."""
+    assert check(local=None) == []
 
 
 def test_delegate_must_stay_auto_loaded():
@@ -309,3 +378,65 @@ def test_the_desktop_target_hands_electron_its_libraries():
     makefile = (ROOT / "Makefile").read_text()
     for placeholder in ("@ELECTRON_LIBS@", "@ELECTRON_SCHEMAS@"):
         assert f"s|{placeholder}|" in makefile, f"the wrapper rule must substitute {placeholder}"
+
+
+def test_the_menu_entry_launches_through_the_wrapper():
+    """A launcher launch has to reach the wrapper, and the file has to survive Hermes.
+
+    `hermes desktop` rewrites the two entries it owns on every launch — its app id
+    (com.nousresearch.hermes.desktop) and the hermes.desktop alias kept for old taskbar
+    pins — so any Exec edited into those is gone by the next start, and both point at a
+    bare hermes that gets neither the Electron libraries nor this profile. Ours is a third
+    file name, and it has to stay a third file name.
+    """
+    template = (ROOT / "menu" / "trismegistos.desktop.in").read_text()
+    body = [ln for ln in template.splitlines() if not ln.lstrip().startswith("#")]
+    keys = dict(ln.split("=", 1) for ln in body if "=" in ln)
+
+    assert keys.get("Exec") == "@WRAPPER@ desktop", \
+        "Exec must go through the wrapper: a bare hermes gets no libraries and no HERMES_HOME"
+    # A launcher silently ignores an entry missing any of these, which looks exactly like
+    # the menu item not existing at all.
+    assert body[0] == "[Desktop Entry]", "the group header must be the first non-comment line"
+    for key in ("Type", "Name", "Icon", "Terminal", "Categories"):
+        assert keys.get(key), f"{key}= is required for the entry to show up and launch"
+    assert keys["Type"] == "Application"
+
+    makefile = (ROOT / "Makefile").read_text()
+    for placeholder in re.findall(r"@[A-Z_]+@", template):
+        assert f"s|{placeholder}|" in makefile, f"the menu rule must substitute {placeholder}"
+
+    # The installed file name, and the two Hermes claims it must not collide with.
+    menu = re.search(r"^MENU\s+:= .*/(\S+)$", makefile, re.M)
+    assert menu, "the Makefile must name the installed entry in MENU"
+    assert menu.group(1) not in ("com.nousresearch.hermes.desktop", "hermes.desktop"), \
+        "that name is rewritten by `hermes desktop` on every launch"
+
+    # Installed with everything else, and removed again — a stale Exec in the launcher
+    # outlives `make uninstall` otherwise, pointing at a wrapper that is gone.
+    assert re.search(r"^install:.*\bmenu\b", makefile, re.M), "`install` must build the menu entry"
+    assert re.search(r"^\trm -f .*\$\(MENU\)", makefile, re.M), "`uninstall` must remove it"
+    assert re.search(r"^\.PHONY:(?:.*\\\n)*.*\bmenu\b", makefile, re.M), "`menu` must be .PHONY"
+
+
+def skill_index() -> set:
+    """The names in the README's skill index table, which is the only list of them."""
+    readme = (ROOT / "README.md").read_text()
+    section = readme[readme.index("### Skill index"):readme.index("## Troubleshooting")]
+    names = set()
+    for row in re.findall(r"^\| `([^|]+?)` \|", section, re.M):
+        names.update(n.strip(" `") for n in row.split("`, `"))
+    return names
+
+
+def test_the_readme_skill_index_matches_the_skills_on_disk():
+    """The index is the only place a skill is advertised, and nothing else checks it.
+
+    It drifted both ways at once: `routing-mode` outlived its deletion by a commit, and a
+    skill added without a row is one nobody is told about. Discovery is per-directory, so
+    the top-level directories under skills/ are the list.
+    """
+    on_disk = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    listed = skill_index()
+    assert sorted(listed - on_disk) == [], "listed in the README, not in skills/"
+    assert sorted(on_disk - listed) == [], "in skills/, missing a README row"

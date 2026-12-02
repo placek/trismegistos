@@ -46,6 +46,7 @@ STATE       ?= $(HOME)/.local/state/trismegistos
 HERMES_HOME ?= $(STATE)/home
 BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
+MENU_DIR    ?= $(HOME)/.local/share/applications
 MODELS      ?= /srv/data/models
 # The projects tree, and the one directory the sandbox container can see. Must agree
 # with terminal.docker_volumes in config.yaml and with workdir_roots in both plugins
@@ -118,6 +119,7 @@ LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 UNITS         := trismegistos-llama.service trismegistos-effort.service
 WRAPPER       := $(BIN_DIR)/trismegistos
+MENU          := $(MENU_DIR)/trismegistos.desktop
 
 # check.py needs two URLs: config.yaml names only the shim, so the router has to be
 # reached some other way.
@@ -130,7 +132,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run \
         install enable disable restart bump pin-llama uninstall \
-        hermes profile defuddle graft sandbox llama effort wrapper
+        hermes profile defuddle graft sandbox llama effort wrapper menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -234,7 +236,7 @@ desktop: $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes profile defuddle graft sandbox llama model effort wrapper
+install: hermes profile defuddle graft sandbox llama model effort wrapper menu
 	@echo "installed. next: make enable && make check"
 
 enable:
@@ -260,7 +262,7 @@ pin-llama:
 # and memories) survives unless PURGE=1.
 uninstall:
 	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
+	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(MENU) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
 	@# $(HERMES_HOME)/plugins itself is left alone: catalog-installed plugins are
 	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
 	systemctl --user daemon-reload
@@ -288,7 +290,7 @@ $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh
 # checkout changes the live agent (AGENTS.md says what takes effect when).
 profile: $(PROFILE_LINKS) $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
 
-$(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR):
+$(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 	mkdir -p $@
 
 $(HERMES_HOME)/%: profile/% | $(HERMES_HOME)
@@ -414,3 +416,20 @@ $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
 	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
 	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
 	chmod +x $@
+
+
+# The menu item, so the desktop app can be started from the launcher and not only from a
+# shell. Exec names the wrapper, which is the whole point: the entry Hermes installs for
+# itself calls a bare hermes and so gets neither the Electron libraries nor this profile.
+#
+# $(WRAPPER) is order-only: the entry must not point at a launcher that is not there, but a
+# re-generated wrapper does not change a byte of this file and need not rewrite it.
+#
+# No `update-desktop-database` afterwards: that builds mimeinfo.cache, which is consulted
+# when opening a file by type, and this entry registers no MimeType. Launchers read the
+# directory itself. The themed Icon=hermes resolves through the hicolor copy `hermes
+# desktop` puts there; without it the item still launches, just with a generic icon.
+menu: $(MENU)
+
+$(MENU): menu/trismegistos.desktop.in Makefile | $(MENU_DIR) $(WRAPPER)
+	sed -e 's|@WRAPPER@|$(WRAPPER)|g' $< > $@
