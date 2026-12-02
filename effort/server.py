@@ -31,6 +31,7 @@ quietly doing less; the check at import time is deliberate.
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import sys
@@ -84,6 +85,38 @@ def effort_for(body: dict) -> tuple[str, str]:
     if MODE != "auto":
         return MODE, "fixed"
     return judge().effort(body.get("messages") or [])
+
+
+# Must match effort/laya_judge.TAIL_CHARS: the turn key is the sha256 of the last user
+# turn's tail, and the ledger (escalate/outcomes.turn_key) joins on it, so both sides
+# must normalize identically or the join silently finds nothing.
+_TURN_TAIL = 3000
+
+
+def _last_user_turn(messages: list) -> str:
+    """The last user turn, normalized the way laya_judge.state() does -- WITHOUT building
+    the Router. The fixed effort modes have no Laya, but every request still needs a turn
+    key to be joined to, so this must not depend on the judge (and must not import it,
+    which is what keeps the fixed modes stdlib-only)."""
+    for message in reversed(messages or []):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if isinstance(content, str):
+            text = content
+        elif isinstance(content, list):   # the content-parts shape
+            text = "\n".join(p.get("text", "") for p in content if isinstance(p, dict))
+        else:
+            continue
+        if text.strip():
+            return text.strip()[-_TURN_TAIL:]
+    return ""
+
+
+def turn_key(messages: list) -> str:
+    """The join key the ledger row carries for this turn (escalate/outcomes.turn_key)."""
+    turn = _last_user_turn(messages)
+    return hashlib.sha256(turn.encode("utf-8")).hexdigest()[:16] if turn else ""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -212,7 +245,10 @@ class Handler(BaseHTTPRequestHandler):
         kwargs["reasoning_effort"] = effort
         body["chat_template_kwargs"] = kwargs
         self._effort = effort
-        sys.stderr.write(f"effort={effort} ({why})\n")
+        # The turn key makes this line joinable to the outcome ledger: without it the
+        # decision here is a rate, not a fact we can read off per attempt.
+        tkey = turn_key(body.get("messages") or [])
+        sys.stderr.write(f"effort={effort} turn={tkey} ({why})\n")
         self._forward(json.dumps(body).encode())
 
 

@@ -1,8 +1,25 @@
+import importlib.util
 import json
+from pathlib import Path
 
 import pytest
 
 from escalate import outcomes, tool
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load(name, relpath):
+    """Import a module from a path not on sys.path (the shim), without polluting
+    sys.path. Runs the module top-level, which is stdlib-only and side-effect-free
+    at import time (no server, no torch)."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+shim = _load("effort_server_for_test", "effort/server.py")
 
 
 @pytest.fixture
@@ -84,3 +101,21 @@ def test_record_outcome_registers_into_coding():
     names = {t["name"]: t for t in ctx.tools}
     assert names["record_outcome"]["toolset"] == "coding"
     assert "turn" in names["record_outcome"]["schema"]["parameters"]["required"]
+
+
+# -- the join key: the shim's turn id must equal the ledger's, for the same turn ------
+
+def test_turn_key_matches_the_shim():
+    messages = [
+        {"role": "user", "content": "Fix the failing test in tests/test_x.py"},
+        {"role": "assistant", "content": "On it."},
+        {"role": "user", "content": "Now also add a regression test."},
+    ]
+    last_user = "Now also add a regression test."
+    assert shim.turn_key(messages) == outcomes.turn_key(last_user)
+    assert len(shim.turn_key(messages)) == 16
+
+
+def test_turn_key_trims_to_the_tail_like_the_judge():
+    long_turn = "x" * 5000                       # over the 3000-char tail the judge trims to
+    assert shim.turn_key([{"role": "user", "content": long_turn}]) == outcomes.turn_key(long_turn)
