@@ -198,6 +198,44 @@ def _sandbox_checkers(image: str) -> None:
         ok(f"sandbox checkers: {', '.join(SANDBOX_CHECKERS)}")
 
 
+# The ticket's live-walk question, pinned: when the TUI dispatches a plugin tool (on a
+# worker thread), does its approval reach a human? The wiring has no set_approval_callback
+# call — it is the HERMES_GATEWAY_SESSION latch plus the per-session notify callback
+# (_wire_session_agent). If either side breaks, request_tool_approval fails closed and the
+# user is never asked; the escalate plugin's gate would then block every escalation.
+def check_tui_gate() -> None:
+    """Replay the TUI approval wiring in-process against a fake client transport.
+
+    Offline-safe: no router, no shim, no network — it imports the pinned tui_gateway and
+    drives one plugin-tool approval through the live session wiring.
+    """
+    print("tui gate (the approval wiring a plugin-tool escalation takes to a human)")
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
+    import tui_gate_scenario
+
+    try:
+        outcome = tui_gate_scenario.run()
+    except tui_gate_scenario.Unavailable as exc:
+        fail(f"pinned Hermes not importable: {exc}")
+        return
+    frames = [f for f in outcome["frames"] if f.get("method") == "approval"]
+    if not frames:
+        fail("the TUI client received no approval frame: the gateway did not route the "
+             "plugin-tool approval to a human (it would fail closed)")
+        return
+    params = frames[0].get("params", {})
+    if (params.get("session_id") != tui_gate_scenario.SID
+            or params.get("pattern_key") != f"plugin_rule:{tui_gate_scenario.RULE}"):
+        fail(f"the approval frame is not the probe's "
+             f"({params.get('session_id')!r}, {params.get('pattern_key')!r})")
+        return
+    result = outcome["result"]
+    if not isinstance(result, dict) or result.get("approved") is not True:
+        fail(f"the gate did not resolve with the client's 'allow once': {result!r}")
+        return
+    ok("plugin-tool approval reached the TUI client and resolved with the client's choice")
+
+
 def check_claude() -> None:
     """The escalation rung: the binary, the subscription login, and the lockout.
 
@@ -410,6 +448,7 @@ def main() -> int:
     check_profile()
     check_plugins()
     check_tools()
+    check_tui_gate()
     check_claude()
     if not args.offline:
         check_llama()
