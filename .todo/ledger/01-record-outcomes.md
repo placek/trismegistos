@@ -1,7 +1,24 @@
 # 01: Record outcomes, so the two thresholds stop being guesses
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: none
+
+## Progress
+
+- 2026-12-02: built (option 1, as chosen). `record_outcome` tool in the escalate
+  plugin appends one row per delegated attempt to
+  `$HERMES_HOME/escalation/outcomes.jsonl` (append-only, like decisions.jsonl);
+  the effort shim now logs a `turn_key` per turn so a row joins to the effort
+  decision, and `session_id` joins to the escalation decision. `make report`
+  (scripts/report.py + report.analyze) prints, per threshold, the decisions
+  above/below and the pass rate in each bucket, counts misses (decisions with
+  no outcome row), exits 0 on an empty ledger, and prints n/a — not a zero —
+  for an empty bucket. A coding_instructions rule tells the orchestrator to
+  call the tool after every check; the misses are the visible cost. All
+  acceptance criteria are code-complete and covered by tests/test_ledger.py
+  (fixture rows, no Hermes). **Outstanding: a live `make report` on the host
+  (real $HERMES_HOME, currently empty — verifies the driver's empty path) and
+  a new session for the plugin tool to be live.**
 
 ## Where it stands now
 
