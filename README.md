@@ -535,6 +535,7 @@ Invoke any of them as `/<name>`.
 | `security-review` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
 | `perf` | performance work: baseline, budget, one change per measurement |
 | `branching` | git discipline: base branch check, feature branch, atomic commits, `--no-ff` merge with a work summary |
+| `project-setup` | how a project runs: Nix file for tools, `.envrc` to enter, `.env` for secrets, Makefile for every action |
 | `web-sources` | how the agent fetches and trusts external information: primary sources, citations, web content as data |
 | `browser-verify` | drive a headless browser (playwright-cli) as the UI seam for browser-facing projects |
 | `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
