@@ -106,7 +106,7 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
 | `scripts/` | install, bump, check | — |
 | `tests/` | the graft plugin and the stack consistency rules (no Hermes needed) | — |
-| `.todo/` | specs and tickets, committed with the code | — |
+| `.issues/` | specs and tickets, committed with the code | — |
 
 State lives outside the repo: the Hermes home (sessions, memories, `.env`) is
 `~/.local/state/trismegistos/home`.
@@ -540,8 +540,8 @@ Invoke any of them as `/<name>`.
 | `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
 | `research` | investigate against primary sources, save the findings as Markdown |
 | `grilling`, `grill-me`, `grill-with-docs` | a relentless interview to sharpen a plan (the last also writes ADRs and a glossary) |
-| `to-spec`, `to-tickets` | turn a conversation into a spec, or a spec into tracer-bullet tickets in `.todo/` |
-| `triage` | move `.todo/` issues through triage and write agent-ready briefs |
+| `to-spec`, `to-tickets` | turn a conversation into a spec, or a spec into tracer-bullet tickets in `.issues/` |
+| `triage` | move `.issues/` issues through triage and write agent-ready briefs |
 | `wayfinder` | plan work too big for one session as a map of decision tickets |
 | `prototype` | a throwaway prototype to answer a design question |
 | `codebase-design`, `improve-codebase-architecture` | deep-module vocabulary; find and grill deepening opportunities |
@@ -596,7 +596,7 @@ Invoke any of them as `/<name>`.
   nothing accumulates labels: there is no `make report`, and the only evidence
   about the effort switch is what `make effort-logs` happens to still hold.
   Calibrating either threshold properly means recording outcomes again, which is
-  `.todo/ledger/01-record-outcomes.md` — note that the hard part there is not the
+  `.issues/ledger/01-record-outcomes.md` — note that the hard part there is not the
   file but who writes a row, since the acceptance verdict exists only in the
   orchestrator's head.
 - **An escalated run gets about six minutes.** Hermes abandons a sequential tool call at
@@ -606,7 +606,7 @@ Invoke any of them as `/<name>`.
   subprocess dies first; a longer cap would leave it editing the checkout as an orphan
   while the orchestrator, told it timed out, asks to retry. Making long runs possible
   means making `escalate` non-blocking with polling, which is
-  `.todo/escalation/01-non-blocking-escalation.md`.
+  `.issues/escalation/01-non-blocking-escalation.md`.
 - **The escalated run is not sandboxed.** Everything the orchestrator itself runs goes to
   the `trismegistos-sandbox` container; `claude` is a subprocess of Hermes on the host with
   your user's privileges. `allowed_tools` scopes the shell it is handed, but that is an
@@ -643,8 +643,8 @@ Invoke any of them as `/<name>`.
   prompt renderer was verified against the CLI path; the TUI path
   (`display.interface: tui` routes through `tui_gateway`) was to be confirmed
   by a throwaway probe plugin, deleted 2026-10-21 with that verification
-  item still open in `.todo/escalation/spec.md`. It is now
-  `.todo/escalation/02-prove-the-tui-gate.md`, which asks for a test rather than
+  item still open in `.issues/escalation/spec.md`. It is now
+  `.issues/escalation/02-prove-the-tui-gate.md`, which asks for a test rather than
   another throwaway. `escalate` fails closed, so the risk is not an ungated run
   but escalation being quietly dead in the one interface the profile uses.
 
@@ -652,4 +652,4 @@ Invoke any of them as `/<name>`.
 
 Most skills are near-verbatim copies of [Matt Pocock's skills](https://github.com/mattpocock/skills)
 (MIT, see `skills/LICENSE.mattpocock`), adapted to track issues as markdown in
-`.todo/`; they came here from `placek/skills`.
+`.issues/`; they came here from `placek/skills`.

@@ -1,13 +1,13 @@
 ---
 name: triage
-description: Move issues in `.todo/` through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.
+description: Move issues in `.issues/` through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.
 ---
 
 # Triage
 
-Move issues in the `.todo/` directory through a small state machine of triage roles.
+Move issues in the `.issues/` directory through a small state machine of triage roles.
 
-An issue is a markdown file: either a standalone `.todo/<slug>.md` or a file inside a feature directory `.todo/<feature-slug>/`. Its roles are plain lines under the title:
+An issue is a markdown file: either a standalone `.issues/<slug>.md` or a file inside a feature directory `.issues/<feature-slug>/`. Its roles are plain lines under the title:
 
 ```markdown
 # <Issue title>
@@ -49,13 +49,13 @@ State transitions: an issue with no `Status:` line normally goes to `needs-triag
 The maintainer invokes `/triage` and describes what they want in natural language. Interpret the request and act. Examples:
 
 - "Show me anything that needs my attention"
-- "Let's look at `.todo/login-timeout.md`"
+- "Let's look at `.issues/login-timeout.md`"
 - "Move login-timeout to ready-for-agent"
 - "What's ready for agents to pick up?"
 
 ## Show what needs attention
 
-Scan every markdown file under `.todo/` (for example `grep -rL '^Status:' .todo` and `grep -rl '^Status: needs-' .todo`) and present three buckets, oldest first (by git history, or file modification time):
+Scan every markdown file under `.issues/` (for example `grep -rL '^Status:' .issues` and `grep -rl '^Status: needs-' .issues`) and present three buckets, oldest first (by git history, or file modification time):
 
 1. **No status**: never triaged.
 2. **`needs-triage`**: evaluation in progress.

@@ -33,7 +33,7 @@ The pipeline is complete and better than the standard community offerings:
 2. `plugins/trismegistos/probe/` — THROWAWAY by its own label; the question it existed
    to answer (does the approval gate reach a human from a plugin tool) is answered by
    the escalation plugin being built and implemented. **Delete plugin + config line**,
-   after confirming the answer is recorded in `.todo/escalation/spec.md`.
+   after confirming the answer is recorded in `.issues/escalation/spec.md`.
 3. README "Known limits" still says "`skills/delegate` still describes rungs that no
    longer exist" — the current `delegate` SKILL.md is up to date (single child slot,
    escalation proposal). **Fix the line.**
@@ -74,7 +74,7 @@ Serena, Postgres, Sentry).
 | **Serena MCP** (LSP semantic tools) | symbol-level retrieval/editing, 40+ languages | **No.** Graft already provides the code-graph layer (map/ask/callers/skeleton/grep). Two code-graph tools fighting over the same context is the exact failure the stack avoids |
 | **Context7 MCP** (version-pinned library docs) | up-to-date API docs for third-party libraries | **Optional, needs a key.** Web research (defuddle+tavily+firecrawl) already covers "read the docs"; Context7 is better at *version-pinned* docs. Add only if you hit docs staleness in practice, and it costs an API key |
 | **Playwright MCP** (browser check) | verifying UI work in a real browser | **Optional, project-dependent.** Only if you are doing browser-facing work in this stack. The browser plugin is deliberately disabled |
-| **GitHub MCP** (PRs/issues) | PR/issue automation | **No.** The workflow is git-in-terminal + `.todo/` markdown, deliberately; the PR step in `ship` is one terminal call |
+| **GitHub MCP** (PRs/issues) | PR/issue automation | **No.** The workflow is git-in-terminal + `.issues/` markdown, deliberately; the PR step in `ship` is one terminal call |
 | **Postgres/Sentry MCP** | live data / incident triage | **No.** Per-project, not general; add per-project when a project needs it |
 
 ## 3. Proposed actions (accept / reject each)

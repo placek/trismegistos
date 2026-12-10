@@ -50,8 +50,8 @@ Before going further, confirm the fixed point resolves (`git rev-parse <fixed-po
 Look for the originating spec, in this order:
 
 1. A path the user passed as an argument.
-2. `.todo/` files referenced in the commit messages or touched by the diff (a `spec.md` and its numbered tickets).
-3. A spec under `.todo/<feature-slug>/` (or `docs/`, `specs/`) matching the branch name or feature.
+2. `.issues/` files referenced in the commit messages or touched by the diff (a `spec.md` and its numbered tickets).
+3. A spec under `.issues/<feature-slug>/` (or `docs/`, `specs/`) matching the branch name or feature.
 4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources

@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Run a feature end to end through the other skills: grill the idea, spec and ticket it, write failing acceptance tests, implement outside-in, verify, document, report. Resumes from `.todo/<feature>/` when re-run."
+description: "Run a feature end to end through the other skills: grill the idea, spec and ticket it, write failing acceptance tests, implement outside-in, verify, document, report. Resumes from `.issues/<feature>/` when re-run."
 ---
 
 # Ship
@@ -16,7 +16,7 @@ Three gates stop for the user: after **vision** (shared understanding), after **
 
 ## State and resume
 
-Everything lives in `.todo/<feature-slug>/`, next to the `spec.md` and tickets the other skills write. Ship keeps its own section at the bottom of `spec.md`:
+Everything lives in `.issues/<feature-slug>/`, next to the `spec.md` and tickets the other skills write. Ship keeps its own section at the bottom of `spec.md`:
 
 ```markdown
 ## Ship
@@ -35,7 +35,7 @@ Branch: feature/<slug>
 Ruling: ...
 ```
 
-On invocation, resolve the feature slug from the argument (or ask for one line describing the work and derive it). If `.todo/<slug>/spec.md` exists, read its `## Ship` section and resume at the first unchecked stage; do not redo checked stages. If it does not exist, start at vision. Announce where you are: "Resuming `invoice-payments` at implement, 2 of 4 tickets done."
+On invocation, resolve the feature slug from the argument (or ask for one line describing the work and derive it). If `.issues/<slug>/spec.md` exists, read its `## Ship` section and resume at the first unchecked stage; do not redo checked stages. If it does not exist, start at vision. Announce where you are: "Resuming `invoice-payments` at implement, 2 of 4 tickets done."
 
 Before touching code, make sure you are on `feature/<slug>` (create it from the current branch if needed). Never implement on `main`/`master`.
 
@@ -56,9 +56,9 @@ Tick `vision`.
 
 ### 2. Plan
 
-Load the `to-spec` skill (`skill_view`): synthesise the conversation into `.todo/<slug>/spec.md`. Then load `to-tickets`: break it into tracer-bullet tickets with `Blocked by:` edges. `to-tickets` already quizzes the user on the breakdown; their approval of it is the **second gate**. For a small change, write one ticket by hand from the `to-tickets` template and skip the quiz.
+Load the `to-spec` skill (`skill_view`): synthesise the conversation into `.issues/<slug>/spec.md`. Then load `to-tickets`: break it into tracer-bullet tickets with `Blocked by:` edges. `to-tickets` already quizzes the user on the breakdown; their approval of it is the **second gate**. For a small change, write one ticket by hand from the `to-tickets` template and skip the quiz.
 
-Append the `## Ship` section to `spec.md`, tick `plan` with the ticket count, commit `.todo/` on the branch.
+Append the `## Ship` section to `spec.md`, tick `plan` with the ticket count, commit `.issues/` on the branch.
 
 ### 3. Acceptance
 
@@ -112,7 +112,7 @@ Tick `document`.
 
 ### 7. Report
 
-Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.todo/<slug>/report.md`. If the run stopped short (a spike, a blocker), write a progress report instead.
+Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.issues/<slug>/report.md`. If the run stopped short (a spike, a blocker), write a progress report instead.
 
 Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
 
@@ -121,7 +121,7 @@ Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
 Run the full checks once more on the final tree (evidence, again). Then present exactly this and wait:
 
 ```
-Shipped <feature> on feature/<slug>: N commits, all checks green, report at .todo/<slug>/report.md.
+Shipped <feature> on feature/<slug>: N commits, all checks green, report at .issues/<slug>/report.md.
 
 1. Merge into <base> locally
 2. Push and open a pull request

@@ -22,7 +22,7 @@ fit and producing a half-change.
 
 ## 1. The artefact is a ticket
 
-One `.todo/` ticket per child, written to `/to-tickets`' standard. The child has none of
+One `.issues/` ticket per child, written to `/to-tickets`' standard. The child has none of
 this conversation, so the ticket carries everything: what to build, the exact acceptance
 command, what is out of scope. Hand it the ticket's path and nothing else.
 

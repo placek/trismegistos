@@ -17,7 +17,7 @@ screenshots, no vision model.
 The sandbox ships without a browser, on purpose. When the first
 browser-facing project lands:
 
-1. Open a ticket for it (`.todo/`): add a headless Chromium to
+1. Open a ticket for it (`.issues/`): add a headless Chromium to
    `sandbox/Dockerfile` plus `playwright-cli`, rebuild with `make install`,
    verify with `make check`.
 2. Until that ticket is done, browser verification is **not possible**, and a

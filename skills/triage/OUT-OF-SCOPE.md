@@ -48,8 +48,8 @@ interface ThemeConfig {
 
 ## Prior requests
 
-- `.todo/dark-mode.md`: "Add dark mode support"
-- `.todo/night-theme.md`: "Night theme for accessibility"
+- `.issues/dark-mode.md`: "Add dark mode support"
+- `.issues/night-theme.md`: "Night theme for accessibility"
 ```
 
 ### Naming the file

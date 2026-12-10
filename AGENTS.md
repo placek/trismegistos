@@ -83,6 +83,6 @@ disagrees with its directory, or invalid frontmatter YAML.
 
 ## Conventions
 
-Issues are markdown in `.todo/`, committed with the code; finishing one changes
+Issues are markdown in `.issues/`, committed with the code; finishing one changes
 its `Status:` line rather than deleting the file. Commits use an imperative
 subject and a body explaining why, not what.

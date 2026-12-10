@@ -1,11 +1,11 @@
 ---
 name: to-spec
-description: "Turn the current conversation into a spec and save it to `.todo/`: no interview, just synthesis of what you've already discussed."
+description: "Turn the current conversation into a spec and save it to `.issues/`: no interview, just synthesis of what you've already discussed."
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 
-Issues live as markdown files in `.todo/` at the repo root (create it if missing). The spec goes to `.todo/<feature-slug>/spec.md`.
+Issues live as markdown files in `.issues/` at the repo root (create it if missing). The spec goes to `.issues/<feature-slug>/spec.md`.
 
 ## Process
 
@@ -15,7 +15,7 @@ Issues live as markdown files in `.todo/` at the repo root (create it if missing
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below and save it to `.todo/<feature-slug>/spec.md`. Put a `Status: ready-for-agent` line under the title - no need for additional triage.
+3. Write the spec using the template below and save it to `.issues/<feature-slug>/spec.md`. Put a `Status: ready-for-agent` line under the title - no need for additional triage.
 
 <spec-template>
 

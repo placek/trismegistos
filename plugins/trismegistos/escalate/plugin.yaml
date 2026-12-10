@@ -1,6 +1,6 @@
 name: trismegistos-escalate
 version: 0.1.0
-description: "Hands a .todo/ ticket a local attempt already failed to Claude Code on the Max subscription, headlessly, after Laya advises and the user confirms. Strips ANTHROPIC_* so the run uses the subscription rather than metered billing, records a limit lockout, and logs every decision. Settings live in escalate.yaml beside config.yaml."
+description: "Hands a .issues/ ticket a local attempt already failed to Claude Code on the Max subscription, headlessly, after Laya advises and the user confirms. Strips ANTHROPIC_* so the run uses the subscription rather than metered billing, records a limit lockout, and logs every decision. Settings live in escalate.yaml beside config.yaml."
 author: placek
 license: MIT
 kind: standalone
