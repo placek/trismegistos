@@ -5,7 +5,7 @@ description: Keep a repo's docs/ navigable for humans and LLMs: state, decisions
 
 # Docs
 
-Maintain `docs/` as a small knowledge base where a developer or an LLM can answer "where is X?" in one hop. The skill is about discipline: each kind of knowledge has exactly one home and one update rule. Documentation changes ship in the same commit as the code they describe.
+Maintain `docs/` as a small knowledge base where a developer or an LLM can answer "where is X?" in one hop. The skill is about discipline: each kind of knowledge has exactly one home and one update rule. Documentation changes ship on the same branch as the code they describe, as `docs: …` commits (see Git rules).
 
 All documentation is written in **English**. Talk to the user in the language they use.
 
@@ -18,7 +18,7 @@ docs/
   state/          # CURRENT truth, overwritten in place
     overview.md   #   scope, stack, how to run locally
     architecture.md
-    status.md     #   in progress / next / blocked (the only task list; no external tracker)
+    status.md     #   in progress / next / blocked: one line per item, each linking its `.issues/` ticket
   decisions/      # ADRs: NNNN-short-title.md, never rewritten, only superseded
   log/            # append-only journal of significant work: YYYY-MM-DD-slug.md
   findings/       # discoveries and gotchas: slug.md
@@ -39,7 +39,8 @@ Add files under `state/` when a topic outgrows one file. Do not add new top-leve
 6. **Two readers.** The first paragraph of every file is a standalone summary. Front matter, kebab-case names, descriptive titles and relative links make files greppable.
 7. **Record the why, not the diff.** Git holds the diff. Docs hold intent, outcomes, surprises and rejected alternatives.
 8. **Nothing sensitive, ever.** No credentials, keys, tokens, hostnames, IP addresses, internal URLs, customer data or personal data. Use placeholders such as `<db-host>` and point to where secrets are kept ("see the team password manager"). Environment variable names are fine, values are not. If you meet sensitive data in existing notes, do not copy it; tell the user.
-9. **Docs travel with code.** A change and the documentation of that change land in the same commit (see Git rules).
+9. **Docs travel with code.** A change and the documentation of that change land on the same branch and merge together (see Git rules).
+10. **One home for tasks.** Tickets and specs live in `.issues/`; `state/status.md` only indexes them and holds no task text of its own.
 
 ## Front matter (all files under docs/)
 
@@ -77,7 +78,7 @@ Read `docs/INDEX.md`, then `docs/state/status.md`. Search `decisions/`, `finding
 
 ### C. Close a task (the main loop)
 
-Run this automatically when significant work is finished or a work session ends, **before the work is committed**, so that docs and code land in one commit. Do not wait to be asked.
+Run this automatically when significant work is finished or a work session ends, **before the branch is merged**, so that docs and code merge together. Do not wait to be asked.
 
 **Significant** means at least one of: change of architecture or behavior; bug with a non-obvious root cause; configuration or infrastructure change; research or spike; non-obvious behavior discovered inside a feature; an unexpected turn in implementation assumptions; an environment constraint that forced a different approach. Trivial work (typos, formatting, routine edits) gets no entry.
 
@@ -87,7 +88,7 @@ Route each outcome to its home:
 |---|---|
 | Significant task completed | New `log/YYYY-MM-DD-slug.md`: what and why, how it was verified, areas touched, follow-ups, related commits and links |
 | Project state changed | Edit the relevant `state/*.md` in place, bump `updated` |
-| Work item started, finished or blocked | Edit `state/status.md`: open items only; finished work lives in `log/` |
+| Work item started, finished or blocked | Update the ticket's `Status:` in `.issues/`, then the matching line in `state/status.md`: open items only; finished work lives in `log/` |
 | Surprise, gotcha, discovered behavior, wrong assumption, environment limit | New `findings/slug.md`, or update the existing finding on the same topic |
 | Operational procedure created or changed | `runbooks/` file |
 | Purpose or externally visible behavior changed | `README.md` |
@@ -103,11 +104,11 @@ Then run this self-check on every file you created or changed:
 - [ ] Nothing sensitive (invariant 8)
 - [ ] No existing log entry or accepted ADR body was edited
 
-Leave the docs in the working tree next to the code changes, ready for the same commit.
+Commit the docs as `docs: <what changed>` (see Git rules).
 
 ### D. Decisions (ADRs)
 
-When you notice a choice between real alternatives with lasting consequences, do not decide silently: ask the user in one short question whether it deserves an ADR. If yes, create it from the template, link related docs both ways, update the index. An ADR that reverses an older one sets the old one to `superseded` with `superseded_by`; leave its body untouched. Also create ADRs on explicit request ("record this decision").
+When you notice a choice between real alternatives with lasting consequences, do not decide silently: apply the three-part test in [`domain-modeling/ADR-FORMAT.md`](../domain-modeling/ADR-FORMAT.md) and, if it passes, ask the user in one short question whether to record an ADR. If yes, create it from the template, link related docs both ways, update the index. An ADR that reverses an older one sets the old one to `superseded` with `superseded_by`; leave its body untouched. Also create ADRs on explicit request ("record this decision").
 
 ### E. Audit
 
@@ -138,11 +139,12 @@ Run the checks, then report findings grouped by severity. Apply purely mechanica
 
 ## Git rules
 
-- **Docs and code ship in one commit.** Update docs before committing, never in a follow-up commit. The commit message describes the code change; docs need no separate message.
-- Do not commit on your own initiative. When the user asks for a commit (or the task includes committing), stage the files that belong to the task, code and docs together, and make a single commit. Leave unrelated working-tree changes out. Never push, amend or rewrite history.
-- **Exception:** work with no code change (Init, Migration, Audit fixes) is committed on its own as `docs: <what changed>`, only docs paths, and only when the user asks.
+The `branching` skill owns commits, branches and merges; this section adds only what is specific to docs.
+
+- **Docs get their own atomic commits**, subject `docs: <what changed>`, touching docs paths only. A change that needs docs lands as a code commit followed by its `docs:` commit on the same feature branch, so the merge carries both.
+- Write the docs before the final check and merge, never after the merge as a follow-up.
 - **Traceability:** a log entry cannot contain the hash of the commit that contains it. That commit is the one that adds the file: `git log --diff-filter=A -- docs/log/<file>`. In the entry's `Related` section list hashes of earlier related commits, plus PR and issue links when known; a PR link may be added after the merge.
-- Before committing code, check `git status`: if significant work is staged without docs, write the docs first.
+- Before merging, check `git log` and `git status`: if significant work has no `docs:` commit yet, write the docs first.
 
 ## Templates
 
@@ -201,7 +203,7 @@ Summary in 1-2 sentences.
 ## Areas touched
 ## Follow-ups
 ## Related
-Earlier commits, PR and issue links. This entry ships in the same commit as the change it describes.
+Earlier commits, PR and issue links. This entry ships on the same branch as the change it describes.
 ```
 
 **Finding**
@@ -231,6 +233,7 @@ When to use this, in 1-2 sentences.
 ## Project documentation
 Docs live in `docs/`; start at `docs/INDEX.md` and `docs/state/status.md`.
 - Current state: `docs/state/`; decisions: `docs/decisions/`; history: `docs/log/`; discoveries: `docs/findings/`; operations: `docs/runbooks/`
-- When significant work is finished, use the docs skill to update the docs before committing. Docs and code go in the same commit.
+- When significant work is finished, use the docs skill to update the docs before merging; docs go in their own `docs: …` commits on the same branch as the code.
+- Tasks live in `.issues/`; `docs/state/status.md` indexes them.
 - Never put credentials, hostnames, IPs or customer/personal data in docs.
 ```
