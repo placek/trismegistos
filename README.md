@@ -546,6 +546,7 @@ Invoke any of them as `/<name>`.
 | `prototype` | a throwaway prototype to answer a design question |
 | `codebase-design`, `improve-codebase-architecture` | deep-module vocabulary; find and grill deepening opportunities |
 | `domain-modeling` | sharpen the domain model, `CONTEXT.md` and ADRs |
+| `docs` | keep `docs/` navigable: state, decisions, task log, findings, runbooks, one home per fact |
 | `to-agent`, `to-report`, `to-questionnaire` | a handoff for another agent, a plain-language report, a questionnaire for someone else |
 | `wait-what` | re-pitch a message that did not land |
 | `writing-for-agents` | how to write skills, `AGENTS.md` and other agent-facing documents |
