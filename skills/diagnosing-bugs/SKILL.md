@@ -54,6 +54,13 @@ The goal is not a clean repro but a **higher reproduction rate**. Loop the trigg
 
 Stop and say so explicitly. List what you tried. Ask the user for: (a) access to whatever environment reproduces it, (b) a redacted captured artifact (HAR file, log dump, core dump, screen recording with timestamps), or (c) permission to add temporary production instrumentation. Do **not** proceed to hypothesise without a loop.
 
+Two refinements when the red signal is a CI run you cannot re-run locally (sandbox without Docker/Go/network):
+
+- The failing step's log **is** the captured artifact. Ask for exactly that — which step, which assertion — and name it in the request.
+- While waiting, a **ranked static hypothesis list** is acceptable: each hypothesis grounded in a file:line you actually read, each explicitly labelled unverified. It is a menu for the user to react to (they often know which hypothesis is already ruled out), not a conclusion. Do not fix anything against an unverified ranking.
+
+Compose/service diff pitfall: when a diff swaps a service that was healthcheck-gated (`service_healthy`) for one with only `service_started`, flag the boot race — especially if any dependent resolves a resource **once at process start** (queue URL, config fetch, token) without retry. A one-shot startup resolution racing a slow sibling service is a top candidate for a red that only appears on a fresh/CI stack boot.
+
 ### Completion criterion: a tight loop that goes red
 
 Phase 1 is done when the loop is **tight** and **red-capable**: you can name **one command** (a script path, a test invocation, a curl) that you have **already run at least once** (show the invocation and its output, redacted), and that is:
