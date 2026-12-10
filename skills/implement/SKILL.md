@@ -9,8 +9,8 @@ Work the tickets in order, taking only ones whose `Blocked by:` tickets are all 
 
 Load the `tdd` skill (`skill_view`) and use it where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking regularly, single test files regularly, and the full gate once at the end: the project's `check` target (`project-setup`).
 
 Once done, load the `code-review` skill (`skill_view`) to review the work.
 
-Commit your work (including the updated `.issues/` files) to the current branch.
+Load `branching` (`skill_view`) and commit atomically, one logical change per commit, including the updated `.issues/` files, on the current feature branch.

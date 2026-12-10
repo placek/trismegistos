@@ -73,6 +73,10 @@ Do NOT include specific file paths or code snippets. They may end up being outda
 
 Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
 
+## Security and Data
+
+Load the `security` skill (`skill_view`) and answer, in a few lines: the assets worth taking, the actors and trust boundaries, the data classes touched (secret, personal, internal, public), the top threats, and the control for each. Personal data adds a purpose, a lawful basis and a retention period per field. Write "none: <why>" when the feature touches no data and no boundary.
+
 ## Testing Decisions
 
 A list of testing decisions that were made. Include:
