@@ -438,6 +438,25 @@ A new skill goes in `skills/<name>/SKILL.md` with `name` matching the
 directory; add it to the [skill index](#skill-index). `AGENTS.md` covers the
 discovery traps.
 
+Skills the agent writes for itself go elsewhere: `skills.create_dir` aims
+`skill_manage` at `skills/.curated/`, which is gitignored and stays out of the
+skill index (`skills list` shows them with `.curated` as their category). The
+curator owns their lifecycle — inactivity-triggered at session start, it moves
+one from active to stale (14d) to `skills/.archive/` (30d), and never deletes:
+
+```sh
+trismegistos curator status            # managed vs unmanaged, who is going stale
+trismegistos curator ledger            # every skill mutation, with before/after hashes
+trismegistos curator rollback <id>     # undo one
+```
+
+It only touches skills carrying `created_by: agent` in `skills/.usage.json`, so
+the hand-authored ones above are out of its reach however long nobody loads
+them. Promoting a curated skill into the repo means moving it to
+`skills/<name>/` **and** `trismegistos curator pin <name>` — the marker lives in
+`.usage.json`, not in the path, so without the pin the curator will archive a
+now-tracked directory the moment it goes 30 days unused.
+
 ### Update Hermes, graft or the llama.cpp image
 
 ```sh

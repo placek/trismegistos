@@ -273,6 +273,23 @@ skills:
   external_dirs:
     - bundled-skills
 
+  # Where skill_manage writes a NEW skill. Relative to HERMES_HOME, so it resolves
+  # through the skills symlink and lands in this checkout. Skills the agent writes
+  # itself go to `.curated/` and are gitignored: the curator owns their lifecycle,
+  # and a machine-authored SKILL.md has no business arriving as an untracked diff
+  # in the repo. Hand-authored skills still go to `skills/<name>/` and stay in git.
+  #
+  # Inside the skills root on purpose: curator lifecycle maintenance walks
+  # `$HERMES_HOME/skills` and nothing else (tools/skill_usage._scan_local_skills),
+  # so a create_dir outside it would get new skills written but never aged out.
+  # The leading dot hides it from `ls`, nothing more — the scanner skips a fixed
+  # set of names (`.archive`, `.hub`, `.locks`, ...), not dot-dirs as a class.
+  #
+  # Nesting costs one harmless duplicate: the same SKILL.md is enumerated by the
+  # local tier and again by the create_dir tier, and the second copy resolves as
+  # `shadowed` with no warning because it is byte-for-byte the same file.
+  create_dir: skills/.curated
+
   # Per-project skills at <root>/.hermes/skills/ or <root>/.agents/skills/ load
   # as the highest-precedence tier, but only for roots you `hermes skills trust`.
   project_discovery: true
@@ -302,6 +319,34 @@ skills:
   ledger: true
 
   disabled: []
+
+# Curator — the lifecycle half of the skills above. Inactivity-triggered at session
+# start (there is no cron daemon): it ages skills the agent wrote itself from active
+# to stale to `skills/.archive/`, and never deletes. "Wrote itself" means the
+# `created_by: agent` opt-in flag in `skills/.usage.json`, so the repo's
+# hand-authored skills are out of its reach however long nobody loads them. State and
+# audit trail: `trismegistos curator status`, `curator ledger`, `curator rollback`.
+#
+# Every value below is also the upstream default; they are pinned here so the policy
+# is reviewable in the repo and an upstream default flip does not change it silently.
+curator:
+  enabled: true
+  interval_hours: 168   # at most one run a week
+  min_idle_hours: 2     # and only once the agent has been idle that long
+  stale_after_days: 14
+  archive_after_days: 30
+  # The LLM consolidation fork is the only pass that rewrites skill BODIES in place,
+  # on an aux-model call. Off: the deterministic prune needs no model, and merging
+  # two skills into an umbrella is an editorial decision that goes through
+  # /writing-for-agents. One-off: `trismegistos curator run --consolidate`.
+  consolidate: false
+  # Bundled built-ins never age out (they are not ours to prune), and the archive is
+  # kept forever — `curator purge` is the only thing that deletes, and only by hand.
+  prune_builtins: false
+  archive_ttl_days: 0
+  backup:
+    enabled: true
+    keep: 2
 
 # Memory. mnemosyne is `kind: exclusive`: the plugin below is loaded ONLY while this
 # names it, and it REPLACES the built-in curated memory rather than adding to it, so
@@ -466,7 +511,7 @@ web:
 
 security:
   redact_secrets: true
-_config_version: 51
+_config_version: 56
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false

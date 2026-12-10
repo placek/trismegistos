@@ -8,6 +8,11 @@ skills/.curator_ledger.jsonl
 skills/.archive/
 skills/.curator_backups/
 
+# Skills the agent writes itself (skills.create_dir in profile/config.yaml). The
+# curator ages them stale -> .archive/ on its own; hand-authored skills live in
+# skills/<name>/ and are tracked.
+skills/.curated/
+
 # Bundled skills Hermes syncs in (skills/.bundled_manifest names them). The repo's
 # own skills are hand-authored and tracked; these are machine-synced copies that
 # .no-bundled-skills was meant to keep out, so they stay untracked rather than

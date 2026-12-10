@@ -61,6 +61,14 @@ description wording that decides whether the skill ever fires, and
 Two names to avoid: anything Hermes already owns as a built-in command (that is
 why `handoff` became `to-agent`), and a name already in `skills/`.
 
+That is the hand-authored path. The agent's own skills (`skill_manage`, and the
+background review that writes as `actor: curator` in the ledger) land in
+`skills/.curated/` instead: gitignored, absent from the README index, and aged
+out by the curator. They are curator-managed because `skills/.usage.json` marks
+them `created_by: agent`, not because of where they sit — so a skill promoted
+out of `.curated/` into `skills/<name>/` needs `curator pin <name>` or the
+curator archives it out of the checkout after 30 unused days.
+
 ## Discovery traps
 
 Skill and plugin discovery do **not** behave the same way:
