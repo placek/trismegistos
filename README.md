@@ -532,6 +532,7 @@ Invoke any of them as `/<name>`.
 | `diagnosing-bugs` | the diagnosis loop for hard bugs and performance regressions |
 | `refactor` | behaviour-preserving refactoring in small test-gated steps |
 | `code-review` | review changes since a fixed point against the repo's standards and the spec |
+| `security` | standing security rules: classifying and storing secrets, rotating after exposure, planning security in a spec, personal data and GDPR |
 | `security-review` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
 | `perf` | performance work: baseline, budget, one change per measurement |
 | `branching` | git discipline: base branch check, feature branch, atomic commits, `--no-ff` merge with a work summary |

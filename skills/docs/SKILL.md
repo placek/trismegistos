@@ -38,7 +38,7 @@ Add files under `state/` when a topic outgrows one file. Do not add new top-leve
 5. **Small, single-purpose files.** State files under ~150 lines, log entries under ~60. Split instead of growing.
 6. **Two readers.** The first paragraph of every file is a standalone summary. Front matter, kebab-case names, descriptive titles and relative links make files greppable.
 7. **Record the why, not the diff.** Git holds the diff. Docs hold intent, outcomes, surprises and rejected alternatives.
-8. **Nothing sensitive, ever.** No credentials, keys, tokens, hostnames, IP addresses, internal URLs, customer data or personal data. Use placeholders such as `<db-host>` and point to where secrets are kept ("see the team password manager"). Environment variable names are fine, values are not. If you meet sensitive data in existing notes, do not copy it; tell the user.
+8. **Nothing sensitive, ever.** Docs carry only public-class content as defined in the `security` skill: no secrets, internal hostnames, IP addresses or URLs, customer data or personal data. Use placeholders such as `<db-host>` and point to where secrets are kept ("see the team password manager"). Environment variable names are fine, values are not. If you meet sensitive data in existing notes, do not copy it; tell the user.
 9. **Docs travel with code.** A change and the documentation of that change land on the same branch and merge together (see Git rules).
 10. **One home for tasks.** Tickets and specs live in `.issues/`; `state/status.md` only indexes them and holds no task text of its own.
 

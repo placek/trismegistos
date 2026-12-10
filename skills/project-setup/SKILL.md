@@ -52,10 +52,7 @@ concern.
 - Where the real file lives outside the repo (this stack keeps it in
   `$HERMES_HOME/.env`, copied once from `profile/env.example` and never
   overwritten), the `.gitignore` line still names it and says where it lives.
-- Docs, tickets, commits, logs and reports name variables and never quote
-  values (see `docs`, invariant 8).
-- A secret that reached a commit is a leak: rotate it first, then clean the
-  history with the user's go-ahead.
+- Storage, rotation and exposure rules belong to the `security` skill.
 
 ## Usage: the Makefile
 
