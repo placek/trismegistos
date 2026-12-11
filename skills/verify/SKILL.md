@@ -38,6 +38,7 @@ Only then make the claim.
 - Long output goes to a file; read its tail and grep for failures. Never truncate and assume.
 - Wording does not matter: "done", "fixed", "ready", "works now", a satisfied tone, all need the same evidence.
 - If you cannot run the proof (no test command, no environment), say so plainly and say what was and was not verified. Do not round up.
+- When a suite carries environment failures, prove they are not yours: run the same suite on the unmodified base commit (`git worktree add <tmp> <base>`, same command, same environment) and require the failure set to be identical before attributing anything to your change.
 
 ## Credits
 
