@@ -146,6 +146,61 @@ def test_approvals_off_disables_the_escalation_gate():
     assert check() == []
 
 
+REMOTE = {"delegation.model": "claude-opus-5", "delegation.provider": "anthropic",
+          "delegation.base_url": None}
+
+
+def _remote(**extra):
+    """CONFIG with delegation pointed at a remote worker, base_url dropped."""
+    cfg = edited(**{**REMOTE, **extra})
+    cfg["delegation"].pop("base_url")
+    cfg["fallback_providers"] = [{"model": "big", "provider": "llama-router", "base_url": SHIM}]
+    return cfg
+
+
+def test_a_remote_worker_is_not_held_to_the_local_slot_rules():
+    """A child on an API is not a slot on the router, so preset and `parallel` stop binding.
+
+    The old rules read delegation.model as a preset name and demanded it match the
+    preset's slot count. Pointing the worker at Anthropic would have failed both, which is
+    the suite blocking a deliberate architecture rather than catching a mistake.
+    """
+    assert check(config=_remote(**{"delegation.max_concurrent_children": 2})) == []
+
+
+def test_a_remote_worker_without_a_fallback_chain_is_reported():
+    """A usage limit is the remote worker's normal failure, and it has to land somewhere.
+
+    With fallback_providers empty, a child that hits Anthropic's limit dies instead of
+    resolving to the local model — and from the orchestrator's side that looks exactly
+    like a child that merely failed its check.
+    """
+    cfg = _remote()
+    cfg["fallback_providers"] = []
+    [msg] = check(config=cfg)
+    assert "fallback_providers" in msg and "limit" in msg
+
+
+def test_a_preset_name_on_a_remote_provider_is_reported():
+    """`orchestrator` means something to llama.cpp and nothing to Anthropic."""
+    [msg] = check(config=_remote(**{"delegation.model": "big"}))
+    assert "a llama preset" in msg
+
+
+def test_a_remote_worker_pointed_at_the_local_shim_is_reported():
+    """A base_url left behind sends Claude's requests to the effort shim, which answers."""
+    cfg = _remote()
+    cfg["delegation"]["base_url"] = SHIM
+    [msg] = check(config=cfg)
+    assert "would go to the local shim" in msg
+
+
+def test_the_local_delegation_rules_still_hold():
+    """The remote branch must not have loosened the local one."""
+    [msg] = check(config=edited(**{"delegation.max_concurrent_children": 3}))
+    assert "parallel = 1" in msg
+
+
 def test_a_required_plugin_missing_from_enabled_is_reported():
     msgs = check(config=edited(**{"plugins": {"enabled": []}}))
     # One sentence per plugin, so the fix is unambiguous when several are missing.

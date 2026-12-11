@@ -13,11 +13,19 @@ not interchangeable:
 
 | receiver | what it is | what it costs |
 |---|---|---|
-| `delegate_task` child | **this same model**, clean context, one at a time in the single slot | time |
+| `delegate_task` child | **Claude through the API** (`delegation` in `config.yaml`), clean context, a handful at a time | tokens, metered |
 | `escalate` | Claude Code on the Max subscription, headless, in the ticket's checkout | the user's quota, and the user's say-so |
 
-The child always goes first. A child buys a fresh context, not a better model; escalation
-buys a better model, and it is not yours to spend.
+The child goes first, and it is a stronger model than you — so the brief carries the work,
+not the reasoning: say what must be true afterwards and let it find the way. Escalation
+is for the run that needs Claude Code's own harness (its tools, its subagents, its hours),
+and it is not yours to spend.
+
+**A child that hits a usage limit resolves to you.** The configured fallback chain points
+back at the local model, so the turn continues rather than dying — which means a limit and
+a genuine failure can look alike from here. Read what came back: a child that stopped at a
+limit leaves the work part-done and says so, and finishing it inline is your job, not a
+reason to retry the brief.
 
 Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
 it. Spawning a child to fix a typo is as much a failure as grinding a task that does not

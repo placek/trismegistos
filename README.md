@@ -31,8 +31,8 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
             │
             │  anything bigger than a surgical edit: /delegate
             ▼
-      delegate_task child ── the same model, a fresh context, one at a time,
-            │                while the parent waits on the single slot
+      delegate_task child ── Claude through the API, a clean context, a couple at
+            │                a time; a usage limit falls back to the local model
             ▼
       the parent runs the acceptance check itself. Nothing else will.
 ```
@@ -55,11 +55,17 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
   `confidence.py`. Every decision logs the probability behind it, so the way to
   set the threshold is to read those logs. See
   [tune the effort switch](#tune-the-effort-switch).
-- **Delegation buys a fresh context; escalation buys a better model.** A
-  `delegate_task` child runs on this same model in the same single slot, with a
-  clean context, while the parent waits; the llama.cpp prompt cache keeps the
-  parent's KV in RAM meanwhile. Children go through the shim too, so a child's
-  turns get their own effort rather than inheriting the parent's.
+- **Delegation buys a better model; the local one stays the orchestrator.**
+  `delegation` in `config.yaml` points at Claude through Anthropic's API, so a
+  `delegate_task` child is an API call rather than a slot on the router — which
+  is why `max_concurrent_children` is no longer pinned to the preset's
+  `parallel`, and why it is kept at 2 anyway: each child spends real money and
+  the parent verifies every one by hand. `fallback_providers` points back at the
+  local model, so a child that hits a usage limit resolves to the orchestrator
+  instead of dying. `scripts/stack.py` checks a different rule set for each
+  shape, so switching back to local children is four lines and a passing suite.
+  (This is the experiment ADR 0003 left open: the metered lane, with Hermes
+  owning the loop and the desktop showing tokens and cost per turn.)
 - **Escalation is a proposal you answer.** A child that fails its acceptance
   check leaves three moves: a tighter brief, the work inline, or
   `escalate(ticket, workdir, failure)`. That asks Laya a second question — *is
@@ -586,7 +592,7 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
 | the router log shows the orchestrator failing to allocate its KV cache, or `make check` says it failed to load | too little VRAM for the context at load time: close what holds VRAM and `make restart`; otherwise lower `ctx-size` and `model.context_length` together (at least 64000), or set both cache types to `q4_0` |
 | `make check` says the router ignored a preset key | a typo, an option this llama.cpp image lacks, or an alias of the option's long name; the router only logs a warning and runs without it |
 | `make check` says the orchestrator's slot context differs from `context_length` | the preset and `config.yaml` disagree, or `parallel` split the context; `make test` names which |
-| delegated tasks are much slower than before | expected: the `coder` rung is the 8B-active orchestrator model, not a 3B-active coder; `make logs` shows how many expert layers `--fit` kept on the GPU |
+| a delegated task fails instantly, or answers like the local model | `ANTHROPIC_API_KEY` is absent from `$HERMES_HOME/.env`, so the child's first turn fails and `fallback_providers` resolves it to the orchestrator — which looks like a weak child rather than a missing key. `make check` does not catch it: the key is profile state, not repo state |
 | Claude Code is skipped although its limit has reset | the lockout came from the fallback or a misread reset; see [handle a Claude Code limit](#handle-a-claude-code-limit) |
 | `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | the wrapper was generated outside the nix shell, so it baked no library path: `direnv allow && make wrapper`. electron-builder packages a prebuilt, generic-FHS Electron and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path — nix-ld resolves the *interpreter*, which is why the error names a library and not the loader. The wrapper hands them over for the `desktop` subcommand only |
 | the desktop app opens on **"Set up Hermes Desktop"**, offering to install to `$HERMES_HOME/hermes-agent` | it could not find a backend, because the pinned install is under `$(PREFIX)` and Desktop looks in the profile home. **Do not pick "Install Hermes locally"** — that builds a second, unpinned Hermes with its own venv, outside `hermes.rev`, `make bump` and the pm-recorded plugin dependencies. The wrapper now exports `HERMES_DESKTOP_HERMES_ROOT`, which `resolveHermesBackend` honours before any bootstrap; re-run `make wrapper` if you still see the screen |
