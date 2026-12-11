@@ -416,6 +416,35 @@ def test_the_wrapper_hands_over_the_launch_directory_unclamped():
         "PROJECTS itself stays: it is the one declaration the test above reads")
 
 
+def test_every_enabled_platform_plugin_has_its_sdk_extra():
+    """An enabled platform whose SDK is not in PM_EXTRAS is a gateway that silently
+    carries one fewer platform.
+
+    The adapters do try to install their own SDK (Telegram's
+    check_telegram_requirements calls pm.ensure_import("telegram")), and
+    security.allow_lazy_installs is off, so that path is closed here: the platform just
+    reports unavailable. The Makefile is the only place that can fix it, and config.yaml
+    cannot read the Makefile, so the two are pinned together here.
+    """
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    enabled = set(config["plugins"]["enabled"])
+    makefile = (ROOT / "Makefile").read_text()
+    extras = re.search(r"^PM_EXTRAS\s*\?= (.*)$", makefile, re.M).group(1).split()
+    # plugin key -> the pyproject extra whose anchor import the adapter needs.
+    sdk_extras = {"platforms/telegram": "telegram", "platforms/discord": "discord",
+                  "platforms/slack": "slack", "platforms/matrix": "matrix",
+                  "platforms/feishu": "feishu", "platforms/teams": "teams"}
+    for key, extra in sorted(sdk_extras.items()):
+        if key in enabled:
+            assert extra in extras, (
+                f"{key} is enabled but PM_EXTRAS has no `{extra}`: with lazy installs off "
+                f"the adapter cannot load. PM_EXTRAS is {extras}")
+    # ...and the mirror: both lists naming one plugin is a contradiction Hermes resolves
+    # silently, so the config would not say what it looks like it says.
+    assert not (enabled & set(config["plugins"]["disabled"])), (
+        "a plugin is in both plugins.enabled and plugins.disabled")
+
+
 def test_the_terminal_backend_and_its_checkers_agree():
     """`backend: local` moves the checkers from the image to the host.
 

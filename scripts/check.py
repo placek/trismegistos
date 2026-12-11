@@ -351,6 +351,63 @@ def _sandbox_checkers(image: str) -> None:
         ok(f"sandbox checkers: {', '.join(SANDBOX_CHECKERS)}")
 
 
+# Platform plugins whose credential is also their enable switch: the adapter loads from
+# plugins.enabled, and the gateway only starts the platform once the variable is set.
+# key -> (extra pm must carry, enable variable, allowlist variable)
+GATEWAY_PLATFORMS = {
+    "platforms/telegram": ("telegram", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USERS")}
+
+
+def check_gateway_platforms() -> None:
+    """For each enabled platform: is its SDK installed, and is its switch set?
+
+    Two states are both fine and must read differently. "Enabled, SDK present, no token"
+    is armed-and-waiting -- the intended resting state while a token is still being
+    fetched -- so it warns. "Enabled, token set, SDK missing" is the one that fails: with
+    security.allow_lazy_installs off the adapter cannot fetch its own SDK, so the gateway
+    comes up reporting the platform unavailable and the next message simply goes nowhere.
+    """
+    from hermes_yaml import safe_load
+
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    try:
+        cfg = safe_load((home / "config.yaml").read_text())
+    except OSError:
+        return
+    enabled = set((cfg.get("plugins") or {}).get("enabled") or [])
+    selected = {key: spec for key, spec in GATEWAY_PLATFORMS.items() if key in enabled}
+    if not selected:
+        return
+    print("gateway platforms")
+    try:
+        import pm
+    except ImportError:
+        pm = None
+    for key, (extra, token_var, allow_var) in sorted(selected.items()):
+        have_sdk = pm.available(extra) if pm is not None else False
+        # The gateway reads the profile's .env, so the check has to as well -- the
+        # Makefile sources it before running this, which is what puts it in os.environ.
+        token = os.environ.get(token_var, "").strip()
+        if token and not have_sdk:
+            fail(f"{key}: {token_var} is set but the `{extra}` extra is not installed, and "
+                 "lazy installs are off -- the platform will report unavailable. "
+                 f"Add `{extra}` to PM_EXTRAS and run `make runtime`")
+        elif not have_sdk:
+            fail(f"{key}: the `{extra}` extra is not installed (PM_EXTRAS, `make runtime`); "
+                 "the adapter cannot load even once a token arrives")
+        elif not token:
+            warn(f"{key}: ready and waiting -- `{extra}` installed, {token_var} not set in "
+                 f"{home}/.env, so the gateway starts without this platform. `make env-sync` "
+                 "puts the variable there; `make reset` starts it once it is filled in")
+        elif not os.environ.get(allow_var, "").strip():
+            ok(f"{key}: {token_var} set, SDK present")
+            warn(f"{key}: {allow_var} is empty. Not open access -- an unlisted sender is "
+                 "refused and offered a pairing code you must approve -- but setting it is "
+                 "tighter and quieter, and this agent's terminal is this host")
+        else:
+            ok(f"{key}: {token_var} set, SDK present, {allow_var} set")
+
+
 def check_claude() -> None:
     """The escalation rung: the binary, the subscription login, and the lockout.
 
@@ -629,6 +686,7 @@ def main() -> int:
     check_memory()
     check_approval_context()
     check_tools()
+    check_gateway_platforms()
     check_claude()
     if not args.offline:
         check_llama()
