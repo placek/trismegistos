@@ -36,7 +36,7 @@ RUN pip install --no-cache-dir uv
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ruff: lint + format for Python, one binary, no config required.
-ARG RUFF_VERSION=0.17.1
+ARG RUFF_VERSION=0.17.7
 RUN pip install --no-cache-dir ruff==${RUFF_VERSION}
 
 # pyright over mypy deliberately: on a project with no annotations -- which is most
@@ -63,7 +63,7 @@ RUN set -eu; \
 
 # graft: the code graph every project's AGENTS.md tells the agent to query. Pinned by
 # GRAFT_VERSION in the Makefile, the same version as the host install; no telemetry.
-ARG GRAFT_VERSION=0.20.0
+ARG GRAFT_VERSION=0.30.1
 RUN npm install -g --no-audit --no-fund @nanonets/graft@${GRAFT_VERSION}
 ENV DO_NOT_TRACK=1
 
