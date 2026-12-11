@@ -426,12 +426,77 @@ def _check_shim_injects(base: str) -> None:
              "level, so the model runs at the preset's server-wide default")
 
 
+def check_approval_context() -> None:
+    """Does a gateway session's approval context survive the thread a plugin tool lands on?
+
+    The TUI and the desktop are two renderers over one `tui_gateway` backend, and both
+    gates this stack owns -- `escalate` and the orchestrator gate -- reach the human
+    through it. `tui_gateway/server.py` marks the session by setting HERMES_GATEWAY_SESSION,
+    HERMES_EXEC_ASK and HERMES_INTERACTIVE in `os.environ`; a plugin tool is dispatched on
+    another thread. Were that marking a contextvar instead, the mark would not propagate,
+    `_is_gateway_approval_context()` would be false there, and a gate that fails closed
+    would refuse every orchestrator and every escalation -- silently, in the only interface
+    this profile uses.
+
+    What this does NOT prove: that a notify listener is registered for the live session, so
+    the prompt actually reaches a screen. That is per-session wiring, observable only in a
+    running client, and it is the manual half of
+    docs/issues/escalation/02-prove-the-tui-gate.md.
+    """
+    print("approval gate (the path both the TUI and the desktop use)")
+    import threading
+
+    from tools.approval_context import _is_gateway_approval_context, _is_interactive_cli
+
+    marks = {"HERMES_GATEWAY_SESSION": "1", "HERMES_EXEC_ASK": "1", "HERMES_INTERACTIVE": "1"}
+    saved = {k: os.environ.get(k) for k in marks}
+    try:
+        os.environ.update(marks)                      # what tui_gateway/server.py does
+        seen: dict = {}
+
+        def on_another_thread() -> None:              # what a plugin tool dispatch does
+            seen["gateway"] = _is_gateway_approval_context()
+            seen["interactive"] = _is_interactive_cli()
+
+        worker = threading.Thread(target=on_another_thread)
+        worker.start()
+        worker.join(timeout=10)
+        if worker.is_alive():
+            fail("the approval-context probe thread hung")
+        elif seen.get("gateway") and seen.get("interactive"):
+            ok("a gateway session's marking reaches the thread a plugin tool is dispatched on")
+        else:
+            fail(f"a plugin tool's thread does not see the gateway session "
+                 f"(gateway={seen.get('gateway')!r}, interactive={seen.get('interactive')!r}): "
+                 "both gates would fail closed in the TUI and the desktop")
+
+        for key in marks:
+            os.environ.pop(key, None)
+        unmarked: dict = {}
+        unmarked_worker = threading.Thread(
+            target=lambda: unmarked.update(gateway=_is_gateway_approval_context()))
+        unmarked_worker.start()
+        unmarked_worker.join(timeout=10)
+        if unmarked.get("gateway"):
+            fail("an unmarked thread reports a gateway approval context, so the probe above "
+                 "proves nothing")
+        else:
+            ok("an unmarked session is not mistaken for one that can answer")
+    finally:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     check_profile()
     check_plugins()
+    check_approval_context()
     check_tools()
     check_claude()
     if not args.offline:

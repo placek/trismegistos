@@ -425,6 +425,45 @@ def test_the_menu_entry_launches_through_the_wrapper():
     assert re.search(r"^\.PHONY:(?:.*\\\n)*.*\bmenu\b", makefile, re.M), "`menu` must be .PHONY"
 
 
+DESKTOP_ONLY_EXPORTS = {
+    # The library set and schema dir a prebuilt Electron needs on NixOS, and the pinned
+    # backend the app must not go looking for itself. Nothing else may differ.
+    "LD_LIBRARY_PATH", "GSETTINGS_SCHEMA_DIR", "HERMES_DESKTOP_HERMES_ROOT",
+}
+
+
+def test_the_desktop_inherits_every_export_the_tui_gets():
+    """The desktop is a renderer over the same backend, so its environment must not differ.
+
+    `trismegistos` and `trismegistos desktop` are one wrapper: the exports sit in a shared
+    prologue and the `desktop` branch adds only what a prebuilt Electron needs. One export
+    moved into that branch (or added after it) would give the two surfaces different
+    environments -- and the way that surfaces is an escalation or a tool that works in the
+    TUI and not in the app, found by a person rather than by this suite.
+    """
+    wrapper = (ROOT / "bin" / "trismegistos.in").read_text().splitlines()
+    branch = next(i for i, line in enumerate(wrapper) if 'if [ "${1:-}" = "desktop" ]' in line)
+    closing = next(i for i, line in enumerate(wrapper[branch:], branch) if line == "fi") 
+
+    def exported(lines):
+        return {line.strip().removeprefix("export ").split("=", 1)[0].strip()
+                for line in lines if line.strip().startswith("export ")}
+
+    shared, desktop_only, after = (exported(wrapper[:branch]),
+                                   exported(wrapper[branch:closing]),
+                                   exported(wrapper[closing + 1:]))
+    assert desktop_only <= DESKTOP_ONLY_EXPORTS, "the desktop branch exports something the TUI never gets"
+    assert after == set(), "an export after the desktop branch is reached by neither surface reliably"
+    # The two things every surface needs, named rather than implied: without them the
+    # backend is a different Hermes and the profile's keys never reach a child process.
+    assert {"HERMES_HOME", "PATH"} <= shared
+    assert any(line.strip() == ". \"$HERMES_HOME/.env\"" for line in wrapper[:branch]), \
+        "the profile's .env is sourced in the shared prologue, not per surface"
+    # One exec, outside every branch: both surfaces run the same pinned binary.
+    execs = [line for line in wrapper if line.startswith("exec ")]
+    assert len(execs) == 1 and "hermes" in execs[0]
+
+
 def skill_index() -> set:
     """The names in the README's skill index table: every skill, in one flat list."""
     readme = (ROOT / "README.md").read_text()
