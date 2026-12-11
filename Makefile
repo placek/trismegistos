@@ -96,10 +96,16 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 # reads it.
 #   anthropic    -- the SDK delegated work runs on (delegation.provider in config.yaml).
 #   trace-upload -- pm pairs it with anthropic; refusing it refuses both.
-#   voice        -- local STT (faster-whisper) for the chained voice chat; the local TTS
-#                   half (piper-tts) arrives through plugins/trismegistos/voice, which has
-#                   no pyproject extra to ride in.
-PM_EXTRAS        ?= anthropic trace-upload voice
+#   voice        -- the chained voice chat's STT half: faster-whisper + av, and the
+#                   sounddevice/numpy pair the `audio-io` extra anchors. `stt-whisper`
+#                   alone would carry the model but not the mic, and with
+#                   security.allow_lazy_installs off speech/voice/mode.py's
+#                   ensure_import("audio-io") is refused rather than fetched.
+#   piper        -- the TTS half (tts.provider: piper). Hermes pins piper-tts here, so
+#                   this is also what `pm.available("piper")` and the `hermes tools`
+#                   post-setup hook mean by the provider being installed; tts_tool's
+#                   _import_piper has no lazy-install feature of its own.
+PM_EXTRAS        ?= anthropic piper trace-upload voice
 # uv extras of the Hermes venv, synced at install and bump.
 #   ddgs      -- keyless search backend (web/ddgs in config.yaml).
 #   anthropic -- the SDK the delegated worker runs on (delegation.provider in
