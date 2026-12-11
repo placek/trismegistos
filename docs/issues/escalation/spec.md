@@ -38,7 +38,7 @@ One rung above the local model, reached deliberately rather than routed to:
 | 2 | Who decides to spend quota | Laya proposes, the user confirms through the approval gate. A refusal is final for that ticket |
 | 3 | When escalation becomes available | Only after a local attempt failed its acceptance check; `failure` is a required argument |
 | 4 | What is recorded | A limit lockout, and one JSONL line per decision. Not a ledger, not a report |
-| 5 | What Claude Code is given | The `.issues/` ticket's path. It reads the file from its own cwd; nothing is inlined, nothing from the conversation |
+| 5 | What Claude Code is given | The `docs/issues/` ticket's path. It reads the file from its own cwd; nothing is inlined, nothing from the conversation |
 | 6 | Where the gate lives | Hermes' `request_tool_approval`, not a token the plugin invents — a token is computable by a model with a shell |
 | 7 | Sync or async handler | Synchronous, because `_run_async` caps an async handler at a hardcoded 300 s — below this plugin's own 380 s timeout. **Not** because of the thread-local callback: measured, the gate prompts from a worker thread too |
 | 8 | How long a run may take | 380 s, under Hermes' 420 s tool deadline, because past it the subprocess is abandoned rather than killed |
@@ -91,7 +91,7 @@ Driven outside the TUI with the real `request_tool_approval` and the real `/judg
   `HERMES_INTERACTIVE=1` the CLI gate drew its card:
 
       ⚠️  DANGEROUS COMMAND: Run Claude Code on the Max subscription for ticket
-      .issues/f/01-trivial.md, which the local model already failed. It gets an
+      docs/issues/f/01-trivial.md, which the local model already failed. It gets an
       unsandboxed shell in that checkout. Laya puts P(beyond the local model) at
       0.55, at or above the 0.50 threshold. The checkout has 1 uncommitted
       change(s) it may edit on top of. Failing check: FAILED tests/test_x.py::test_y
@@ -101,7 +101,7 @@ Driven outside the TUI with the real `request_tool_approval` and the real `/judg
   All four pieces of consent information are there: which ticket, that the shell is
   unsandboxed, Laya's number against its threshold, and the dirty-tree count. With no TTY
   it took the default — **deny** — and again nothing ran.
-- **The rule_key is per-ticket**, as intended: `plugin_rule:escalate:.issues/f/01-trivial.md`.
+- **The rule_key is per-ticket**, as intended: `plugin_rule:escalate:docs/issues/f/01-trivial.md`.
   One `[a]lways` cannot blanket-authorise every future escalation.
 - **`/routing-mode local` refuses before Laya is asked** — the decision line for that run
   has `p_beyond: null`, which is the proof it was never consulted.
