@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Keep a repo's docs/ navigable for humans and LLMs: state, decisions, task log, findings, runbooks. Use after significant work, to record a decision or discovery, set up docs, migrate notes, or audit.
+description: "Keep a repo's docs/ navigable for humans and LLMs: state, decisions, task log, findings, runbooks. Use after significant work, to record a decision or discovery, set up docs, migrate notes, or audit."
 ---
 
 # Docs
