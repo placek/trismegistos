@@ -27,7 +27,9 @@
 #| Setting up and changing it
 #|   make install         build and link everything; safe to re-run
 #|   make enable          start both services now and at login
-#|   make restart         after `install` regenerated a unit
+#|   make restart         the router and the shim, after `install` regenerated a unit
+#|   make reset           reload Hermes itself: relink the profile, restart the gateway
+#|   make env-sync        add variables new in profile/env.example to the profile's .env
 #|   make test            consistency rules and unit tests; needs no Hermes
 #|   make check-offline   `check` without the router or the shim running
 #|   make bump [REV=…]    move Hermes, kept only if `check` passes
@@ -109,7 +111,13 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 #                   this is also what `pm.available("piper")` and the `hermes tools`
 #                   post-setup hook mean by the provider being installed; tts_tool's
 #                   _import_piper has no lazy-install feature of its own.
-PM_EXTRAS        ?= anthropic piper trace-upload voice
+#   telegram      -- python-telegram-bot, for platforms/telegram in plugins.enabled. The
+#                   adapter's check_telegram_requirements() does try
+#                   pm.ensure_import("telegram") itself, but that path is closed here:
+#                   security.allow_lazy_installs is off, so a gateway without this extra
+#                   reports the platform unavailable rather than installing the SDK.
+#                   `messaging` would bring Discord and Slack too; this is the narrow one.
+PM_EXTRAS        ?= anthropic piper telegram trace-upload voice
 # uv extras of the Hermes venv, synced at install and bump.
 #   ddgs      -- keyless search backend (web/ddgs in config.yaml).
 #   anthropic -- the SDK the delegated worker runs on (delegation.provider in
@@ -160,7 +168,8 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run report \
-        install enable disable restart bump pin-llama uninstall purge-state profile-links \
+        install enable disable restart reset env-sync bump pin-llama uninstall purge-state \
+        profile-links \
         hermes profile runtime memory defuddle graft sandbox llama effort wrapper desktop-build menu
 
 help:
@@ -300,6 +309,31 @@ disable:
 restart:
 	systemctl --user restart $(UNITS)
 
+# Reload what Hermes reads. `profile/config.yaml` and `SOUL.md` are symlinks into this
+# repo, so an edit is on disk the moment it is saved -- and a running agent never sees
+# it: the gateway loads the profile once at startup, which is why that file's own
+# comments say "take effect next session". The same restart is what picks up a venv
+# generation `make runtime` repaired ("Restart Hermes to use the repaired dependency
+# environment"), and what a newly filled TELEGRAM_BOT_TOKEN needs before the platform
+# starts.
+#
+# Through `profile` first, so a config.yaml that Hermes detached by rewriting it (see
+# AGENTS.md) is relinked before the gateway reads it -- otherwise a reset reloads the
+# detached copy and nothing in this repo has any effect. That also runs `env-sync`.
+#
+# `gateway stop` and `gateway ensure` are both idempotent and both exit 0 with nothing
+# to do, so this is safe where no gateway is running. `ensure` starts a DETACHED runtime
+# and reports ready only once it is (exit codes: `gateway ensure --help`). It is the
+# supported form here because this profile's gateway is not a systemd service, so
+# `gateway start`/`restart` would find nothing to act on.
+#
+# NOT the router or the shim: those read llama/presets.ini at start and are $(UNITS), so
+# a preset change wants `make restart` instead. `make check` proves the pair agree.
+reset: profile
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway stop
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway ensure
+	@echo "hermes reloaded: config.yaml -> $$(readlink -f $(HERMES_HOME)/config.yaml)"
+
 bump:
 	HERMES_HOME=$(HERMES_HOME) scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
 	cp hermes.rev $(HERMES_STAMP)
@@ -369,7 +403,7 @@ $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh Makefile
 
 # The Hermes home: every source file a symlink back into this repo, so editing the
 # checkout changes the live agent (AGENTS.md says what takes effect when).
-profile: profile-links $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
+profile: profile-links $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills env-sync
 
 $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 	mkdir -p $@
@@ -410,6 +444,20 @@ $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)
 $(HERMES_HOME)/.env: | $(HERMES_HOME)
 	install -m 600 profile/env.example $@
 	@echo "fill in $@ (optional: TAVILY_API_KEY, FIRECRAWL_API_KEY)"
+
+# "Never overwritten" is right about values and wrong about keys: a variable added to
+# profile/env.example after the copy was made would never reach the profile, and the
+# feature that needs it just stays quietly off. So append the names this template has
+# and the copy does not, with empty values -- existing lines are never read, reordered
+# or rewritten, so a filled-in secret cannot be touched. Idempotent, and ordered after
+# the file target rather than beside it, because make may build prerequisites in any
+# order and this one has to find a file already there.
+env-sync: $(HERMES_HOME)/.env
+	@added=''; \
+	for key in $$(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' profile/env.example); do \
+	    grep -q "^$$key=" $< || { printf '%s=\n' "$$key" >> $<; added="$$added $$key"; }; \
+	done; \
+	[ -z "$$added" ] || echo "added to $< (fill them in):$$added"
 
 # Tools the host-side plugins call.
 defuddle: $(DEFUDDLE_BIN)
