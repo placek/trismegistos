@@ -144,18 +144,37 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
         if have is not None and have < HERMES_MIN_CONTEXT:
             found.append(f"model.context_length {have} is below Hermes' minimum of {HERMES_MIN_CONTEXT}")
 
+    # Delegation has two shapes, and the rules differ because the constraints do. Local:
+    # children share the router's slots, so the model must be a preset and the child count
+    # must equal that preset's `parallel`. Remote: a child is an API call, so slots stop
+    # binding -- and a limit becomes the failure that has to land somewhere.
     child = delegation.get("model")
-    if child not in names:
-        found.append(f"delegation.model is {child!r}, which is not a preset in llama/presets.ini")
+    local_providers = {model.get("provider")} | {
+        p.get("name") for p in (config.get("custom_providers") or [])}
+    local_providers.discard(None)
+    if (delegation.get("provider") or model.get("provider")) in local_providers:
+        if child not in names:
+            found.append(f"delegation.model is {child!r}, which is not a preset in llama/presets.ini")
+        else:
+            slots = _int(effective(presets, child).get("parallel"))
+            wanted = _int(delegation.get("max_concurrent_children"))
+            if slots is None:
+                found.append(f"the {child} preset sets no parallel; llama.cpp's automatic slot count would "
+                             "split its context")
+            elif wanted != slots:
+                found.append(f"delegation.max_concurrent_children is "
+                             f"{delegation.get('max_concurrent_children')} but the {child} preset has "
+                             f"parallel = {slots}: they must match")
     else:
-        slots = _int(effective(presets, child).get("parallel"))
-        wanted = _int(delegation.get("max_concurrent_children"))
-        if slots is None:
-            found.append(f"the {child} preset sets no parallel; llama.cpp's automatic slot count would split "
-                         "its context")
-        elif wanted != slots:
-            found.append(f"delegation.max_concurrent_children is {delegation.get('max_concurrent_children')} "
-                         f"but the {child} preset has parallel = {slots}: they must match")
+        if not child:
+            found.append("delegation names a remote provider but no delegation.model, so a child has "
+                         "nothing to run on")
+        elif child in names:
+            found.append(f"delegation.model is {child!r}, a llama preset, while delegation.provider is "
+                         f"{delegation.get('provider')!r}: a preset name means nothing to a remote provider")
+        if not (config.get("fallback_providers") or []):
+            found.append("delegation runs on a remote provider with fallback_providers empty: a usage "
+                         "limit would kill the child with nowhere to resolve to")
 
     for provider in config.get("custom_providers") or []:
         if provider.get("name") != model.get("provider"):
@@ -167,8 +186,13 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
     # Hermes must talk to the effort shim, not to llama.cpp. Pointed straight at the
     # router everything still works -- and the reasoning effort silently becomes whatever
     # the preset's server-wide default is, with Laya never asked. Nothing else notices.
-    urls = {"model.base_url": model.get("base_url"),
-            "delegation.base_url": delegation.get("base_url")}
+    urls = {"model.base_url": model.get("base_url")}
+    if (delegation.get("provider") or model.get("provider")) in local_providers:
+        urls["delegation.base_url"] = delegation.get("base_url")
+    elif delegation.get("base_url"):
+        found.append(f"delegation.provider is {delegation.get('provider')!r} but delegation.base_url is "
+                     f"{delegation.get('base_url')!r}: a remote worker's requests would go to the local "
+                     "shim instead")
     for provider in config.get("custom_providers") or []:
         if provider.get("name") == model.get("provider"):
             urls[f"the {provider['name']} provider's base_url"] = provider.get("base_url")

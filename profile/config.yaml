@@ -131,20 +131,27 @@ agent:
   gateway_notify_interval: 180
 
 delegation:
-  # Children run on the one model, in its single slot, while the parent waits.
-  # The llama.cpp prompt cache (cache-ram in the preset) keeps the parent's KV in
-  # RAM meanwhile. They go through the effort shim too, so a child's turns get
-  # their own effort rather than inheriting the parent's.
-  model: orchestrator
-  provider: llama-router
-  base_url: http://127.0.0.1:8090/v1
+  # The worker is Claude through Anthropic's API; the local model stays the
+  # orchestrator that triages, writes the ticket, and verifies what comes back.
+  # `scripts/stack.py` knows both shapes and checks a different rule set for each
+  # (preset + slot count when local; a model and a fallback chain when remote).
+  #
+  # To go back to local children, restore these four lines and drop the two below:
+  #   model: orchestrator
+  #   provider: llama-router
+  #   base_url: http://127.0.0.1:8090/v1
+  #   max_concurrent_children: 1      # MUST equal the preset's `parallel`
+  # ...and delete the fallback_providers block, which only exists because the
+  # worker is remote.
+  model: claude-opus-5
+  provider: anthropic
   max_spawn_depth: 2
   orchestrator_enabled: true
-  # MUST equal that preset's `parallel` in llama/presets.ini (1; make test checks).
-  # Children beyond the server's slot count do not run in parallel: they queue,
-  # and each one's request evicts the others' KV cache from the single slot, so
-  # every turn re-reads its whole context. 3 here was slower than 1, not faster.
-  max_concurrent_children: 1
+  # A remote child is an API call, so it no longer contends for the router's one
+  # slot and parallelism stops being self-defeating. Kept low on purpose: each
+  # child spends real money, and the parent still verifies every one of them by
+  # hand. Raise only with a measured reason.
+  max_concurrent_children: 2
   max_summary_chars: 16000
   max_iterations: 60
   # Leave false to keep a human in the loop on spawns. Set true if you want
@@ -359,6 +366,20 @@ curator:
 # what keeps it alive across `make bump`.
 memory:
   provider: mnemosyne
+
+# Where a turn goes when its provider fails -- which for a remote worker means a
+# usage limit, not an outage. Read by hermes_cli/fallback_config.py
+# (`get_fallback_chain`) and activated from agent/turn_recovery.py, so it lives here
+# rather than as `hermes fallback` CLI state that this repo could not track.
+#
+# The chain points back at the local model: a child that hits Anthropic's limit
+# resolves to the orchestrator instead of dying. The `delegate` skill carries the
+# same rule in prose, because a fallback that silently did not fire would otherwise
+# look exactly like a child that failed.
+fallback_providers:
+  - model: orchestrator
+    provider: llama-router
+    base_url: http://127.0.0.1:8090/v1
 
 plugins:
   # NOTHING BUT LIST ITEMS BELOW. `hermes plugins enable/disable` rewrites both lists
