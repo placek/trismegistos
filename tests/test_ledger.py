@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -195,7 +196,8 @@ def test_report_driver_on_empty_ledger(tmp_path, monkeypatch, capsys):
     assert "No outcome rows recorded yet" in out
 
 
-def test_report_driver_reads_the_ledger_and_reports(tmp_path, monkeypatch, capsys):
+def _ledger_home(tmp_path):
+    """A HERMES_HOME holding one outcome row joined to one escalation decision."""
     home = tmp_path / "home"
     esc = home / "escalation"
     esc.mkdir(parents=True)
@@ -203,10 +205,51 @@ def test_report_driver_reads_the_ledger_and_reports(tmp_path, monkeypatch, capsy
         '{"turn_key":"t1","session_id":"s1","verdict":"pass","ts":1}\n')
     (esc / "decisions.jsonl").write_text(
         '{"session_id":"s1","p_beyond":0.7,"ts":1}\n')
-    monkeypatch.setenv("HERMES_HOME", str(home))
+    return home
+
+
+def _journal(monkeypatch, mod, stdout):
+    """Answer the driver's one `journalctl` call with *stdout*, or with OSError when it is
+    None (journalctl absent).
+
+    The third side of the join is the shim's journal, and the driver shells out for it.
+    That made the two branches below depend on the host: in the sandbox journalctl is
+    missing, on the box running the real trismegistos-effort.service it answers with that
+    service's own decisions -- for a HERMES_HOME under tmp_path, which has nothing to do
+    with them. Both branches are pinned here instead.
+    """
+    def run(*_args, **_kwargs):
+        if stdout is None:
+            raise FileNotFoundError("journalctl")
+        return subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(mod.subprocess, "run", run)
+
+
+def test_report_driver_reads_the_ledger_and_reports(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HERMES_HOME", str(_ledger_home(tmp_path)))
     mod = _load("scripts_report_for_test", "scripts/report.py")
+    _journal(monkeypatch, mod, None)
     rc = mod.main()
     out = capsys.readouterr().out
     assert rc == 0
     assert "1 outcome row(s)" in out
-    assert "effort decisions unavailable" in out     # no journalctl in the sandbox
+    assert "0 effort decision(s)" in out
+    assert "effort decisions unavailable" in out
+
+
+def test_report_driver_parses_the_shim_journal(tmp_path, monkeypatch, capsys):
+    """The other branch: journalctl answers, so the effort side joins and is bucketed."""
+    monkeypatch.setenv("HERMES_HOME", str(_ledger_home(tmp_path)))
+    mod = _load("scripts_report_for_test", "scripts/report.py")
+    _journal(monkeypatch, mod, "\n".join([
+        "Dec 11 12:00:00 host trismegistos-effort[1]: effort=high turn=t1 (P(hard)=0.7 >= 0.5)",
+        "Dec 11 12:00:01 host trismegistos-effort[1]: starting up",  # no match, skipped
+    ]) + "\n")
+    rc = mod.main()
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "1 effort decision(s)" in out
+    assert "effort decisions unavailable" not in out
+    assert "100.0%" in out                           # the pass in the above-threshold bucket
+    assert "unjoined outcome rows: 0" in out         # turn_key t1 joined both sides
