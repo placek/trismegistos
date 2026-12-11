@@ -28,7 +28,7 @@ PLACEMENT = {
 # the deadline-exempt frozenset, so anything it launches must die before this.
 HERMES_TOOL_DEADLINE_S = 420
 # Local plugins that must be enabled for the stack to work as documented.
-REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate")
+REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate", "trismegistos/gate")
 # This repo's own plugin namespace. Nothing outside it ships under this name, so an
 # enabled `trismegistos/*` that is not on disk here is always a mistake -- unlike `web/`,
 # which this repo shares with the providers Hermes bundles.

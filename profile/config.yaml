@@ -379,6 +379,11 @@ plugins:
   # web/defuddle — local, plugins/web/defuddle/. Pinned as web.extract_backend below.
   # trismegistos/graft — local: graft_wire, which wires graft into a project and
   #   commits only graft's own files. Settings in graft.yaml beside this file.
+  # trismegistos/gate — local, hooks only: the orchestrator gate. A model-issued
+  #   skill_view of a skill tagged `orchestrator` goes to the human-approval gate; a
+  #   slash command you type never reaches the hook, and one yes covers the tree that
+  #   orchestrator names. Also sweeps $TRISMEGISTOS_SCRATCH/<session>/ at session end.
+  #   Settings in gate.yaml beside this file.
   # trismegistos/escalate — local: escalate, escalation_mode, escalation_status.
   #   Claude Code on the Max subscription, headless, after Laya advises and you confirm
   #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
@@ -389,6 +394,7 @@ plugins:
   enabled:
     - mnemosyne
     - trismegistos/escalate
+    - trismegistos/gate
     - trismegistos/graft
     - web/ddgs
     - web/defuddle
