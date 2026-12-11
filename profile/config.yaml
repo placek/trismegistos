@@ -46,7 +46,11 @@ terminal:
   docker_persist_across_processes: true
   docker_network: true
 
-  font_family: CaskaydiaCove Nerd Font
+  # Must be a family fontconfig actually resolves: a name it misses falls back to
+  # DejaVu Sans, which is proportional, and a terminal in a proportional font is not
+  # obviously broken -- it just looks wrong. `CaskaydiaCove Nerd Font` was that miss.
+  # This one is `fc-match`-exact on the host and carries the Nerd Fonts glyphs.
+  font_family: Iosevka Nerd Font Mono
 
 # Rewind is a coding agent's safety net: it makes the tdd/refactor skills'
 # "revert on red" cheap instead of a git surgery session.
