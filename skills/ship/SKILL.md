@@ -99,7 +99,7 @@ Load the `verify` skill (`skill_view`) and hold to it for the rest of the run. T
 
 1. Run the project's full checks: typecheck, lint, test suite, build. All green, evidence in this session.
 2. Walk the spec's acceptance criteria and user stories one by one against the running code. Tick each in the ticket files; a criterion you cannot demonstrate is not met.
-3. Load `code-review` (`skill_view`) against the branch's merge base, and `security-review` (`skill_view`) over the same diff. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. A cleanup that touches one module and needs no new tests is made here (`refactor` for the steps); anything larger becomes a new ticket. Findings you decline become rulings. Minor polish is listed for the report, not fixed.
+3. Load `code-review` (`skill_view`) against the branch's merge base; it runs `security-review` over the same diff as its third axis. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. A cleanup that touches one module and needs no new tests is made here (`refactor` for the steps); anything larger becomes a new ticket. Findings you decline become rulings. Minor polish is listed for the report, not fixed.
 4. Repeat 1-3 until a pass produces no fixes.
 
 Tick `verify` with the commands and results (`tests 84/84, tsc clean, build ok`).

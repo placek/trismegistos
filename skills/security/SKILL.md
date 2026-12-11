@@ -51,6 +51,16 @@ When a value fits two classes, the stricter class governs.
 - Errors and logs carry identifiers and outcomes; request bodies, tokens and
   personal data stay out.
 
+## Redact
+
+Anything shown, saved or handed on (command output, logs, captured requests,
+handoff documents, reports, tickets, prompts to hosted models) is redacted
+first: a secret becomes `<REDACTED>`, a person's data becomes a pseudonymous
+identifier (`user 4821`). Build commands against environment variables so the
+value stays in the environment, and quote only the lines of a captured artifact
+that carry the signal. When the redacted output cannot answer the question, say
+so and ask the user.
+
 ## Rotate after exposure
 
 A secret is compromised when it has left its home: committed (even to a private
