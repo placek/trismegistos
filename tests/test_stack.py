@@ -445,6 +445,26 @@ def test_every_enabled_platform_plugin_has_its_sdk_extra():
         "a plugin is in both plugins.enabled and plugins.disabled")
 
 
+def test_platform_liveness_is_read_from_the_gateway_not_from_env():
+    """Whether a gateway platform is live is the gateway's verdict, not .env's.
+
+    The first version of this rule asked the profile's .env for the platform's enable
+    credential and called a connected Telegram bot "ready and waiting". Hermes resolves
+    credentials through `get_secret`, which reads more than that file, so the token the
+    gateway was holding was invisible to the check. The authority is the `platforms` map
+    the gateway writes into gateway_state.json; the .env probe may only ever be the
+    fallback for when no gateway is running, and must say so rather than pose as a
+    verdict.
+    """
+    check = (ROOT / "scripts" / "check.py").read_text()
+    assert "gateway_state.json" in check, (
+        "check.py must read the gateway's own platform state, not infer liveness from .env")
+    assert "needs_attention" in check, "a connected-but-degraded platform must not read as ok"
+    # A recorded pid outliving its process is the trap: without a liveness test, a dead
+    # gateway's last good state reports as current.
+    assert "/proc/" in check, "the recorded pid must be tested for liveness (stale state file)"
+
+
 def test_the_terminal_backend_and_its_checkers_agree():
     """`backend: local` moves the checkers from the image to the host.
 
