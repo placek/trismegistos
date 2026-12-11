@@ -36,7 +36,10 @@ CONFIG = {
     "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
     "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
     "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
-    "plugins": {"enabled": ["trismegistos/graft", "trismegistos/escalate", "trismegistos/gate"]},
+    "plugins": {"enabled": ["mnemosyne", "trismegistos/graft", "trismegistos/escalate",
+                            "trismegistos/gate"]},
+    "memory": {"provider": "mnemosyne"},
+    "security": {"allow_lazy_installs": False},
     "skills": {"auto_load": ["verify", "delegate"]},
     "agent": {"coding_context": "focus"},
 }
@@ -202,7 +205,9 @@ def test_the_local_delegation_rules_still_hold():
 
 
 def test_a_required_plugin_missing_from_enabled_is_reported():
-    msgs = check(config=edited(**{"plugins": {"enabled": []}}))
+    # Emptying the list also unselects the memory provider, which is its own rule.
+    msgs = [m for m in check(config=edited(**{"plugins": {"enabled": []}}))
+            if "none of its tools are registered" in m]
     # One sentence per plugin, so the fix is unambiguous when several are missing.
     assert len(msgs) == len(stack.REQUIRED_PLUGINS)
     assert any("trismegistos/graft is not in plugins.enabled" in m for m in msgs)
@@ -210,7 +215,7 @@ def test_a_required_plugin_missing_from_enabled_is_reported():
     assert any("trismegistos/gate is not in plugins.enabled" in m for m in msgs)
     # Dropping just one is still caught.
     [one] = check(config=edited(**{"plugins": {"enabled":
-                                   ["trismegistos/graft", "trismegistos/gate"]}}))
+                                   ["mnemosyne", "trismegistos/graft", "trismegistos/gate"]}}))
     assert "trismegistos/escalate" in one
 
 
@@ -263,8 +268,8 @@ def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
     """
     local = {"trismegistos/graft": True, "trismegistos/escalate": True,
              "trismegistos/gate": True}
-    enabled = ["trismegistos/escalate", "trismegistos/gate", "trismegistos/graft",
-               "trismegistos/probe"]
+    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/gate",
+               "trismegistos/graft", "trismegistos/probe"]
     [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}), local=local)
     assert "trismegistos/probe" in msg
     assert "plugins.enabled" in msg
@@ -664,3 +669,23 @@ def test_every_skill_sits_in_exactly_one_category():
     assert sorted(set(found) - on_disk) == [], "categorised in skills/README.md, not in skills/"
     assert sorted(on_disk - set(found)) == [], "in skills/, missing from a category table"
     assert {n: c for n, c in found.items() if len(c) > 1} == {}, "named by two categories"
+
+
+def test_a_selected_memory_provider_that_is_not_enabled_is_reported():
+    """`memory.provider` replaces the built-in store, so an unloaded one means no memory."""
+    enabled = ["trismegistos/escalate", "trismegistos/gate", "trismegistos/graft"]
+    [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}))
+    assert "memory.provider is 'mnemosyne'" in msg and "plugins.enabled does not name it" in msg
+
+
+def test_a_home_that_may_install_catalog_defaults_is_reported():
+    """That write detaches config.yaml from this repo: it enabled four plugins once."""
+    [msg] = check(config=edited(**{"security": {"redact_secrets": True}}))
+    assert "allow_lazy_installs is not off" in msg
+    assert "detaches the profile" in msg
+
+
+def test_lazy_installs_left_on_explicitly_is_reported_too():
+    """`false` is the only accepted value: a truthy one is the behaviour, not a typo."""
+    [msg] = check(config=edited(**{"security": {"allow_lazy_installs": True}}))
+    assert "allow_lazy_installs is not off" in msg
