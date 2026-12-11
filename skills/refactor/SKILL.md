@@ -98,6 +98,7 @@ Full catalogue: [refactoring.com/catalog](https://refactoring.com/catalog/).
 - Code about to be deleted or rewritten.
 - No tests and no way to add them, and the user won't accept manual verification.
 - A deadline the user cares about more than this cleanup: note the debt and stop.
+- Inside a `ship` run, a cleanup that spans modules or needs new tests: write a ticket instead of refactoring in the verify stage.
 
 ## Credits
 

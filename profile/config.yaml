@@ -84,6 +84,7 @@ agent:
     - "Behaviour-preserving cleanup -> /refactor. Green before, green after, revert on red. Never mix a refactor and a behaviour change in one step."
     - "Hard bug or perf regression -> /diagnosing-bugs. Build the feedback loop before proposing a fix; no speculative patches."
     - "Standing rules, load the matching skill (skill_view) BEFORE the act: touching git -> branching; claiming anything done -> verify; fetching or citing web content -> web-sources; writing docs, decisions or tickets -> docs; changing tooling, env vars, secrets files or the Makefile -> project-setup; handling a secret, personal data, a leak, or a spec's risks -> security."
+    - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a delegate child, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
     - "Never claim done, fixed, passing, or ready without /verify: run the command, read the output, then say it. 'Should pass' and 'looks right' are not evidence."
     - "Issues live as markdown in .issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
     - "Find work with: grep -rl '^Status: ready-for-agent' .issues"
