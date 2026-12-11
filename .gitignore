@@ -1,4 +1,8 @@
 # Hermes writes runtime state into the linked skills/ directory.
+# .locks/ holds flock files and the curator's run guard: empty, machine-local, and
+# meaningless to anyone else. Four of them had been committed by an earlier `git add -A`
+# and the curator's guard by mine, which is what this entry stops happening again.
+skills/.locks/
 skills/.hub/
 skills/.usage.json
 skills/.usage.json.lock
