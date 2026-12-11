@@ -115,6 +115,7 @@ HERMES_STAMP  := $(PREFIX)/hermes/.trismegistos-rev
 HERMES_PY     := $(PREFIX)/hermes/.venv/bin/python
 HERMES_BIN    := $(PREFIX)/hermes/.venv/bin/hermes
 MNEMOSYNE     := $(HERMES_HOME)/plugins/mnemosyne/plugin.yaml
+DESKTOP_APP   := $(PREFIX)/hermes/apps/desktop/release/linux-unpacked/Hermes
 DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
 GRAFT_DIR     := $(PREFIX)/tools/graft
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
@@ -141,12 +142,13 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_PRESETS=$(REPO)/llama/presets.ini TRISMEGISTOS_SANDBOX_IMAGE=$(SANDBOX_IMAGE) \
             TRISMEGISTOS_GRAFT_VERSION=$(GRAFT_VERSION) PATH=$(GRAFT_DIR)/node_modules/.bin:$$PATH \
             TRISMEGISTOS_LLAMA_URL=http://127.0.0.1:$(PORT)/v1 \
-            TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1
+            TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
+            TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run report \
         install enable disable restart bump pin-llama uninstall purge-state profile-links \
-        hermes profile runtime memory defuddle graft sandbox llama effort wrapper menu
+        hermes profile runtime memory defuddle graft sandbox llama effort wrapper desktop-build menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -251,12 +253,29 @@ report:
 desktop: $(WRAPPER)
 	@exec $(WRAPPER) desktop
 
+# The packaged Electron app the menu item launches. `make menu` installed a launcher for
+# it from the first commit; nothing ever built it, which worked only because the build
+# predated this profile. Its node_modules and artifacts live in the pinned checkout, so
+# PURGE=1 took them -- and a launch cannot rebuild them, because with
+# security.allow_lazy_installs off the node-dependency step refuses ("Workspace
+# dependencies are stale or missing and lazy installs are disabled; run an explicit
+# build/update"). A menu click then did nothing at all, with no window and no error.
+#
+# --build-only is that explicit request, and builds without opening a window. Through
+# $(WRAPPER), not hermes directly: the wrapper's `desktop` branch carries the GTK/NSS
+# library path a prebuilt Electron cannot find on NixOS. 31 s from clean node_modules.
+desktop-build: $(DESKTOP_APP)
+
+$(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
+	$(WRAPPER) desktop --build-only
+	test -x $@
+
 
 # ======================================================================================
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes profile runtime memory defuddle graft sandbox llama model effort wrapper menu
+install: hermes profile runtime memory defuddle graft sandbox llama model effort wrapper desktop-build menu
 	@echo "installed. next: make enable && make check"
 
 enable:
