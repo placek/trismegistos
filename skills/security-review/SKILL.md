@@ -17,9 +17,10 @@ Walk each, in order, against the diff since the fixed point:
    file path, a template render, an eval, a deserialiser. Trace each sink back to
    its source. Any untrusted value reaching a sink without a transformation that
    closes the gap (parameterisation, quoting, escaping, allow-list) is a finding.
-2. **Secrets.** Nothing in code, fixtures, config examples, logs, or commit
-   messages carries a credential. Log lines print only what they must, scrubbed
-   for what a request can contain. Run the scanner over the range first — reading
+2. **Secrets.** The `security` skill sets the rules: nothing in code, fixtures,
+   config examples, logs, or commit messages carries a credential or personal
+   data, and log lines print only what they must. A leak found here follows its
+   rotation steps. Run the scanner over the range first — reading
    a diff for entropy by eye is not a control:
 
    ```sh

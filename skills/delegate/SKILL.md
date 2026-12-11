@@ -22,9 +22,9 @@ fit and producing a half-change.
 
 ## 1. The artefact is a ticket
 
-One `.todo/` ticket per child, written to `/to-tickets`' standard. The child has none of
+One `.issues/` ticket per child, written to `/to-tickets`' standard. The child has no user to ask and none of
 this conversation, so the ticket carries everything: what to build, the exact acceptance
-command, what is out of scope. Hand it the ticket's path and nothing else.
+command, what is out of scope. Hand it the ticket's path and the one instruction to leave its work uncommitted.
 
 If the work has no ticket yet and is small enough not to need one, a standalone brief in
 the same shape works:
@@ -33,7 +33,7 @@ the same shape works:
 Goal: <one sentence, the behaviour that must exist afterwards>
 Where: <files / module / seam; what to read first>
 Acceptance: <the exact command that must pass, e.g. `pytest tests/test_x.py -q`>
-Constraints: touch nothing outside <paths>; no refactors; no new dependencies unless named here.
+Constraints: touch nothing outside <paths>; no refactors; no new dependencies unless named here; leave the work uncommitted.
 Context: <only what the receiver cannot find by reading the code>
 ```
 
@@ -52,8 +52,11 @@ it holds the slot while you wait, and it sees only what you gave it.
 
 1. Run the acceptance command yourself. Read the output. The child's "done" is a claim;
    `/verify` applies in full.
-2. Read `git diff --stat`. Changes outside the ticket's scope are a failure **even when
+2. Read `git status` and `git diff --stat`. Children never commit, so their whole change
+   is in the working tree. Changes outside the ticket's scope are a failure **even when
    the acceptance command passes**.
+3. When the check passes, make the commits yourself: atomic, staged by name, in the shape
+   `branching` sets (a ticket's code first, then its `docs:` commit).
 
 ## 4. On a failed check
 
@@ -73,7 +76,7 @@ brief. Do not loop, and do not hand-patch a result into passing.
 
 `status=interrupted` is a stall, not a failed check: there is no check output, so
 escalation is off the table and the moves are a tighter brief or inline. First
-verify the tree the child left (`git status`, `git log`, `git diff main...HEAD`):
+verify the tree the child left (`git status`, `git diff --stat`, `git log <base>..HEAD` for anything that predates the child):
 a clean tree parks nothing; uncommitted work gets `git stash push` as in step 4.1
 before any decision.
 
@@ -86,10 +89,9 @@ lives" is a brief a child spends an hour on; "X is at <path>, read it with
 
 A child that stops at its iteration cap reports `status=completed` with a
 TRUNCATED flag — that is a completion, not an interruption: the work is usually
-on disk and the commits are the only thing missing. Verify it per step 3 (acceptance
-command, `git diff --stat`, scope), then make the commits yourself as atomic
-commits, staging only the in-scope files — a live checkout carries other people's
-uncommitted and untracked work, so `git add -A` is out.
+on disk, uncommitted as always. Verify it per step 3 (acceptance command,
+`git diff --stat`, scope), then commit it yourself as step 3.3 says, staging only the
+in-scope files.
 
 ## 5. Proposing an escalation
 
@@ -127,7 +129,7 @@ when the limit resets, and stop.
   the limit lockout, and writes the decision to a log. A hand-rolled `claude` call does
   none of that and spends the quota invisibly.
 - Escalation is never yours to take. You propose; the user decides.
-- `/routing-mode local` makes `escalate` refuse before Laya is even asked. Check
+- `escalation_mode` set to `local` makes `escalate` refuse before Laya is even asked. Check
   `escalation_status()` if you are unsure where the session stands.
 - Never delegate `/ship`, an unscoped "make it work", or the decision that something is
   done. Delegation does not transfer responsibility — for either receiver: you write the

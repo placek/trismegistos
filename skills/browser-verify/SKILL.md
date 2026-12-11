@@ -1,6 +1,6 @@
 ---
 name: browser-verify
-description: Verify browser-facing work in a real headless browser via playwright-cli. Use when a project's acceptance seam is a rendered page (frontend, web app, anything observed in a browser). Setup is lazy: the browser is added to the sandbox only when the first such project lands.
+description: "Verify browser-facing work in a real headless browser via playwright-cli. Use when a project's acceptance seam is a rendered page (frontend, web app, anything observed in a browser). Setup is lazy: the browser is added to the sandbox only when the first such project lands."
 ---
 
 # Browser Verify
@@ -17,7 +17,7 @@ screenshots, no vision model.
 The sandbox ships without a browser, on purpose. When the first
 browser-facing project lands:
 
-1. Open a ticket for it (`.todo/`): add a headless Chromium to
+1. Open a ticket for it (`.issues/`): add a headless Chromium to
    `sandbox/Dockerfile` plus `playwright-cli`, rebuild with `make install`,
    verify with `make check`.
 2. Until that ticket is done, browser verification is **not possible**, and a

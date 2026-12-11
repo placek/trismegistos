@@ -36,7 +36,7 @@ def ledger_rows(world):
 
 def rec(esc, **over):
     args = {
-        "ticket": ".todo/f/01-do-the-thing.md",
+        "ticket": ".issues/f/01-do-the-thing.md",
         "receiver": "child",
         "verdict": "pass",
         "acceptance": "make test",
@@ -55,7 +55,7 @@ def test_record_writes_one_distinguishable_row(world):
     rows = ledger_rows(world)
     assert len(rows) == 1
     row = rows[0]
-    assert row["ticket"] == ".todo/f/01-do-the-thing.md"
+    assert row["ticket"] == ".issues/f/01-do-the-thing.md"
     assert row["receiver"] == "child"
     assert row["verdict"] == "pass"
     assert row["acceptance"] == "make test"

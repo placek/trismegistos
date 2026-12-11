@@ -27,12 +27,22 @@ commit.
   tree in a state that makes sense on its own (tests pass where they exist, no
   half-applied renames).
 - Imperative subject (`Add the invoice endpoint`, not `Added` / `adding`),
-  body explains **why** the change exists, not what the diff shows.
+  body explains **why** the change exists, not what the diff shows. The
+  subject carries no type prefix; `docs:` is the one exception (below).
+- Stage by name: `git add <paths>` or `git add -p`. A checkout carries other
+  people's uncommitted and untracked work, and `git add -A` or `git add .`
+  would sweep it into the commit.
 - If work happened without commits, make the atomic commits afterwards:
   split what is in the tree into its logical changes in order, committing each
   with `git add -p` where one hunk does not belong to the next commit.
 - A commit is a unit a reviewer can accept or reject alone. If two changes
   cannot be rejected independently, they are one commit.
+- **Docs are their own commits**, subject `docs: <what changed>` with a body
+  that says why, touching docs paths only, placed after the code commit they
+  describe on the same branch (what to write is the `docs` skill's business).
+- Commit as part of the work on the feature branch. Push when the user or the
+  task asks for it. Amending or rewriting commits is for unpublished commits
+  only; published history stays as it is.
 
 ## 3. Merging: always a merge commit, with a summary
 
@@ -51,37 +61,22 @@ commit.
   `git commit --allow-empty -m "<the same summary>"` — then merge with
   `--no-ff`. The summary then exists as a real commit on the branch, and the
   merge commit records it.
-- Before merging: run the project's full checks on the final tree, with
-  evidence in this session. After merging: run the checks on the merged result
-  before deleting the branch.
+- Before merging and again on the merged result, run the `verify` gate; delete
+  the branch only after the merged result passes.
 - Never rewrite the base's history. A merge that needs rebasing the feature
   first is done on the feature branch, not the base.
 
-## 4. Previewing and dry-running merge sequences
+## 4. Scratch branches
 
-For multi-step merge plans (branch → branch → base, several branches in an
-order):
+Throwaway work (a prototype, a research capture, an experiment) lives on
+`scratch/<slug>`, cut from the base like any feature branch. A scratch branch
+is never merged: it is deleted when the work is done, or kept as a primary
+source and named in the ticket or doc that cites it. The stop-and-ask check in
+section 1 applies to feature branches only; whatever the scratch work proved is
+carried onto a normal feature branch by new commits.
 
-- **Map conflicts before merging**: `git merge-tree --write-tree <base> <branch>`
-  (git ≥ 2.38) prints the merged tree and any conflicts without touching the
-  worktree. For sequential merges, chain: take the tree hash, make a dangling
-  preview parent with `git commit-tree <tree> -p <base> -p <branch>`, and
-  merge-tree the next branch against it. Dangling commits are harmless.
-- **Dry-run the script before the real remote**: build a throwaway local
-  clone — `git clone --bare <repo> /tmp/x/origin.git`,
-  `git clone /tmp/x/origin.git /tmp/x/clone`, push a synthetic placeholder
-  branch (empty commit) for any remote-only branch the script merges, run the
-  script, then verify the final `git log --oneline --graph` shape and each
-  merge's message. Use a fresh temp dir per run; `rm -rf` of the old one gets
-  blocked by the approval gate, a new path does not.
-- **Merges inside scripts target `origin/<branch>` refs, not local branch
-  names** — a checkout may lack the local branch and `git merge <name>` dies
-  with "not something we can merge"; the origin ref is the state on the remote,
-  which is what you want to merge. Fetch the branch list first, and let
-  checkout fall back to `git checkout -b <name> origin/<name>`.
-- A clone of a bare repo has only the default branch locally; create the other
-  branches from `origin/<name>` refs, not bare names.
-- `bash -n` plus the dry-run is the full verification available for a merge
-  script when the real remote is unreachable — say so plainly. A dry-run does
-  not cover the real remote's state, nor the real content of any branch you
-  replaced with a placeholder.
+## 5. Multi-branch merge plans
+
+Merging several branches in an order, or scripting merges, follows
+[`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md): previewing conflicts, dry-running
+against a throwaway clone, and which refs a script merges.

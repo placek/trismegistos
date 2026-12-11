@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Run a feature end to end through the other skills: grill the idea, spec and ticket it, write failing acceptance tests, implement outside-in, verify, document, report. Resumes from `.todo/<feature>/` when re-run."
+description: "Run a feature end to end through the other skills: grill the idea, spec and ticket it, write failing acceptance tests, implement outside-in, verify, document, report. Resumes from `.issues/<feature>/` when re-run."
 ---
 
 # Ship
@@ -14,9 +14,11 @@ vision  →  plan  →  acceptance  →  implement  →  verify  →  document  
 
 Three gates stop for the user: after **vision** (shared understanding), after **plan** (tickets approved), and after **acceptance** (the acceptance tests that frame the work are written and red). From there ship runs to the end without check-ins. Only four things stop it: an irreversible or destructive operation; a security-sensitive action; a side effect outside the repo (a merge, a push, a publish); or a plan so broken that every path forward is a guess. Everything else is a **ruling**: decide, record it in the ship log as `Ruling: <what> - <why> - <cost if wrong>`, keep going.
 
+**Between gates, unattended means ruled, not asked.** Every skill ship loads runs without a user at hand. Where one says to ask or confirm (`tdd` confirming seams, `diagnosing-bugs` showing its hypotheses), take its recommended option, log a ruling, and continue. The four stops stay stops.
+
 ## State and resume
 
-Everything lives in `.todo/<feature-slug>/`, next to the `spec.md` and tickets the other skills write. Ship keeps its own section at the bottom of `spec.md`:
+Everything lives in `.issues/<feature-slug>/`, next to the `spec.md` and tickets the other skills write. Ship keeps its own section at the bottom of `spec.md`:
 
 ```markdown
 ## Ship
@@ -35,9 +37,9 @@ Branch: feature/<slug>
 Ruling: ...
 ```
 
-On invocation, resolve the feature slug from the argument (or ask for one line describing the work and derive it). If `.todo/<slug>/spec.md` exists, read its `## Ship` section and resume at the first unchecked stage; do not redo checked stages. If it does not exist, start at vision. Announce where you are: "Resuming `invoice-payments` at implement, 2 of 4 tickets done."
+On invocation, resolve the feature slug from the argument (or ask for one line describing the work and derive it). If `.issues/<slug>/spec.md` exists, read its `## Ship` section and resume at the first unchecked stage; do not redo checked stages. If it does not exist, start at vision. Announce where you are: "Resuming `invoice-payments` at implement, 2 of 4 tickets done."
 
-Before touching code, make sure you are on `feature/<slug>` (create it from the current branch if needed). Never implement on `main`/`master`.
+Before touching code, load `branching` (`skill_view`) and follow it to the merge: it pins the base, cuts `feature/<slug>`, and sets the shape of the commits. Never implement on `main`/`master`.
 
 ## Stages
 
@@ -56,9 +58,11 @@ Tick `vision`.
 
 ### 2. Plan
 
-Load the `to-spec` skill (`skill_view`): synthesise the conversation into `.todo/<slug>/spec.md`. Then load `to-tickets`: break it into tracer-bullet tickets with `Blocked by:` edges. `to-tickets` already quizzes the user on the breakdown; their approval of it is the **second gate**. For a small change, write one ticket by hand from the `to-tickets` template and skip the quiz.
+Load the `to-spec` skill (`skill_view`): synthesise the conversation into `.issues/<slug>/spec.md`. Then load `to-tickets`: break it into tracer-bullet tickets with `Blocked by:` edges. `to-tickets` already quizzes the user on the breakdown; their approval of it is the **second gate**. For a small change, write one ticket by hand from the `to-tickets` template and skip the quiz.
 
-Append the `## Ship` section to `spec.md`, tick `plan` with the ticket count, commit `.todo/` on the branch.
+Load `security` (`skill_view`) for the spec's *Security and data* section: assets, trust boundaries, data classes, top threats, and a control per threat; each control becomes a ticket.
+
+Append the `## Ship` section to `spec.md`, tick `plan` with the ticket count, commit `.issues/` on the branch.
 
 ### 3. Acceptance
 
@@ -83,7 +87,7 @@ Load the `implement` skill (`skill_view`); it keeps ticket `Status:` lines curre
 - When the ticket's acceptance tests go green, the ticket is `done`, with its acceptance criteria ticked. Not before.
 - Refactoring waits for step 5. Acceptance-test changes are rulings (see Hardening).
 
-**Delegating tickets.** A ticket bigger than a surgical edit goes through `delegate` (`skill_view`), one ticket per brief: the ticket file, its acceptance tests as the acceptance command, `spec.md`, `CONTEXT.md` if present, and an instruction to load `tdd`. Nothing from this conversation. A local child takes it first, and the tickets run one after another, because the model serves a single slot. If a ticket fails its acceptance tests, `delegate` says what the moves are — a tighter brief, the work inline, or a proposal to escalate — and the escalation is the user's call, never yours. When one returns, do not trust its report: read `git diff` for its commits and run the ticket's acceptance tests yourself before marking it done — then record the outcome, as `delegate` says.
+**Delegating tickets.** `implement` hands every ticket bigger than a surgical edit to `delegate`, one ticket per brief: the ticket file, its acceptance tests as the acceptance command, `spec.md`, `CONTEXT.md` if present, and an instruction to load `tdd`. Ship adds nothing to the delegation rules.
 
 Do not stop between tickets. Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnosing-bugs` rather than guessing. A perf-scoped ticket runs the `perf` skill (`skill_view`) as its inner loop instead of `tdd`: baseline before code, budget from the spec, one change per measurement.
 
@@ -91,11 +95,11 @@ Tick `implement` when every ticket is `Status: done`.
 
 ### 5. Verify
 
-Load the `verify` skill (`skill_view`) and hold to it for the rest of the run.
+Load the `verify` skill (`skill_view`) and hold to it for the rest of the run. The gate command is the project's `check` target (`project-setup`).
 
 1. Run the project's full checks: typecheck, lint, test suite, build. All green, evidence in this session.
 2. Walk the spec's acceptance criteria and user stories one by one against the running code. Tick each in the ticket files; a criterion you cannot demonstrate is not met.
-3. Load `code-review` (`skill_view`) against the branch's merge base, and `security-review` (`skill_view`) over the same diff. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. This is also where refactoring belongs (`refactor` if it is more than a local cleanup). Findings you decline become rulings. Minor polish is listed for the report, not fixed.
+3. Load `code-review` (`skill_view`) against the branch's merge base; it runs `security-review` over the same diff as its third axis. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. A cleanup that touches one module and needs no new tests is made here (`refactor` for the steps); anything larger becomes a new ticket. Findings you decline become rulings. Minor polish is listed for the report, not fixed.
 4. Repeat 1-3 until a pass produces no fixes.
 
 Tick `verify` with the commands and results (`tests 84/84, tsc clean, build ok`).
@@ -106,13 +110,13 @@ Documentation is part of the change, not an afterthought.
 
 - Update every doc the change made stale or incomplete: README, `docs/`, CHANGELOG, API reference, CLI help, config examples, comments that described the old behaviour. Add docs for anything a user needs to know to use the feature.
 - Load `domain-modeling` (`skill_view`) once more: any term the work introduced goes into `CONTEXT.md`; any decision that met the three ADR tests gets its ADR.
-- Commit.
+- Load `docs` (`skill_view`) and route each outcome to its home, then commit the result as `docs: <what changed>` (`branching`).
 
 Tick `document`.
 
 ### 7. Report
 
-Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.todo/<slug>/report.md`. If the run stopped short (a spike, a blocker), write a progress report instead.
+Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.issues/<slug>/report.md`. The durable record of the work is the `docs/log/` entry written in the document stage; the report links to it and may be deleted with the ticket folder. If the run stopped short (a spike, a blocker), write a progress report instead.
 
 Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
 
@@ -121,14 +125,14 @@ Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
 Run the full checks once more on the final tree (evidence, again). Then present exactly this and wait:
 
 ```
-Shipped <feature> on feature/<slug>: N commits, all checks green, report at .todo/<slug>/report.md.
+Shipped <feature> on feature/<slug>: N commits, all checks green, report at .issues/<slug>/report.md.
 
 1. Merge into <base> locally
 2. Push and open a pull request
 3. Leave the branch as it is
 ```
 
-Carry out the choice. For 1, run the checks again on the merged result before deleting the branch. For 2, follow the repo's PR conventions and report the URL. Tick `finish`.
+Carry out the choice. For 1, merge as `branching` prescribes (`--no-ff`, summary message), then run the checks again on the merged result before deleting the branch. For 2, follow the repo's PR conventions and report the URL. Tick `finish`.
 
 End with two lists in your final message, both exhaustive: **Rulings I made** (from the ship log, each with its cost if wrong) and **Left for later** (deferred review findings, follow-up ideas, remaining smells). They are the only place the decisions you took on the user's behalf reach them.
 
@@ -137,7 +141,7 @@ End with two lists in your final message, both exhaustive: **Rulings I made** (f
 - It does not re-grill on resume: a checked stage is done.
 - It does not skip a gate because the answer seems obvious. Present, then wait.
 - It does not merge, push, or publish without the user choosing it in step 8.
-- It does not fix bugs or refactor beyond the tickets. Those are new tickets, or a `refactor` session.
+- It does not fix bugs or refactor beyond the tickets, except the verify-stage cleanup above. Anything else is a new ticket, or a `refactor` session.
 
 ## Credits
 

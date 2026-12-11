@@ -21,7 +21,7 @@ Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and 
 ### 1. Baseline
 
 - Read every file you intend to change. Read, don't skim.
-- Find the test command (project config, README, CI). Run it. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
+- Run the project's gate: the `check` target (`project-setup`). Without one, find the test command in the config, README and CI. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
 - If the target has no tests, say so. Either write **characterization tests** first (they assert what the code does *now*, right or wrong, at the public interface) or get the user's explicit acknowledgement that verification is manual. Never proceed silently.
 - Commit or stash unrelated changes so `git status` is clean. Every green step will be a commit.
 
@@ -62,7 +62,7 @@ For each step:
 1. State the operation: "Extract Function: lines 67-89 of `processOrder` into `calculateDiscount`".
 2. Apply exactly that change.
 3. Run the fast static check first if the project has one (typecheck, linter, compile), then the tests. Show the command and the result.
-4. **Green**: commit with the technique as the message (`refactor: extract calculateDiscount`). Move to the next step.
+4. **Green**: commit with the technique as an imperative subject (`Extract calculateDiscount from processOrder`) and the reason in the body, as `branching` sets out; the subject carries no `refactor:` prefix. Move to the next step.
 5. **Red**: revert the step (`git checkout -- .` or undo the edit). Say which test failed and why. Split the step smaller or reconsider it. Do not proceed until the tree is green.
 
 Re-read a file before editing it if you haven't looked at it in a while; in long sessions the code may have moved under you.
@@ -98,6 +98,7 @@ Full catalogue: [refactoring.com/catalog](https://refactoring.com/catalog/).
 - Code about to be deleted or rewritten.
 - No tests and no way to add them, and the user won't accept manual verification.
 - A deadline the user cares about more than this cleanup: note the debt and stop.
+- Inside a `ship` run, a cleanup that spans modules or needs new tests: write a ticket instead of refactoring in the verify stage.
 
 ## Credits
 

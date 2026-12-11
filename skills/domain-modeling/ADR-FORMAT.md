@@ -1,30 +1,12 @@
 # ADR Format
 
-ADRs live in `docs/adr/` and use sequential numbering: `0001-slug.md`, `0002-slug.md`, etc.
+ADRs live in `docs/decisions/` as `NNNN-slug.md` (sequential numbers: `0001-slug.md`, `0002-slug.md`). The `docs` skill owns the file's front matter, template, status values and index entry; follow it for every ADR. Create the directory lazily, when the first ADR is needed.
 
-Create the `docs/adr/` directory lazily: only when the first ADR is needed.
-
-## Template
-
-```md
-# {Short title of the decision}
-
-{1-3 sentences: what's the context, what did we decide, and why.}
-```
-
-That's it. An ADR can be a single paragraph. The value is in recording *that* a decision was made and *why*, not in filling out sections.
-
-## Optional sections
-
-Only include these when they add genuine value. Most ADRs won't need them.
-
-- **Status** frontmatter (`proposed | accepted | deprecated | superseded by ADR-NNNN`): useful when decisions are revisited
-- **Considered Options**: only when the rejected alternatives are worth remembering
-- **Consequences**: only when non-obvious downstream effects need to be called out
+A short ADR is fine: when the context is obvious, Context, Decision and Consequences can be a sentence each. The value is in recording *that* a decision was made and *why*.
 
 ## Numbering
 
-Scan `docs/adr/` for the highest existing number and increment by one.
+Scan `docs/decisions/` for the highest existing number and increment by one.
 
 ## When to offer an ADR
 

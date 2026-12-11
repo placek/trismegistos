@@ -21,7 +21,7 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 **Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
-Ask: "What's the public interface, and which seams should we test?"
+Ask: "What's the public interface, and which seams should we test?" Unattended (inside `ship`, or as a `delegate` child), the spec's Testing Decisions name the seams: take them, and log a ruling for any seam the spec left open.
 
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), load the `codebase-design` skill (`skill_view`) for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
 
@@ -39,4 +39,4 @@ The red-green loop above is the **inner loop**. Outside-in TDD adds an **outer l
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
-- **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill) or to a separate `refactor` session, not the red → green implementation cycle.
+- **Refactoring is not part of the loop.** It belongs to the verify stage of a `ship` run (when it is one module and needs no new tests) or to a separate `refactor` session, not the red → green implementation cycle.

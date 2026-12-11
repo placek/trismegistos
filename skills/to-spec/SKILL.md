@@ -1,11 +1,11 @@
 ---
 name: to-spec
-description: "Turn the current conversation into a spec and save it to `.todo/`: no interview, just synthesis of what you've already discussed."
+description: "Turn the current conversation into a spec and save it to `.issues/`: no interview, just synthesis of what you've already discussed."
 ---
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 
-Issues live as markdown files in `.todo/` at the repo root (create it if missing). The spec goes to `.todo/<feature-slug>/spec.md`.
+Issues live as markdown files in `.issues/` at the repo root (create it if missing). The spec goes to `.issues/<feature-slug>/spec.md`.
 
 ## Process
 
@@ -15,7 +15,7 @@ Issues live as markdown files in `.todo/` at the repo root (create it if missing
 
 Check with the user that these seams match their expectations.
 
-3. Write the spec using the template below and save it to `.todo/<feature-slug>/spec.md`. Put a `Status: ready-for-agent` line under the title - no need for additional triage.
+3. Write the spec using the template below and save it to `.issues/<feature-slug>/spec.md`. Put a `Status: ready-for-agent` line under the title - no need for additional triage.
 
 <spec-template>
 
@@ -72,6 +72,10 @@ Two contract rules bind the API-contract part of this section:
 Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
 Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
+
+## Security and Data
+
+Load the `security` skill (`skill_view`) and answer, in a few lines: the assets worth taking, the actors and trust boundaries, the data classes touched (secret, personal, internal, public), the top threats, and the control for each. Personal data adds a purpose, a lawful basis and a retention period per field. Write "none: <why>" when the feature touches no data and no boundary.
 
 ## Testing Decisions
 

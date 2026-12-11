@@ -1,0 +1,28 @@
+# Previewing and dry-running merge sequences
+
+For multi-step merge plans (branch → branch → base, several branches in an
+order):
+
+- **Map conflicts before merging**: `git merge-tree --write-tree <base> <branch>`
+  (git ≥ 2.38) prints the merged tree and any conflicts without touching the
+  worktree. For sequential merges, chain: take the tree hash, make a dangling
+  preview parent with `git commit-tree <tree> -p <base> -p <branch>`, and
+  merge-tree the next branch against it. Dangling commits are harmless.
+- **Dry-run the script before the real remote**: build a throwaway local
+  clone — `git clone --bare <repo> /tmp/x/origin.git`,
+  `git clone /tmp/x/origin.git /tmp/x/clone`, push a synthetic placeholder
+  branch (empty commit) for any remote-only branch the script merges, run the
+  script, then verify the final `git log --oneline --graph` shape and each
+  merge's message. Use a fresh temp dir per run; `rm -rf` of the old one gets
+  blocked by the approval gate, a new path does not.
+- **Merges inside scripts target `origin/<branch>` refs, not local branch
+  names** — a checkout may lack the local branch and `git merge <name>` dies
+  with "not something we can merge"; the origin ref is the state on the remote,
+  which is what you want to merge. Fetch the branch list first, and let
+  checkout fall back to `git checkout -b <name> origin/<name>`.
+- A clone of a bare repo has only the default branch locally; create the other
+  branches from `origin/<name>` refs, not bare names.
+- `bash -n` plus the dry-run is the full verification available for a merge
+  script when the real remote is unreachable — say so plainly. A dry-run does
+  not cover the real remote's state, nor the real content of any branch you
+  replaced with a placeholder.

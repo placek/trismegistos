@@ -1,13 +1,13 @@
 ---
 name: to-tickets
-description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, saved as one markdown file per ticket in `.todo/`.
+description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, saved as one markdown file per ticket in `.issues/`.
 ---
 
 # To Tickets
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-Tickets live as markdown files in `.todo/<feature-slug>/`, next to the feature's `spec.md` if there is one.
+Tickets live as markdown files in `.issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
 
 **A ticket is a contract, not a note to self.** Whoever picks it up has none of the conversation
 that produced it: a `delegate_task` child with a fresh context, Claude Code reading the file from
@@ -20,7 +20,7 @@ and scope boundaries stated rather than assumed.
 
 ### 1. Gather context
 
-Work from whatever is already in the conversation context. If the user passes a reference (e.g. `.todo/<feature-slug>/spec.md`) as an argument, read the full file, including any `## Comments`.
+Work from whatever is already in the conversation context. If the user passes a reference (e.g. `.issues/<feature-slug>/spec.md`) as an argument, read the full file, including any `## Comments`.
 
 ### 2. Explore the codebase (optional)
 
@@ -63,7 +63,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Write the ticket files
 
-Write one file per approved ticket to `.todo/<feature-slug>/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's `Blocked by:` line lists the numbers of the tickets it depends on. Use the ticket template below: one ticket per file, never a single combined file. Set `Status: ready-for-agent` unless instructed otherwise; the tickets are agent-grabbable by construction.
+Write one file per approved ticket to `.issues/<feature-slug>/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's `Blocked by:` line lists the numbers of the tickets it depends on. Use the ticket template below: one ticket per file, never a single combined file. Set `Status: ready-for-agent` unless instructed otherwise; the tickets are agent-grabbable by construction.
 
 Work the **frontier**: any ticket whose blockers are all `Status: done`. For a purely linear chain that means top to bottom.
 
