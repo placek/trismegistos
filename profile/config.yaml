@@ -46,7 +46,7 @@ terminal:
   docker_persist_across_processes: true
   docker_network: true
 
-  font_family: JetBrains Mono
+  font_family: CaskaydiaCove Nerd Font
 
 # Rewind is a coding agent's safety net: it makes the tdd/refactor skills'
 # "revert on red" cheap instead of a git surgery session.
@@ -67,6 +67,10 @@ display:
   mouse_tracking: all
   in_app_tours: false
   in_app_tips: false
+  personality: concise
+  pet:
+    enabled: false
+    slug: paperclip
 
 agent:
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
@@ -410,6 +414,9 @@ plugins:
   #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
   #   to enable before that gate is proven to reach a human: it fails closed, so an
   #   unreachable gate means escalate refuses rather than runs.
+  # trismegistos/voice — local, manifest-only: declares piper-tts for the pinned venv so
+  #   the local piper TTS provider can import it (faster-whisper rides in via the `voice`
+  #   extra in PM_EXTRAS). No hooks, no tools.
   # mnemosyne — the memory provider selected above; catalog plugin, community tier,
   #   0.7.7 at catalog pin 7106311a. It lives in $HERMES_HOME/plugins/ rather than in
   #   this repo, so `uninstall PURGE=1` takes it; `make install`'s `memory` step is
@@ -420,6 +427,7 @@ plugins:
     - trismegistos/escalate
     - trismegistos/gate
     - trismegistos/graft
+    - trismegistos/voice
     - web/ddgs
     - web/defuddle
     - web/firecrawl
@@ -576,3 +584,16 @@ telemetry:
     enabled: false
     send: false
     offer_version: 2
+
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+    language: pl
+tts:
+  provider: piper
+  piper:
+    voice: pl_PL-gosia-medium
+voice:
+  auto_tts: true
