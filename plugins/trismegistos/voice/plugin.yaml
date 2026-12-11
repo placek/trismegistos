@@ -1,8 +1,0 @@
-name: trismegistos-voice
-version: 0.1.0
-description: "Manifest-only: declares piper-tts for the pinned venv so the local piper TTS provider can import it. faster-whisper (local STT) comes in through the `voice` extra in PM_EXTRAS. No hooks, no tools."
-author: placek
-license: MIT
-kind: standalone
-python_dependencies:
-  - "piper-tts>=1.3,<2"

@@ -414,9 +414,6 @@ plugins:
   #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
   #   to enable before that gate is proven to reach a human: it fails closed, so an
   #   unreachable gate means escalate refuses rather than runs.
-  # trismegistos/voice — local, manifest-only: declares piper-tts for the pinned venv so
-  #   the local piper TTS provider can import it (faster-whisper rides in via the `voice`
-  #   extra in PM_EXTRAS). No hooks, no tools.
   # mnemosyne — the memory provider selected above; catalog plugin, community tier,
   #   0.7.7 at catalog pin 7106311a. It lives in $HERMES_HOME/plugins/ rather than in
   #   this repo, so `uninstall PURGE=1` takes it; `make install`'s `memory` step is
@@ -427,7 +424,6 @@ plugins:
     - trismegistos/escalate
     - trismegistos/gate
     - trismegistos/graft
-    - trismegistos/voice
     - web/ddgs
     - web/defuddle
     - web/firecrawl
@@ -585,15 +581,38 @@ telemetry:
     send: false
     offer_version: 2
 
+# The chained voice chat, local end to end: nothing here calls out to a cloud API, so
+# `voice.client_direct` cannot apply and the desktop relays audio through the gateway
+# (speech/voice/client_config.py returns mode: relay for a local provider -- the floor,
+# not an error). Both halves are installed, not fetched: the packages come from
+# PM_EXTRAS (`voice`, `piper`), because security.allow_lazy_installs is off above and
+# the piper importer has no lazy-install path at all.
 stt:
   provider: local
+  # The global hint every provider inherits (stt.local.language is left blank so it
+  # does): Whisper auto-detect misreads short, accented Polish clips, so the language is
+  # named rather than guessed. Keeping only the global means the two cannot disagree.
   language: pl
   local:
+    # tiny | base | small | medium | large-v3 | turbo. `small` is the floor that gets
+    # Polish inflection right often enough to be worth dictating into; the model lands
+    # in the Hugging Face cache on first use.
     model: small
-    language: pl
+    # Device is left at ctranslate2's `auto`, which resolves to CPU int8 here: the venv
+    # carries no CUDA runtime for it, and llama.cpp holds the card anyway (the preset
+    # leaves well under a gigabyte free). Measured at ~0.7s for a 4.5s clip, so there is
+    # nothing to win by pinning `device: cuda` until the router stops owning the GPU.
 tts:
   provider: piper
   piper:
+    # One of five Polish voices in rhasspy/piper-voices; downloaded on first synthesis
+    # into $HERMES_HOME/cache/piper-voices/. The others: darkman-medium, mc_speech-medium,
+    # bass-high, mls_6892-low.
     voice: pl_PL-gosia-medium
 voice:
+  # Desktop reads this once, as the initial state of its own "Read replies aloud" toggle
+  # (apps/desktop store/voice-prefs.ts); after that the toggle is local and this key is
+  # ignored. So it speaks every reply, code blocks included, until it is switched off
+  # there -- voice.auto_tts_mode: voice_only would narrow that on the gateway platforms,
+  # but the desktop does not read it.
   auto_tts: true
