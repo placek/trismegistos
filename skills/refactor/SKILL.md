@@ -62,7 +62,7 @@ For each step:
 1. State the operation: "Extract Function: lines 67-89 of `processOrder` into `calculateDiscount`".
 2. Apply exactly that change.
 3. Run the fast static check first if the project has one (typecheck, linter, compile), then the tests. Show the command and the result.
-4. **Green**: commit with the technique as the message (`refactor: extract calculateDiscount`). Move to the next step.
+4. **Green**: commit with the technique as an imperative subject (`Extract calculateDiscount from processOrder`) and the reason in the body, as `branching` sets out; the subject carries no `refactor:` prefix. Move to the next step.
 5. **Red**: revert the step (`git checkout -- .` or undo the edit). Say which test failed and why. Split the step smaller or reconsider it. Do not proceed until the tree is green.
 
 Re-read a file before editing it if you haven't looked at it in a while; in long sessions the code may have moved under you.

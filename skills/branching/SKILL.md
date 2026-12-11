@@ -27,15 +27,19 @@ commit.
   tree in a state that makes sense on its own (tests pass where they exist, no
   half-applied renames).
 - Imperative subject (`Add the invoice endpoint`, not `Added` / `adding`),
-  body explains **why** the change exists, not what the diff shows.
+  body explains **why** the change exists, not what the diff shows. The
+  subject carries no type prefix; `docs:` is the one exception (below).
+- Stage by name: `git add <paths>` or `git add -p`. A checkout carries other
+  people's uncommitted and untracked work, and `git add -A` or `git add .`
+  would sweep it into the commit.
 - If work happened without commits, make the atomic commits afterwards:
   split what is in the tree into its logical changes in order, committing each
   with `git add -p` where one hunk does not belong to the next commit.
 - A commit is a unit a reviewer can accept or reject alone. If two changes
   cannot be rejected independently, they are one commit.
-- **Docs are their own commits**, subject `docs: <what changed>`, touching docs
-  paths only, placed after the code commit they describe on the same branch
-  (what to write is the `docs` skill's business).
+- **Docs are their own commits**, subject `docs: <what changed>` with a body
+  that says why, touching docs paths only, placed after the code commit they
+  describe on the same branch (what to write is the `docs` skill's business).
 - Commit as part of the work on the feature branch. Push when the user or the
   task asks for it. Amending or rewriting commits is for unpublished commits
   only; published history stays as it is.
@@ -62,7 +66,16 @@ commit.
 - Never rewrite the base's history. A merge that needs rebasing the feature
   first is done on the feature branch, not the base.
 
-## 4. Multi-branch merge plans
+## 4. Scratch branches
+
+Throwaway work (a prototype, a research capture, an experiment) lives on
+`scratch/<slug>`, cut from the base like any feature branch. A scratch branch
+is never merged: it is deleted when the work is done, or kept as a primary
+source and named in the ticket or doc that cites it. The stop-and-ask check in
+section 1 applies to feature branches only; whatever the scratch work proved is
+carried onto a normal feature branch by new commits.
+
+## 5. Multi-branch merge plans
 
 Merging several branches in an order, or scripting merges, follows
 [`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md): previewing conflicts, dry-running
