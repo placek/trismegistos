@@ -18,6 +18,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Optional
 
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
@@ -358,14 +359,41 @@ GATEWAY_PLATFORMS = {
     "platforms/telegram": ("telegram", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USERS")}
 
 
-def check_gateway_platforms() -> None:
-    """For each enabled platform: is its SDK installed, and is its switch set?
+def _live_platform_states() -> Optional[dict]:
+    """``platforms`` from the running gateway's own state file, or None when none runs.
 
-    Two states are both fine and must read differently. "Enabled, SDK present, no token"
-    is armed-and-waiting -- the intended resting state while a token is still being
-    fetched -- so it warns. "Enabled, token set, SDK missing" is the one that fails: with
-    security.allow_lazy_installs off the adapter cannot fetch its own SDK, so the gateway
-    comes up reporting the platform unavailable and the next message simply goes nowhere.
+    The gateway writes $HERMES_HOME/gateway_state.json and keeps a ``platforms`` map in
+    it: per platform a ``state`` ("connected", ...), an ``error_code``/``error_message``
+    and a ``needs_attention`` flag. That map is the only honest answer to "is this
+    platform live", because it is the gateway's own verdict after it tried to connect.
+
+    The file outlives the process that wrote it, so a recorded pid that is gone means a
+    stale file and None -- otherwise a check would report a long-dead gateway's last
+    good state as current.
+    """
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    try:
+        state = json.loads((home / "gateway_state.json").read_text())
+    except (OSError, ValueError):
+        return None
+    pid = state.get("pid")
+    if not isinstance(pid, int) or not Path(f"/proc/{pid}").exists():
+        return None
+    platforms = state.get("platforms")
+    return platforms if isinstance(platforms, dict) else None
+
+
+def check_gateway_platforms() -> None:
+    """For each enabled platform: can its adapter load, and did it actually connect?
+
+    Two questions with two different sources of truth, and conflating them is what the
+    first version of this check got wrong. Whether the SDK is installed is answerable
+    here and now, from pm. Whether the platform is LIVE is not: the credential is the
+    platform's enable switch, and Hermes resolves credentials through `get_secret`, which
+    reads more than the profile's .env -- so a token the gateway is holding can be absent
+    from the file this check used to read, and the check called a working Telegram bot
+    "ready and waiting". The gateway's own `platforms` map answers it instead; the .env
+    probe survives only as the no-gateway fallback, and says that is what it is.
     """
     from hermes_yaml import safe_load
 
@@ -383,29 +411,48 @@ def check_gateway_platforms() -> None:
         import pm
     except ImportError:
         pm = None
+    live = _live_platform_states()
     for key, (extra, token_var, allow_var) in sorted(selected.items()):
-        have_sdk = pm.available(extra) if pm is not None else False
-        # The gateway reads the profile's .env, so the check has to as well -- the
-        # Makefile sources it before running this, which is what puts it in os.environ.
-        token = os.environ.get(token_var, "").strip()
-        if token and not have_sdk:
-            fail(f"{key}: {token_var} is set but the `{extra}` extra is not installed, and "
-                 "lazy installs are off -- the platform will report unavailable. "
-                 f"Add `{extra}` to PM_EXTRAS and run `make runtime`")
-        elif not have_sdk:
+        # The SDK gate is unconditional: with security.allow_lazy_installs off the
+        # adapter cannot fetch its own SDK, so a missing extra means the platform can
+        # never connect, whatever the credential says.
+        if pm is None or not pm.available(extra):
             fail(f"{key}: the `{extra}` extra is not installed (PM_EXTRAS, `make runtime`); "
-                 "the adapter cannot load even once a token arrives")
-        elif not token:
-            warn(f"{key}: ready and waiting -- `{extra}` installed, {token_var} not set in "
-                 f"{home}/.env, so the gateway starts without this platform. `make env-sync` "
-                 "puts the variable there; `make reset` starts it once it is filled in")
-        elif not os.environ.get(allow_var, "").strip():
-            ok(f"{key}: {token_var} set, SDK present")
-            warn(f"{key}: {allow_var} is empty. Not open access -- an unlisted sender is "
-                 "refused and offered a pairing code you must approve -- but setting it is "
-                 "tighter and quieter, and this agent's terminal is this host")
+                 "the adapter cannot load, so the platform can never connect")
+            continue
+        name = key.rsplit("/", 1)[-1]
+        entry = (live or {}).get(name) or {}
+        state = str(entry.get("state") or "")
+        if state == "connected" and not entry.get("needs_attention"):
+            # Connected is the end state, and the authorization note below would fire on
+            # every run here (the allowlist is resolved the same unreadable way as the
+            # token), so it stays quiet. A check that always warns teaches people to
+            # stop reading checks.
+            ok(f"{key}: connected (`{extra}` installed)")
+            continue
+        if entry:
+            detail = entry.get("error_message") or entry.get("error_code") or state or "no state"
+            fail(f"{key}: the gateway has it enabled but not connected -- {detail}. "
+                 "Nothing sent to this platform is delivered while that holds")
+        elif live is not None:
+            warn(f"{key}: `{extra}` installed, but the running gateway did not start this "
+                 f"platform -- {token_var} is its enable switch, so it is most likely unset "
+                 "where Hermes looks for it. `make env-sync` puts it in the profile's .env; "
+                 "`make reset` starts the platform once it has a value")
         else:
-            ok(f"{key}: {token_var} set, SDK present, {allow_var} set")
+            # No gateway to ask. The .env probe is weaker than the gateway's verdict and
+            # must not be reported as one: a token held elsewhere reads as absent here.
+            seen = "set" if os.environ.get(token_var, "").strip() else "not set"
+            warn(f"{key}: `{extra}` installed; no gateway running, so whether this platform "
+                 f"would connect is unknown ({token_var} {seen} in the profile's .env, which "
+                 "is not the only place Hermes reads credentials). `make reset`, then re-check")
+        # Only while the platform is still being wired up, which is when the allowlist
+        # is worth a word: its failure mode is silence, not an error.
+        if not os.environ.get(allow_var, "").strip():
+            warn(f"{key}: {allow_var} is not visible from here. If it is genuinely unset, an "
+                 "unlisted sender is refused and offered a pairing code to approve; if it IS "
+                 "set, an id that is not yours is refused in SILENCE, because an allowlist "
+                 "suppresses that offer. Worth confirming against the sender you expect")
 
 
 def check_claude() -> None:
