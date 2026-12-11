@@ -314,8 +314,10 @@ not tried again until Hermes restarts.
 ### Tune the model
 
 One model on the GPU: Swift 1.5 Qwen3.8-27B, `IQ3_S` with the MTP head
-(12.12 GB), in the `orchestrator` preset. It plans, and it is also what
-`delegate_task` children run on.
+(12.12 GB), in the `orchestrator` preset. It plans, triages, writes the ticket and
+verifies what comes back. It is no longer what `delegate_task` children run on —
+`delegation` points at Claude Sonnet 5 through Anthropic's API (see above) — but it
+is still where a child lands when that call fails, through `fallback_providers`.
 
 - **128k context, KV cache at q4_0.** Qwen3.8 is hybrid — 16 of its 64 layers
   are full attention, the other 48 linear — so only those 16 grow with the

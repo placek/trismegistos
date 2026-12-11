@@ -149,7 +149,7 @@ def test_approvals_off_disables_the_escalation_gate():
     assert check() == []
 
 
-REMOTE = {"delegation.model": "claude-opus-5", "delegation.provider": "anthropic",
+REMOTE = {"delegation.model": "claude-sonnet-5", "delegation.provider": "anthropic",
           "delegation.base_url": None}
 
 
