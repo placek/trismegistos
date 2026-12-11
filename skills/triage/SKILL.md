@@ -25,20 +25,10 @@ Discussion and triage notes are appended to the bottom of the file under a `## C
 
 ## Roles
 
-Two **category** roles, recorded on the `Type:` line:
-
-- `bug`: something is broken
-- `enhancement`: new feature or improvement
-
-Five **state** roles, recorded on the `Status:` line:
-
-- `needs-triage`: maintainer needs to evaluate
-- `needs-info`: waiting on the reporter for more information
-- `ready-for-agent`: fully specified, ready for an AFK agent
-- `ready-for-human`: needs human implementation
-- `wontfix`: will not be actioned
-
-Past triage, the implementation skills move an issue on to `in-progress` and then `done`. Triage never sets those two.
+The fields, the `Type:` values (`bug`, `enhancement`) and the `Status:` values
+live in the `issues` skill (`skill_view`). Triage sets `needs-triage`,
+`needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`; it never sets
+`in-progress` or `done`, which belong to whoever does the work.
 
 Every triaged issue should carry exactly one category role and one state role. If an issue has more than one `Status:` line, flag it and ask the maintainer before doing anything else.
 

@@ -7,7 +7,7 @@ description: Break a plan, spec, or the current conversation into a set of trace
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-Tickets live as markdown files in `.issues/<feature-slug>/`, next to the feature's `spec.md` if there is one.
+Tickets live as markdown files in `.issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
 
 **A ticket is a contract, not a note to self.** Whoever picks it up has none of the conversation
 that produced it: a `delegate_task` child with a fresh context, Claude Code reading the file from

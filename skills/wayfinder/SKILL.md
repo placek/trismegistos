@@ -58,8 +58,8 @@ Each ticket is a file beside the map; its number is its identity. Its body is th
 ```markdown
 # <NN>: <Ticket title>
 
-Type: grilling
-Status: open
+Kind: grilling
+Status: ready-for-agent
 Blocked by: none
 
 ## Question
@@ -67,11 +67,11 @@ Blocked by: none
 <the decision or investigation this ticket resolves>
 ```
 
-Each ticket carries a `Type:` line, one of `research`, `prototype`, `grilling`, `task` (see [Ticket Types](#ticket-types)).
+Each ticket carries a `Kind:` line, one of `research`, `prototype`, `grilling`, `task` (see [Ticket Types](#ticket-types)). Fields, `Status:` values and claiming follow the `issues` skill (`skill_view`); a map ticket is `ready-for-agent` when it is unclaimed, whichever kind it is.
 
-A session **claims** a ticket by setting `Status: in-progress` and saving the file, **first**, before any work, so concurrent sessions skip it. That line _is_ the claim: a `Status: open` ticket is unclaimed.
+A session **claims** a ticket by setting `Status: in-progress` and saving the file, **first**, before any work, so concurrent sessions skip it. That line _is_ the claim: a `Status: ready-for-agent` ticket is unclaimed.
 
-Blocking is a `Blocked by:` line listing ticket numbers (`Blocked by: 01, 03`, or `none`). A ticket is **unblocked** when every ticket it lists is `Status: done`; the **frontier** is the `Status: open`, unblocked tickets, the edge of the known. Take them in number order.
+Blocking is a `Blocked by:` line listing ticket numbers (`Blocked by: 01, 03`, or `none`). A ticket is **unblocked** when every ticket it lists is `Status: done`; the **frontier** is the `Status: ready-for-agent`, unblocked tickets, the edge of the known. Take them in number order.
 
 The answer isn't part of the question; it's appended on resolution under an `## Answer` heading (see [Work through the map](#work-through-the-map)). Assets created while resolving a ticket are linked from the ticket, not pasted in.
 

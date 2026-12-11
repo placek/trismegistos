@@ -542,6 +542,7 @@ Invoke any of them as `/<name>`.
 | `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
 | `research` | investigate against primary sources, save the findings as Markdown |
 | `grilling`, `grill-me`, `grill-with-docs` | a relentless interview to sharpen a plan (the last also writes ADRs and a glossary) |
+| `issues` | how `.issues/` is laid out: fields, `Status:` values, claiming, finding work |
 | `to-spec`, `to-tickets` | turn a conversation into a spec, or a spec into tracer-bullet tickets in `.issues/` |
 | `triage` | move `.issues/` issues through triage and write agent-ready briefs |
 | `wayfinder` | plan work too big for one session as a map of decision tickets |
