@@ -1,6 +1,6 @@
 # Skill categories in the harness
 
-Status: implemented (eight tickets done; `make test` and `make check-offline` green, full `make check` needs the running router)
+Status: done (eight tickets; `make test` 133 passed, full `make check` green on 2026-12-11 including the gate plugin's hooks, the router and the effort shim)
 
 ## Problem Statement
 
