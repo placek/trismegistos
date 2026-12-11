@@ -11,7 +11,7 @@ No completion claim without fresh evidence from this session. "Should pass", "lo
 
 Before claiming any status:
 
-1. **Identify** the command that proves the claim (test suite, typecheck, lint, build, a reproduction of the original bug).
+1. **Identify** the command that proves the claim (the project's `check` target, or a single test suite, typecheck, lint, build, a reproduction of the original bug).
 2. **Run** it, in full, now. Not a subset, not an earlier run.
 3. **Read** the whole output: exit code, failure count, warnings that matter.
 4. **Compare** with the claim. If it does not match, state the real status with the evidence. If it does, state the claim *with* the evidence.

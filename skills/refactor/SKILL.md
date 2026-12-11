@@ -21,7 +21,7 @@ Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and 
 ### 1. Baseline
 
 - Read every file you intend to change. Read, don't skim.
-- Find the test command (project config, README, CI). Run it. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
+- Run the project's gate: the `check` target (`project-setup`). Without one, find the test command in the config, README and CI. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
 - If the target has no tests, say so. Either write **characterization tests** first (they assert what the code does *now*, right or wrong, at the public interface) or get the user's explicit acknowledgement that verification is manual. Never proceed silently.
 - Commit or stash unrelated changes so `git status` is clean. Every green step will be a commit.
 

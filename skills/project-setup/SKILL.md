@@ -72,6 +72,7 @@ concern.
   input changes.
 - Targets that write outside the repo name the destination in their
   description, and a matching `uninstall`/`clean` target undoes them.
+- A project with no `check` target: say so, propose adding one under this skill, and ask before doing it. For the current run only, find the gate commands in the config, README and CI.
 - Mark non-file targets `.PHONY`. Expose paths and versions as variables a
   caller can override on the command line.
 

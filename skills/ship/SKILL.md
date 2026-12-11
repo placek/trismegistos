@@ -116,7 +116,7 @@ Tick `document`.
 
 ### 7. Report
 
-Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.issues/<slug>/report.md`. If the run stopped short (a spike, a blocker), write a progress report instead.
+Load the `to-report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `.issues/<slug>/report.md`. The durable record of the work is the `docs/log/` entry written in the document stage; the report links to it and may be deleted with the ticket folder. If the run stopped short (a spike, a blocker), write a progress report instead.
 
 Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
 

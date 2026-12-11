@@ -86,7 +86,7 @@ Route each outcome to its home:
 
 | What happened | Where it goes |
 |---|---|
-| Significant task completed | New `log/YYYY-MM-DD-slug.md`: what and why, how it was verified, areas touched, follow-ups, related commits and links |
+| Significant task completed | New `log/YYYY-MM-DD-slug.md`: what and why, how it was verified, areas touched, follow-ups, related commits and links. This is the durable record; a plain-language report (`to-report`) links to it and does not replace it |
 | Project state changed | Edit the relevant `state/*.md` in place, bump `updated` |
 | Work item started, finished or blocked | Update the ticket's `Status:` in `.issues/`, then the matching line in `state/status.md`: open items only; finished work lives in `log/` |
 | Surprise, gotcha, discovered behavior, wrong assumption, environment limit | New `findings/slug.md`, or update the existing finding on the same topic |
