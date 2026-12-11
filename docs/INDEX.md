@@ -23,6 +23,7 @@ task — [adopt the docs layout](issues/adopt-docs-layout.md).
 
 - [0001 Skill categories in the harness](decisions/0001-skill-categories-in-the-harness.md) - accepted - the three shapes, how each one starts, and where the rules live
 - [0002 The scratch workspace](decisions/0002-the-scratch-workspace.md) - accepted - one session-scoped root for everything temporary, swept one generation
+- [0003 Claude Code as a worker](decisions/0003-claude-code-as-a-worker.md) - accepted - the subscription runs the work, Hermes stays the harness, one skill tree in capability language
 
 ## Issues
 
