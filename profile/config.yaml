@@ -159,7 +159,15 @@ delegation:
   #   max_concurrent_children: 1      # MUST equal the preset's `parallel`
   # ...and delete the fallback_providers block, which only exists because the
   # worker is remote.
-  model: claude-opus-5
+  # Sonnet rather than Opus: a delegated child is metered API billing, and Opus-tier
+  # was the single largest line on the bill. $3/$15 per MTok against Opus 5's $5/$25,
+  # so ~40% off both directions for the same 1M context and 128K output ceiling.
+  # One thing it also buys, and the reason not to treat this as free: Sonnet 5's
+  # minimum cacheable prefix is 1024 tokens where Opus 5's was 512, so a short
+  # delegated brief that used to cache now silently does not -- no error, just
+  # cache_creation_input_tokens: 0. Worth watching before concluding the saving is
+  # the full 40%. Rate limits are a per-model bucket, so this moves to a fresh one.
+  model: claude-sonnet-5
   provider: anthropic
   max_spawn_depth: 2
   orchestrator_enabled: true
