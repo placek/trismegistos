@@ -277,6 +277,18 @@ uninstall:
 	systemctl --user daemon-reload
 	rm -rf $(PREFIX)
 	$(if $(PURGE),$(MAKE) purge-state)
+	@# A gateway started by the TUI or the desktop runs `hermes_cli.main gateway run` and
+	@# is none of $(UNITS), so nothing above stops it. It then outlives the install it
+	@# came from -- interpreter deleted, still holding $(HERMES_HOME)/state.db -- and
+	@# `hermes doctor` reports every new session refusing to open on "a retired WAL
+	@# generation". Reported rather than killed: the pid is the user's to end, and
+	@# `hermes gateway stop` does not reach it (that stops the systemd service, and this
+	@# one runs manually). Field 2 must be a python, or the pattern matches this recipe.
+	@pids=$$(pgrep -af 'hermes_cli.main' | awk '$$2 ~ /python/ && /gateway run/ {print $$1}' | xargs echo); \
+	    [ -z "$$pids" ] || { \
+	        echo "a gateway from this install is still running (pid $$pids). It holds"; \
+	        echo "$(HERMES_HOME)/state.db, and until it exits every new session refuses"; \
+	        echo "to open. Stop it with:  kill $$pids"; }
 
 # The sandbox container is root inside, so $(STATE)/home/sandboxes/ fills with files
 # this user cannot unlink. `rm -rf $(STATE)` then fails there -- but only after it has
