@@ -375,35 +375,62 @@ def projects_root() -> str:
 
 
 def test_the_projects_root_agrees_everywhere_it_is_written_down():
-    """One tree, four files, and three of them cannot read the Makefile.
+    """One tree, three files, and two of them cannot read the Makefile.
 
-    The wrapper hands this path to the container as TERMINAL_CWD, config.yaml is what
-    actually bind-mounts it, and the two plugins refuse any workdir outside it. A
-    disagreement means the agent starts in a directory the container cannot see, or a
-    plugin refuses the very tree the sandbox mounts.
+    The two plugins refuse any workdir outside this root, and the docker_volumes block
+    config.yaml keeps as the way back to `backend: docker` has to mount the same tree at
+    the same path. A disagreement means a plugin refuses the very tree a flip back would
+    mount, or a flipped-back agent starts in a directory the container cannot see.
     """
     root = projects_root()
     config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
-    mounts = config["terminal"]["docker_volumes"]
-    assert f"{root}:{root}" in mounts, f"{root} is not bind-mounted at the same path: {mounts}"
     for plugin in ("graft", "escalate"):
         settings = (ROOT / "plugins" / "trismegistos" / plugin / "settings.py").read_text()
         assert f'"workdir_roots": ["{root}"]' in settings, f"{plugin} workdir_roots != {root}"
+    mounts = config["terminal"].get("docker_volumes")
+    if mounts is None:          # the block was dropped, not merely made inert
+        return
+    assert f"{root}:{root}" in mounts, f"{root} is not bind-mounted at the same path: {mounts}"
 
 
-def test_the_wrapper_falls_back_to_the_projects_root():
-    """A launch outside the tree must not hand the container a path it cannot see.
+def test_the_wrapper_hands_over_the_launch_directory_unclamped():
+    """The agent starts where you launched it, and that is now anywhere.
 
-    $PWD keeps the spelling you typed, so ~/Projects/foo would reach the container as
-    a path that is not mounted and it would start in /root. The template resolves the
-    physical path and clamps anything outside the tree to the root itself.
+    The clamp this replaces existed because the sandbox bind-mounted exactly the
+    projects tree: a path outside it did not exist in the container, so the wrapper
+    rewrote it to the root rather than let the session land in /root. On the host
+    backend that rewrite is the bug -- a session launched outside the tree could not
+    see the checkout it was launched from (decision 0004). `pwd -P` stays: a shell
+    keeps the spelling you typed, and the physical path is the one git and a
+    delegate_task child agree on.
     """
     template = (ROOT / "bin" / "trismegistos.in").read_text()
-    assert "pwd -P" in template, "the wrapper must resolve $PWD before testing it"
-    assert "@PROJECTS@" in template, "the wrapper needs the projects root substituted in"
-    assert 'export TERMINAL_CWD="$workdir"' in template
+    assert "pwd -P" in template, "the wrapper must resolve $PWD, not pass the typed spelling"
+    assert 'export TERMINAL_CWD="$(pwd -P' in template, "TERMINAL_CWD must be the launch directory"
+    assert "@PROJECTS@" not in template, (
+        "the cwd clamp is gone, so no @PROJECTS@ placeholder may survive -- the Makefile "
+        "no longer substitutes one, and an unsubstituted placeholder would reach the shell")
     makefile = (ROOT / "Makefile").read_text()
-    assert "s|@PROJECTS@|$(PROJECTS)|g" in makefile, "the wrapper rule must substitute @PROJECTS@"
+    assert "s|@PROJECTS@|$(PROJECTS)|g" not in makefile, "the dead substitution must be gone too"
+    assert re.search(r"^PROJECTS\s*\?= ", makefile, re.M), (
+        "PROJECTS itself stays: it is the one declaration the test above reads")
+
+
+def test_the_terminal_backend_and_its_checkers_agree():
+    """`backend: local` moves the checkers from the image to the host.
+
+    ruff/pyright/gitleaks are the only tools that can say a change is WRONG, and the
+    sandbox image was the only thing installing them. Under the host backend `make
+    check` has to look on the host instead, or it reports a readiness the agent cannot
+    use (decision 0004).
+    """
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    backend = str(config["terminal"].get("backend") or "local").strip().lower()
+    check = (ROOT / "scripts" / "check.py").read_text()
+    assert "def _terminal_backend(" in check, "check.py must read the configured backend"
+    if backend == "local":
+        assert "_host_checkers()" in check, (
+            "terminal.backend is local, so check.py must probe the host for SANDBOX_CHECKERS")
 
 
 def test_the_desktop_target_hands_electron_its_libraries():

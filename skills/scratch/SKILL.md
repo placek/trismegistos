@@ -18,10 +18,14 @@ repo stays clean and nothing survives that nobody meant to keep.
 `/srv/data/projects/.scratch/${HERMES_SESSION_ID}/`. Create it on first use (`mkdir -p`).
 
 It sits **above every checkout**, so there is no `.gitignore` line to add and no way for
-`git add` to sweep it in; it is the **same path on the host and in the sandbox**, which
-only the mounted tree is; and it is **executable**, which `/tmp` in the sandbox is not —
-`/tmp` is mounted `noexec`, so a venv built there dies on its first C extension, and the
-container is long-lived, so what you leave in `/tmp` outlives the session unseen.
+`git add` to sweep it in; and it is **session-scoped with a sweep**, so what you leave
+behind dies one session later (`on_session_end` moves it to `.last/`) instead of
+accumulating where nobody looks.
+
+Two of the original reasons were about the sandbox and died with it (decision 0004):
+`/tmp` on this host is executable and on the same 3.5 TB filesystem as everything else,
+not the container's `noexec` tmpfs. What is left is the lifecycle, and that is enough —
+`/tmp` has none.
 
 `/tmp` is for a file nothing will execute and nobody will look for twice. Everything else
 goes under the root.

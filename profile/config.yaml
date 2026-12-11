@@ -23,19 +23,27 @@ custom_providers:
 # The model + custom_providers blocks above are deliberately left untouched.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Hermes runs on the host; the commands the agent runs do not. Every terminal()
-# call executes in the trismegistos-sandbox container (sandbox/Dockerfile, built by
-# `make install`). Projects are mounted at the SAME path as on the host, so a
-# workdir the agent sees is the same path a delegate_task child sees.
+# terminal() runs on the host, in this user's own session. The container backend was
+# the original choice and `docs/decisions/0004-the-terminal-runs-on-the-host.md` says
+# why it went: one bind mount is one visible tree, and everything outside
+# /srv/data/projects — $HERMES_HOME, ~/.config, the nix store paths a build needs —
+# simply was not there. The isolation that bought is gone with it: a terminal() call
+# is now this user's shell, with this user's reach.
 #
 # There is deliberately no `cwd` key: an explicit one here overrides TERMINAL_CWD
-# (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper
-# hands the container the directory you launched from. Setting it to "." does not
-# work either — placeholders read as unset and the container starts in /root, as
-# it also does when you launch from outside the docker_volumes mounts below.
+# (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper hands
+# over the directory you launched from. Hermes' own default for the key is ".", which
+# reads as unset rather than as the launch directory, so leaving it out is what makes
+# the wrapper's value win.
 terminal:
-  backend: docker
+  backend: local
   temp_dir: ''
+  # Kept, inert, and deliberately not deleted: `backend: docker` above is the whole of
+  # the way back, and the `headless` skill has no other home — its Chromium lives in
+  # this image and nothing on the host runs it. `make install` still builds the image
+  # and `make check` still reports it, as the thing that is ready rather than the thing
+  # that is in use. Keep the mount and the two plugins' workdir_roots in step
+  # (`make test`) so a flip back is one key, not a hunt.
   docker_image: trismegistos-sandbox:local
   docker_volumes:
     - /srv/data/projects:/srv/data/projects

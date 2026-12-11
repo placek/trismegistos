@@ -19,24 +19,21 @@ if [ -f "$HERMES_HOME/.env" ]; then
     . "$HERMES_HOME/.env"
     set +a
 fi
-# terminal() runs in the sandbox container, and its working directory comes from
-# terminal.cwd in config.yaml — an explicit key there overrides this env var
-# (hermes_cli/config.py: apply_terminal_config_to_env), so the key stays absent and
-# the launch directory fills it instead. That keeps both behaviours available: launch
-# inside a project and the agent starts there; launch anywhere else and it starts at
-# the projects root, which is the right default now that the whole tree is mounted and
-# a session usually names the project it is about.
+# terminal() runs on the host, and its working directory comes from terminal.cwd in
+# config.yaml — an explicit key there overrides this env var (hermes_cli/config.py:
+# apply_terminal_config_to_env), so the key stays absent and the launch directory
+# fills it instead. Launch anywhere and the agent starts there.
+#
+# This used to clamp anything outside the projects root to that root, because the
+# sandbox bind-mounted exactly that tree and an unmounted path would have landed the
+# container in /root. On the host backend there is nothing to clamp to: the clamp was
+# the reason a session started in the wrong directory and could not see the checkout
+# it had been launched from. See docs/decisions/0004-the-terminal-runs-on-the-host.md.
 #
 # `pwd -P`, not $PWD: a shell keeps the spelling you typed, so launching from
-# ~/Projects/foo leaves $PWD as /home/placek/Projects/foo. Only the real path is
-# bind-mounted, so that spelling does not exist inside the container and it would
-# silently start in /root — the same failure as launching from outside the tree.
-workdir="$(pwd -P 2>/dev/null || printf '%s' "$PWD")"
-case "$workdir" in
-    "@PROJECTS@" | "@PROJECTS@"/*) ;;
-    *) workdir="@PROJECTS@" ;;
-esac
-export TERMINAL_CWD="$workdir"
+# ~/Projects/foo leaves $PWD as the symlinked spelling. The physical path is the one
+# both sides of a delegate_task agree on, and the one git reports.
+export TERMINAL_CWD="$(pwd -P 2>/dev/null || printf '%s' "$PWD")"
 
 # `desktop` only. electron-builder packages a prebuilt, generic-FHS Electron that
 # finds none of its 26 GTK/NSS/X11 libraries on NixOS and dies on libnspr4.so; ANGLE

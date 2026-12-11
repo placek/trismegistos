@@ -244,15 +244,35 @@ def check_tools() -> None:
         _graft_version("host", [graft, "--version"], want)
     else:
         fail("graft not on PATH: graft_wire cannot wire projects (make graft)")
+    backend = _terminal_backend()
+    # Where the agent's own commands run decides where the checkers have to be. On
+    # `backend: local` the terminal is this user's shell, so the sandbox image holds
+    # nothing the agent can reach and probing it would report a readiness that no
+    # terminal() call benefits from.
+    if backend == "local":
+        _host_checkers()
     image = os.environ.get("TRISMEGISTOS_SANDBOX_IMAGE", "trismegistos-sandbox:local")
     if shutil.which("docker"):
         res = subprocess.run(["docker", "image", "inspect", image], capture_output=True, timeout=30)
-        (ok if res.returncode == 0 else fail)(f"sandbox image {image}" + ("" if res.returncode == 0 else " not built"))
-        if res.returncode == 0:
-            _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
-            _sandbox_checkers(image)
-    else:
+        built = res.returncode == 0
+        if backend == "docker":
+            (ok if built else fail)(f"sandbox image {image}" + ("" if built else " not built"))
+            if built:
+                _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
+                _sandbox_checkers(image)
+        # Not the backend, so not a failure: the image is only the way back to
+        # `backend: docker` and the one home the `headless` skill has. Said either way,
+        # because "built but unused" and "gone" are different answers to `make check`.
+        elif built:
+            ok(f"sandbox image {image} built but not in use (terminal.backend: {backend})")
+        else:
+            warn(f"sandbox image {image} not built; unused under terminal.backend: {backend}, "
+                 "but `headless` and a flip back to docker both need it (`make sandbox`)")
+    elif backend == "docker":
         fail("docker not on PATH")
+    else:
+        warn(f"docker not on PATH; not needed under terminal.backend: {backend}, but the llama.cpp "
+             "router runs as a container and `make sandbox` cannot build the image")
 
     # The menu item launches the PACKAGED Electron app, so an app that was never built is
     # a launcher that does nothing: no window, no error, nothing in a log. It lives in the
@@ -269,10 +289,48 @@ def check_tools() -> None:
              "Build it with `make desktop-build`")
 
 
-# The tools that can say a change is wrong, as opposed to find it. An image rebuilt from
-# a Dockerfile whose download step broke leaves them missing, and nothing else notices:
-# the agent simply stops being able to check its own work and says it verified anyway.
+# The tools that can say a change is wrong, as opposed to find it. Checked wherever
+# terminal() runs -- the host under `backend: local`, the image under `backend: docker`
+# -- because that is the only place the agent can invoke them. Either side can lose
+# them silently: an image rebuilt from a Dockerfile whose download step broke, or a
+# backend switched to a host that never had them. Nothing else notices, and the agent
+# simply stops being able to check its own work and says it verified anyway.
 SANDBOX_CHECKERS = ("ruff", "pyright", "gitleaks")
+
+
+def _terminal_backend() -> str:
+    """`terminal.backend` as Hermes reads it, defaulting the way Hermes defaults it.
+
+    Read from the installed config (the symlink into this repo), not from the repo path,
+    so a detached profile is judged on the file the agent actually loads.
+    """
+    from hermes_yaml import safe_load
+
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    try:
+        cfg = safe_load((home / "config.yaml").read_text())
+    except OSError:
+        return "local"
+    terminal = cfg.get("terminal") if isinstance(cfg, dict) else None
+    value = (terminal or {}).get("backend") if isinstance(terminal, dict) else None
+    return str(value or "local").strip().lower()
+
+
+def _host_checkers() -> None:
+    """The same three tools, looked for where `backend: local` runs them.
+
+    They used to be the sandbox image's job, which is why nothing on the host installs
+    them. On this machine the login environment is home-manager's, so that is where they
+    have to be declared -- a nix shell this repo happens to be in does not reach a
+    gateway started from the menu.
+    """
+    missing = [tool for tool in SANDBOX_CHECKERS if not shutil.which(tool)]
+    if missing:
+        fail(f"host is missing {', '.join(missing)}: terminal.backend is local, so the agent "
+             "has no way to typecheck or lint what it writes, or to scan a diff for secrets. "
+             "Declare them in the login environment (home-manager), not just in shell.nix")
+    else:
+        ok(f"host checkers: {', '.join(SANDBOX_CHECKERS)}")
 
 
 def _sandbox_checkers(image: str) -> None:
