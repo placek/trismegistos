@@ -49,10 +49,14 @@ BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
 MENU_DIR    ?= $(HOME)/.local/share/applications
 MODELS      ?= /srv/data/models
-# The projects tree, and the one directory the sandbox container can see. Must agree
-# with terminal.docker_volumes in config.yaml and with workdir_roots in both plugins
-# (make test checks). ~/Projects is a symlink to it; the real path is what gets
-# mounted, so the real path is what the wrapper hands the container.
+# The projects tree: what graft_wire and escalate will accept as a workdir, and the
+# one directory the (now inert) sandbox image would mount. Must agree with
+# workdir_roots in both plugins, and with terminal.docker_volumes in config.yaml for
+# as long as that block is kept as the way back to `backend: docker` (make test checks
+# both). ~/Projects is a symlink to it; the real path is the one git and a
+# delegate_task child agree on, which is why the wrapper resolves `pwd -P`.
+# It is no longer a reach limit on terminal(): on the host backend the agent's shell
+# sees everything this user sees.
 PROJECTS    ?= /srv/data/projects
 # Laya's checkpoints are the only thing in this cache; the GGUFs go straight to
 # $(MODELS) with `hf download --local-dir`. On the big partition beside them, and
@@ -527,13 +531,13 @@ $(EFFORT_STAMP):
 	touch $@
 
 # The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
-# @HERMES_HOME@, @PREFIX@ and @PROJECTS@ are substituted here and the result is made
-# executable.
+# @HERMES_HOME@ and @PREFIX@ are substituted here and the result is made executable.
+# @PROJECTS@ used to be one too, for the cwd clamp the host backend removed; PROJECTS
+# below still declares the tree that config.yaml and both plugins must agree on.
 wrapper: $(WRAPPER)
 
 $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
 	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' \
-	    -e 's|@PROJECTS@|$(PROJECTS)|g' \
 	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
 	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
 	chmod +x $@

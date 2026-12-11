@@ -4,6 +4,7 @@ type: decision
 status: accepted
 updated: 2026-12-11
 tags: [skills, sandbox, hygiene]
+amended-by: 0004-the-terminal-runs-on-the-host.md
 ---
 
 # 0002 The scratch workspace
@@ -11,6 +12,14 @@ tags: [skills, sandbox, hygiene]
 Everything temporary lives under one session-named root on the shared mount
 (`$TRISMEGISTOS_SCRATCH`, default `/srv/data/projects/.scratch/<session>/`), and a
 session-end hook moves that directory to `.last/`, keeping exactly one generation.
+
+> **Amended by [0004](0004-the-terminal-runs-on-the-host.md).** The decision below
+> stands; two of the three facts it rests on do not. `terminal.backend` is now `local`,
+> so there is no mount to be on both sides of, and `/tmp` is the host's — executable,
+> on the same filesystem as everything else, not the container's `noexec` tmpfs. What
+> still decides the root is that it sits above every checkout and has a sweep; `/tmp`
+> has neither. `$HERMES_HOME/scratch/` is no longer invisible, but it is also still not
+> above the checkouts.
 
 ## Context
 
