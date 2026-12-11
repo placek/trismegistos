@@ -91,6 +91,12 @@ EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
 
 # -- Pinned versions -------------------------------------------------------------------
 LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
+# Extras of the pm-managed venv, which is the one a session imports from. Separate from
+# HERMES_EXTRAS below: that one syncs $(PREFIX)/hermes/.venv, and a running session never
+# reads it.
+#   anthropic    -- the SDK delegated work runs on (delegation.provider in config.yaml).
+#   trace-upload -- pm pairs it with anthropic; refusing it refuses both.
+PM_EXTRAS        ?= anthropic trace-upload
 # uv extras of the Hermes venv, synced at install and bump.
 #   ddgs      -- keyless search backend (web/ddgs in config.yaml).
 #   anthropic -- the SDK the delegated worker runs on (delegation.provider in
@@ -139,8 +145,8 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run report \
-        install enable disable restart bump pin-llama uninstall purge-state \
-        hermes profile memory defuddle graft sandbox llama effort wrapper menu
+        install enable disable restart bump pin-llama uninstall purge-state profile-links \
+        hermes profile runtime memory defuddle graft sandbox llama effort wrapper menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -250,7 +256,7 @@ desktop: $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes profile memory defuddle graft sandbox llama model effort wrapper menu
+install: hermes profile runtime memory defuddle graft sandbox llama model effort wrapper menu
 	@echo "installed. next: make enable && make check"
 
 enable:
@@ -331,13 +337,18 @@ $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh Makefile
 
 # The Hermes home: every source file a symlink back into this repo, so editing the
 # checkout changes the live agent (AGENTS.md says what takes effect when).
-profile: $(PROFILE_LINKS) $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
+profile: profile-links $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills $(HERMES_HOME)/.env
 
 $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 	mkdir -p $@
 
-$(HERMES_HOME)/%: profile/% | $(HERMES_HOME)
-	ln -sfn $(REPO)/$< $@
+# One idempotent recipe rather than a target per link, for the reason plugin-links
+# gives below -- and for a sharper one. The mtime rule this replaces treated a DETACHED
+# config.yaml as up to date whenever Hermes' own copy was newer than this repo's, which
+# is exactly when a detach happens. So `make install`, the remedy `make check` names for
+# a detached profile, relinked nothing and the check kept failing.
+profile-links: | $(HERMES_HOME)
+	for f in $(PROFILE_FILES); do ln -sfn $(REPO)/profile/$$f $(HERMES_HOME)/$$f; done
 
 # Skill discovery (rglob) will not descend into a symlink INSIDE a skills root, so the
 # root itself is the link. Refuse to clobber a real directory.
@@ -376,6 +387,25 @@ $(DEFUDDLE_BIN):
 	test -x $@
 
 # Graft on the host: graft_wire runs it, and a project's MCP server runs it too.
+# What pm holds for the runtime: its own tool closure, and the venv extras a session
+# imports on demand. Both live in $(HERMES_HOME), so `uninstall PURGE=1` takes them and
+# only this step brings them back -- and with security.allow_lazy_installs off nothing
+# fetches them mid-run: the first delegated turn dies on an ImportError instead.
+#
+# --tools-only first, because pm refuses to sync its venv until node, npm, pnpm, ffmpeg
+# and ripgrep are in its own store; the nix copies on PATH do not count.
+#
+# Two optional defaults are declined, and `--without` records the decline so later
+# installs and updates carry it. cua-driver is a generic FHS binary that cannot load
+# libX11 here, so every install otherwise ends on its failure. chromium is 413 MB for
+# Hermes' own browser tools, whose plugins this profile disables -- and the browser the
+# `headless` skill drives lives in the sandbox image instead, on purpose.
+#
+# Not stamped: pm's state is the record, and both commands are no-ops once satisfied.
+runtime: hermes
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) pm install --tools-only --without cua-driver --without chromium
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) pm install $(addprefix --extra ,$(PM_EXTRAS))
+
 # The memory provider. mnemosyne is a catalog plugin that lives in the Hermes home, so
 # `uninstall PURGE=1` takes it with the rest of the state and this is the step that
 # brings it back. config.yaml names it in `plugins.enabled` and `memory.provider`

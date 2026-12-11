@@ -552,7 +552,20 @@ security:
   # Off, because this repo owns the plugin selection: every plugin here is installed by
   # `make install` at a pin this tree records. `fetch_policy()` is consulted before
   # anything is fetched *or* recorded, so one switch stops the rewrite as well as the
-  # install.
+  # install. Turning it back on re-ran the seeding within minutes: the same four plugins,
+  # enabled again, and config.yaml a regular file again.
+  #
+  # Editing this key does not change a running agent. A session is served by a long-lived
+  # worker (`gateway run --quiet --idle-exit --sessions-only`) that reads the policy once
+  # at start and keeps that verdict for its whole life, while every new turn renews its
+  # idle timer -- so the switch looks inert until that process exits. The same worker
+  # carries the ENVIRONMENT it was born with, which is why a key edited in .env, or an
+  # ANTHROPIC_* override on one command line, never reaches a turn an older worker
+  # serves.
+  #
+  # What that looks like, because it cost an afternoon: a package installed in every
+  # venv, recorded in pm's facts, importable in a fresh process -- and still reported by
+  # every session as `venv: not installed and lazy installs are disabled`.
   allow_lazy_installs: false
 _config_version: 57
 timezone: Europe/Warsaw
