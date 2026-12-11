@@ -95,7 +95,7 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 HERMES_EXTRAS    ?= ddgs
 DEFUDDLE_VERSION ?= 0.19.4
 # One pin for the host install and the sandbox image; bump both by changing it here.
-GRAFT_VERSION    ?= 0.20.0
+GRAFT_VERSION    ?= 0.30.1
 REV              ?= main
 
 # -- Derived: what install actually writes ---------------------------------------------
