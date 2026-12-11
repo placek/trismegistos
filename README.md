@@ -208,6 +208,20 @@ command, which is the only way a launcher launch gets the Electron libraries and
 this profile; the item Hermes installs for itself does not and cannot (see
 [troubleshooting](#troubleshooting)).
 
+**One backend, two renderers.** The TUI and the desktop app are not two agents:
+`display.interface: tui` and `trismegistos desktop` both drive the same
+`tui_gateway` backend, with the same profile, plugins, skills, hooks and gates,
+and both clients speak the same approval RPC (`approval.pending` ->
+`approval.respond`). So the two surfaces have the same *abilities* by
+construction, and `make test` keeps the launch environment from drifting: the
+wrapper's exports sit in a shared prologue and the `desktop` branch may only add
+what a prebuilt Electron needs. What legitimately differs is how a surface
+*draws* things — `/skin`, `/statusbar`, `/timestamps`, `/pet`, `/redraw` are
+terminal chrome, and the desktop has its own UI instead. The classic REPL
+(`--cli`, prompt_toolkit) is a third surface kept as a fallback; its approval
+prompt goes through the CLI panel rather than the gateway queue, which is the
+one path verified end to end today.
+
 There is one agent with one long-lived container, and the whole projects tree is
 bind-mounted at the same path it has on the host, so a session can work on any
 project no matter where it started — `graft_wire` and `escalate` scope
