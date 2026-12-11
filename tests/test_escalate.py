@@ -51,8 +51,8 @@ def world(tmp_path, monkeypatch):
 
     projects = tmp_path / "projects"
     repo = projects / "app"
-    (repo / ".issues" / "f").mkdir(parents=True)
-    ticket = repo / ".issues" / "f" / "01-do-the-thing.md"
+    (repo / "docs/issues" / "f").mkdir(parents=True)
+    ticket = repo / "docs/issues" / "f" / "01-do-the-thing.md"
     ticket.write_text("# 01: Do the thing\n\nStatus: ready-for-agent\n\n## Acceptance criteria\n\n- [ ] it works\n")
 
     cfg = settings._merge(settings.DEFAULTS, {
@@ -329,7 +329,7 @@ def test_it_runs_in_the_workdir(world):
 def test_the_brief_points_at_the_ticket_rather_than_inlining_it(world):
     call(escalator(world), world)
     brief = runs(world)[0]["argv"][1]
-    assert ".issues/f/01-do-the-thing.md" in brief
+    assert "docs/issues/f/01-do-the-thing.md" in brief
     assert "Status: ready-for-agent" not in brief, "the ticket is on disk; do not paste it"
     assert "assert 1 == 2" in brief, "the failure is the one thing not findable on disk"
 

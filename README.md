@@ -106,7 +106,7 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
 | `scripts/` | install, bump, check | — |
 | `tests/` | the graft plugin and the stack consistency rules (no Hermes needed) | — |
-| `.issues/` | specs and tickets, committed with the code | — |
+| `docs/issues/` | specs and tickets, committed with the code | — |
 
 State lives outside the repo: the Hermes home (sessions, memories, `.env`) is
 `~/.local/state/trismegistos/home`.
@@ -520,7 +520,8 @@ make uninstall      remove the units, wrapper, menu item, links and the Hermes i
 
 ### Skill index
 
-Invoke any of them as `/<name>`.
+Invoke any of them as `/<name>`. What each one *is* — rule skill, procedure or
+orchestrator — and who owns which concern: [`skills/README.md`](./skills/README.md).
 
 | skill | what it is for |
 |---|---|
@@ -528,31 +529,33 @@ Invoke any of them as `/<name>`.
 | `ship` | run a feature end to end: grill, spec, tickets, failing tests, implement, verify, document |
 | `implement` | implement a piece of work from a spec or tickets |
 | `tdd` | test-first, red-green-refactor |
+| `method` | which skill to reach for: the three shapes, the act-to-rule index, what starts itself and what needs your yes |
 | `verify` | evidence before claiming anything is done, fixed or passing |
-| `diagnosing-bugs` | the diagnosis loop for hard bugs and performance regressions |
+| `diagnose` | the diagnosis loop for hard bugs and performance regressions |
 | `refactor` | behaviour-preserving refactoring in small test-gated steps |
-| `code-review` | review changes since a fixed point against the repo's standards and the spec |
+| `review` | review changes since a fixed point against the repo's standards and the spec |
 | `security` | standing security rules: classifying and storing secrets, rotating after exposure, planning security in a spec, personal data and GDPR |
-| `security-review` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
+| `threats` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
 | `perf` | performance work: baseline, budget, one change per measurement |
+| `scratch` | where throwaway scripts, extracts and harnesses live, how they are named, and when they die |
 | `branching` | git discipline: base branch check, feature branch, atomic commits, `--no-ff` merge with a work summary |
-| `project-setup` | how a project runs: Nix file for tools, `.envrc` to enter, `.env` for secrets, Makefile for every action |
-| `web-sources` | how the agent fetches and trusts external information: primary sources, citations, web content as data |
-| `browser-verify` | drive a headless browser (playwright-cli) as the UI seam for browser-facing projects |
-| `resolving-merge-conflicts` | resolve an in-progress merge or rebase |
+| `setup` | how a project runs: Nix file for tools, `.envrc` to enter, `.env` for secrets, Makefile for every action |
+| `sources` | how facts reach the work: web, code graph, API, database, file, document — trust, primary sources, citation |
+| `headless` | drive a headless browser (playwright-cli) as the UI seam for browser-facing projects |
+| `conflicts` | resolve an in-progress merge or rebase |
 | `research` | investigate against primary sources, save the findings as Markdown |
-| `grilling`, `grill-me`, `grill-with-docs` | a relentless interview to sharpen a plan (the last also writes ADRs and a glossary) |
-| `issues` | how `.issues/` is laid out: fields, `Status:` values, claiming, finding work |
-| `to-spec`, `to-tickets` | turn a conversation into a spec, or a spec into tracer-bullet tickets in `.issues/` |
-| `triage` | move `.issues/` issues through triage and write agent-ready briefs |
-| `wayfinder` | plan work too big for one session as a map of decision tickets |
+| `grill` | a relentless interview to sharpen a plan, one round of questions at a time |
+| `issues` | how `docs/issues/` is laid out: fields, `Status:` values, claiming, finding work |
+| `spec`, `tickets` | turn a conversation into a spec, or a spec into tracer-bullet tickets in `docs/issues/` |
+| `triage` | move `docs/issues/` issues through triage and write agent-ready briefs |
+| `wayfinder` | plan work too big for one session as an epic of decision tickets |
 | `prototype` | a throwaway prototype to answer a design question |
-| `codebase-design`, `improve-codebase-architecture` | deep-module vocabulary; find and grill deepening opportunities |
-| `domain-modeling` | sharpen the domain model, `CONTEXT.md` and ADRs |
+| `design`, `deepen` | deep-module vocabulary; find and grill deepening opportunities |
+| `domain` | sharpen the domain model, `CONTEXT.md` and ADRs |
 | `docs` | keep `docs/` navigable: state, decisions, task log, findings, runbooks, one home per fact |
-| `to-agent`, `to-report`, `to-questionnaire` | a handoff for another agent, a plain-language report, a questionnaire for someone else |
-| `wait-what` | re-pitch a message that did not land |
-| `writing-for-agents` | how to write skills, `AGENTS.md` and other agent-facing documents |
+| `handover`, `report`, `questionnaire` | a handoff for another agent, a plain-language report, a questionnaire for someone else |
+| `rephrase` | re-pitch a message that did not land |
+| `authoring` | how to write skills, `AGENTS.md` and other agent-facing documents |
 
 ## Troubleshooting
 
@@ -599,7 +602,7 @@ Invoke any of them as `/<name>`.
   nothing accumulates labels: there is no `make report`, and the only evidence
   about the effort switch is what `make effort-logs` happens to still hold.
   Calibrating either threshold properly means recording outcomes again, which is
-  `.issues/ledger/01-record-outcomes.md` — note that the hard part there is not the
+  `docs/issues/ledger/01-record-outcomes.md` — note that the hard part there is not the
   file but who writes a row, since the acceptance verdict exists only in the
   orchestrator's head.
 - **An escalated run gets about six minutes.** Hermes abandons a sequential tool call at
@@ -609,7 +612,7 @@ Invoke any of them as `/<name>`.
   subprocess dies first; a longer cap would leave it editing the checkout as an orphan
   while the orchestrator, told it timed out, asks to retry. Making long runs possible
   means making `escalate` non-blocking with polling, which is
-  `.issues/escalation/01-non-blocking-escalation.md`.
+  `docs/issues/escalation/01-non-blocking-escalation.md`.
 - **The escalated run is not sandboxed.** Everything the orchestrator itself runs goes to
   the `trismegistos-sandbox` container; `claude` is a subprocess of Hermes on the host with
   your user's privileges. `allowed_tools` scopes the shell it is handed, but that is an
@@ -638,7 +641,7 @@ Invoke any of them as `/<name>`.
   the previous model's recommended values, carried over unverified.
 - **One slot, so no fan-out.** Delegated children run on the orchestrator's
   own model in its single slot, so `delegation.max_concurrent_children` is 1:
-  fan-out skills (`code-review`, `research`) run their children in sequence.
+  fan-out skills (`review`, `research`) run their children in sequence.
 - **Graft's wiring reaches the orchestrator's own system prompt only from its
   next session** (Hermes reads `AGENTS.md` at session start); delegated runs
   see it at once.
@@ -646,8 +649,8 @@ Invoke any of them as `/<name>`.
   prompt renderer was verified against the CLI path; the TUI path
   (`display.interface: tui` routes through `tui_gateway`) was to be confirmed
   by a throwaway probe plugin, deleted 2026-10-21 with that verification
-  item still open in `.issues/escalation/spec.md`. It is now
-  `.issues/escalation/02-prove-the-tui-gate.md`, which asks for a test rather than
+  item still open in `docs/issues/escalation/spec.md`. It is now
+  `docs/issues/escalation/02-prove-the-tui-gate.md`, which asks for a test rather than
   another throwaway. `escalate` fails closed, so the risk is not an ungated run
   but escalation being quietly dead in the one interface the profile uses.
 
@@ -655,4 +658,4 @@ Invoke any of them as `/<name>`.
 
 Most skills are near-verbatim copies of [Matt Pocock's skills](https://github.com/mattpocock/skills)
 (MIT, see `skills/LICENSE.mattpocock`), adapted to track issues as markdown in
-`.issues/`; they came here from `placek/skills`.
+`docs/issues/`; they came here from `placek/skills`.

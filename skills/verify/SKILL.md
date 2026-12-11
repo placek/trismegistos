@@ -1,6 +1,9 @@
 ---
 name: verify
 description: Evidence before claims. Use before saying anything is done, fixed, passing, or ready, and before committing, merging, or opening a PR.
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
 # Verify
@@ -11,7 +14,7 @@ No completion claim without fresh evidence from this session. "Should pass", "lo
 
 Before claiming any status:
 
-1. **Identify** the command that proves the claim (the project's `check` target, or a single test suite, typecheck, lint, build, a reproduction of the original bug).
+1. **Identify** the command that proves the claim (the project's `check` target — `setup` owns it — or a single test suite, typecheck, lint, build, a reproduction of the original bug).
 2. **Run** it, in full, now. Not a subset, not an earlier run.
 3. **Read** the whole output: exit code, failure count, warnings that matter.
 4. **Compare** with the claim. If it does not match, state the real status with the evidence. If it does, state the claim *with* the evidence.
@@ -30,7 +33,7 @@ Only then make the claim.
 
 ## Rules
 
-- Run the project's **full** checks at least once before the final claim, even if every step along the way was green: typecheck, lint, test suite, build, whichever exist.
+- Run the project's **full** checks (its `check` target, per `setup`) at least once before the final claim, even if every step along the way was green: typecheck, lint, test suite, build, whichever exist.
 - A test you never saw fail proves nothing about the fix. For a bug or a review finding, write the test, watch it fail, then make it pass.
 - Long output goes to a file; read its tail and grep for failures. Never truncate and assume.
 - Wording does not matter: "done", "fixed", "ready", "works now", a satisfied tone, all need the same evidence.

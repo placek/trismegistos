@@ -48,7 +48,7 @@ ESCALATE_SCHEMA = {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
-                   "description": "Path to the .issues/ ticket. It IS the brief: Claude Code reads "
+                   "description": "Path to the docs/issues/ ticket. It IS the brief: Claude Code reads "
                                   "it from its own working directory. Must be inside workdir."},
         "workdir": {"type": "string",
                     "description": "The project checkout. Must be under escalate.workdir_roots."},
@@ -85,7 +85,7 @@ RECORD_SCHEMA = {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
-                   "description": "The .issues/ ticket path the attempt was working."},
+                   "description": "The docs/issues/ ticket path the attempt was working."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
                      "description": "Who did the work: 'child' (a delegate_task child) or "
                                     "'claude' (an escalated Claude Code run)."},
@@ -216,7 +216,7 @@ class Escalator:
         if verdict not in outcomes.VERDICTS:
             return _error(f"verdict must be one of {list(outcomes.VERDICTS)}")
         if not ticket:
-            return _error("ticket is required: the .issues/ path the attempt worked")
+            return _error("ticket is required: the docs/issues/ path the attempt worked")
         if not acceptance:
             return _error("acceptance is required: the command that produced the verdict")
         if not turn.strip():

@@ -1,11 +1,14 @@
 ---
 name: refactor
-description: Safe, behaviour-preserving refactoring of a module or codebase in small test-gated steps. Use when the user says "refactor", "clean up", "tidy", "simplify", "extract", "this is a mess", or asks to improve code structure without changing what it does.
+description: 'Behaviour-preserving restructuring in small test-gated steps. Use on "refactor", "clean up", "simplify", or any ask to improve structure, not behaviour.'
+metadata:
+  hermes:
+    tags: [procedure]
 ---
 
 # Refactor
 
-Improve the structure of existing code without changing what it does. A refactoring is a sequence of small, named, behaviour-preserving steps, each proven by the tests before the next begins. This is the *change the shape* discipline; adding behaviour is `tdd`, and judging a finished diff is `code-review`.
+Improve the structure of existing code without changing what it does. A refactoring is a sequence of small, named, behaviour-preserving steps, each proven by the tests before the next begins. This is the *change the shape* discipline; adding behaviour is `tdd`, and judging a finished diff is `review`.
 
 ## The contract
 
@@ -14,14 +17,14 @@ Improve the structure of existing code without changing what it does. A refactor
 3. **Tests gate every step.** Green before, green after. Red means revert the step and take a smaller one; never fix forward.
 4. **No hat-switching.** Do not fix bugs, add features, or "while I'm here" anything. Note them for a follow-up.
 
-Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and respect ADRs in the area. Load the `codebase-design` skill (`skill_view`) when the question is where a seam belongs or how deep a module should be; use its terms (module, interface, depth, seam, adapter).
+Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and respect ADRs in the area. Load the `design` skill (`skill_view`) when the question is where a seam belongs or how deep a module should be; use its terms (module, interface, depth, seam, adapter).
 
 ## Process
 
 ### 1. Baseline
 
 - Read every file you intend to change. Read, don't skim.
-- Run the project's gate: the `check` target (`project-setup`). Without one, find the test command in the config, README and CI. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
+- Run the project's gate: the `check` target (`setup`). Without one, find the test command in the config, README and CI. **The suite must be green before any edit.** If it is red, stop and report; don't refactor on a red baseline.
 - If the target has no tests, say so. Either write **characterization tests** first (they assert what the code does *now*, right or wrong, at the public interface) or get the user's explicit acknowledgement that verification is manual. Never proceed silently.
 - Commit or stash unrelated changes so `git status` is clean. Every green step will be a commit.
 
@@ -29,7 +32,7 @@ Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and 
 
 If the user named a specific operation ("extract this", "rename X"), skip to step 3.
 
-Otherwise walk the code against the **smell baseline** in the `code-review` skill (load it with `skill_view`; the list is in its "Identify the standards sources" section). Rank what you find:
+Otherwise walk the code against the **smell baseline** `review` owns: `skill_view("review", "SMELLS.md")`. Rank what you find:
 
 - **Blocker**: prevents understanding or safe change (a 200-line function, a god class)
 - **Major**: real duplication, coupling, or complexity
@@ -75,22 +78,8 @@ Re-read a file before editing it if you haven't looked at it in a while; in long
 
 ## Technique cheatsheet
 
-| Smell | Technique |
-|---|---|
-| Long function | Extract Function; Replace Temp with Query; Decompose Conditional |
-| Duplicated code | Extract Function / Class; Pull Up Method |
-| Large class, divergent change | Extract Class along the axes of change |
-| Long parameter list, data clumps | Introduce Parameter Object; Preserve Whole Object |
-| Primitive obsession | Replace Primitive with Object; Replace Type Code with Class |
-| Repeated switch on type | Replace Conditional with Polymorphism, or one shared map |
-| Nested conditionals | Replace Nested Conditional with Guard Clauses |
-| Magic numbers / strings | Replace Magic Literal with Constant |
-| Feature envy, message chains | Move Function; Hide Delegate |
-| Middle man, lazy class | Inline Function / Class; Remove Middle Man |
-| Speculative generality, dead code | Delete it; Collapse Hierarchy; Remove Parameter |
-| Refused bequest | Replace Subclass with Delegate |
-
-Full catalogue: [refactoring.com/catalog](https://refactoring.com/catalog/).
+Smell to named technique, and the full catalogue:
+[`TECHNIQUES.md`](TECHNIQUES.md).
 
 ## When not to refactor
 

@@ -1,0 +1,34 @@
+---
+title: Documentation index
+type: index
+status: current
+updated: 2026-12-11
+tags: [index]
+---
+Start here. One line per doc, grouped by folder.
+
+This tree is young: it holds the decisions and the work plan for the skill
+system, and nothing else yet. Adopting the full layout the `docs` skill
+prescribes (`state/`, `log/`, `findings/`, `runbooks/`) is itself a planned
+task — [adopt the docs layout](issues/adopt-docs-layout.md).
+
+## How to find things
+
+- Why we chose X -> `decisions/`
+- What is planned, in progress or rejected -> `issues/`
+- Search: `grep -ril "keyword" docs/`
+- Which commit introduced a doc: `git log --diff-filter=A -- <path>`
+
+## Decisions
+
+- [0001 Skill categories in the harness](decisions/0001-skill-categories-in-the-harness.md) - accepted - the three shapes, how each one starts, and where the rules live
+- [0002 The scratch workspace](decisions/0002-the-scratch-workspace.md) - accepted - one session-scoped root for everything temporary, swept one generation
+
+## Issues
+
+Work items live in `docs/issues/`, governed by the `issues` skill: plain
+`Status:` lines rather than front matter, so `grep` finds work. Individual
+tickets are not indexed here.
+
+- [skill-harness/](issues/skill-harness/spec.md) - feature - wiring the three categories into the running agent
+- [adopt-docs-layout](issues/adopt-docs-layout.md) - task - bring this repo under the `docs` skill in full

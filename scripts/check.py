@@ -24,6 +24,11 @@ import stack  # scripts/stack.py: the settings that must agree between presets a
 REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
                     "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status"},
                     "web/defuddle": {"web_research"}}
+# Hooks-only plugins: they register no tools, so the loop above would report them as fine
+# while they sat broken. The gate is the one that decides whether an orchestrator asks
+# before it loads, so a silent failure there removes the gate without a word.
+REQUIRED_HOOK_PLUGINS = {"trismegistos/gate": {"pre_tool_call", "post_tool_call",
+                                               "on_session_end"}}
 # The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
 # config.yaml names only the shim, so the router has to be reached some other way.
 LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
@@ -67,6 +72,24 @@ def check_plugins() -> None:
             fail(f"{key}: loaded but did not register {sorted(missing)}")
         else:
             ok(f"{key}: loaded, tools {sorted(tools)}")
+
+    for key, hooks in REQUIRED_HOOK_PLUGINS.items():
+        plugin = loaded.get(key) or next(
+            (p for p in loaded.values() if getattr(p.manifest, "key", None) == key), None)
+        if plugin is None:
+            fail(f"{key}: not discovered (is plugins/ linked into $HERMES_HOME?)")
+            continue
+        if plugin.error:
+            fail(f"{key}: failed to load: {plugin.error}")
+            continue
+        if not plugin.enabled:
+            fail(f"{key}: discovered but not enabled (plugins.enabled in config.yaml)")
+            continue
+        missing = hooks - set(plugin.hooks_registered)
+        if missing:
+            fail(f"{key}: loaded but did not register {sorted(missing)}")
+        else:
+            ok(f"{key}: loaded, hooks {sorted(set(plugin.hooks_registered))}")
 
     from toolsets import get_toolset
 

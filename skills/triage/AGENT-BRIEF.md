@@ -1,6 +1,6 @@
 # Writing Agent Briefs
 
-An agent brief is a structured comment appended to an issue file in `.issues/` (under `## Comments`) when it moves to `ready-for-agent`. It is the authoritative specification that an AFK agent will work from. The original body and discussion are context: the agent brief is the contract.
+An agent brief is a structured comment appended to an issue file in `docs/issues/` (under `## Comments`) when it moves to `ready-for-agent`. It is the authoritative specification that an AFK agent will work from. The original body and discussion are context: the agent brief is the contract.
 
 ## Principles
 
@@ -27,7 +27,7 @@ Describe **what** the system should do, not **how** to implement it. The agent w
 
 The agent needs to know when it's done. Every agent brief must have concrete, testable acceptance criteria. Each criterion should be independently verifiable.
 
-- **Good:** "Running `/triage` with no arguments lists every `.issues/` file that has no `Status:` line"
+- **Good:** "Running `/triage` with no arguments lists every `docs/issues/` file that has no `Status:` line"
 - **Bad:** "Triage should work correctly"
 
 ### Explicit scope boundaries
@@ -108,7 +108,7 @@ and append "..." to indicate truncation.
 ### Agent Brief
 
 **Category:** enhancement
-**Summary:** Add `.out-of-scope/` directory support for tracking rejected feature requests
+**Summary:** Add `docs/issues/out-of-scope/` directory support for tracking rejected feature requests
 
 **Current behavior:**
 When a feature request is rejected, the issue is closed with a `wontfix` label
@@ -117,30 +117,30 @@ Future similar requests require the maintainer to recall or search for the
 prior discussion.
 
 **Desired behavior:**
-Rejected feature requests should be documented in `.out-of-scope/<concept>.md`
+Rejected feature requests should be documented in `docs/issues/out-of-scope/<concept>.md`
 files that capture the decision, reasoning, and links to all issues that
 requested the feature. When triaging new issues, these files should be
 checked for matches.
 
 **Key interfaces:**
-- Markdown file format in `.out-of-scope/`: each file should have a
+- Markdown file format in `docs/issues/out-of-scope/`: each file should have a
   `# Concept Name` heading, a `**Decision:**` line, a `**Reason:**` line,
   and a `**Prior requests:**` list with issue links
-- The triage workflow should read all `.out-of-scope/*.md` files early
+- The triage workflow should read all `docs/issues/out-of-scope/*.md` files early
   and match incoming issues against them by concept similarity
 
 **Acceptance criteria:**
-- [ ] Closing a feature as wontfix creates/updates a file in `.out-of-scope/`
+- [ ] Closing a feature as wontfix creates/updates a file in `docs/issues/out-of-scope/`
 - [ ] The file includes the decision, reasoning, and link to the closed issue
-- [ ] If a matching `.out-of-scope/` file already exists, the new issue is
+- [ ] If a matching `docs/issues/out-of-scope/` file already exists, the new issue is
       appended to its "Prior requests" list rather than creating a duplicate
-- [ ] During triage, existing `.out-of-scope/` files are checked and surfaced
+- [ ] During triage, existing `docs/issues/out-of-scope/` files are checked and surfaced
       when a new issue matches a prior rejection
 
 **Out of scope:**
 - Automated matching (human confirms the match)
 - Reopening previously rejected features
-- Bug reports (only enhancement rejections go to `.out-of-scope/`)
+- Bug reports (only enhancement rejections go to `docs/issues/out-of-scope/`)
 ```
 
 ### Bad agent brief
