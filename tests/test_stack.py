@@ -36,7 +36,7 @@ CONFIG = {
     "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
     "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
     "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
-    "plugins": {"enabled": ["trismegistos/graft", "trismegistos/escalate"]},
+    "plugins": {"enabled": ["trismegistos/graft", "trismegistos/escalate", "trismegistos/gate"]},
     "skills": {"auto_load": ["verify", "delegate"]},
     "agent": {"coding_context": "focus"},
 }
@@ -152,8 +152,10 @@ def test_a_required_plugin_missing_from_enabled_is_reported():
     assert len(msgs) == len(stack.REQUIRED_PLUGINS)
     assert any("trismegistos/graft is not in plugins.enabled" in m for m in msgs)
     assert any("trismegistos/escalate is not in plugins.enabled" in m for m in msgs)
+    assert any("trismegistos/gate is not in plugins.enabled" in m for m in msgs)
     # Dropping just one is still caught.
-    [one] = check(config=edited(**{"plugins": {"enabled": ["trismegistos/graft"]}}))
+    [one] = check(config=edited(**{"plugins": {"enabled":
+                                   ["trismegistos/graft", "trismegistos/gate"]}}))
     assert "trismegistos/escalate" in one
 
 
@@ -192,7 +194,7 @@ def test_a_plugin_directory_without_a_manifest_is_reported():
     catches: nothing on either side of the old rule looked at what is actually on disk.
     """
     local = {"trismegistos/graft": True, "trismegistos/escalate": True,
-             "trismegistos/probe": False}
+             "trismegistos/gate": True, "trismegistos/probe": False}
     [msg] = check(local=local)
     assert "trismegistos/probe" in msg
     assert "plugin.yaml" in msg
@@ -204,8 +206,10 @@ def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
     Scoped to this repo's own namespace: `web/` is shared with the plugins Hermes
     bundles, so an enabled `web/tavily` is not this repo's to account for.
     """
-    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
-    enabled = ["trismegistos/escalate", "trismegistos/graft", "trismegistos/probe"]
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True,
+             "trismegistos/gate": True}
+    enabled = ["trismegistos/escalate", "trismegistos/gate", "trismegistos/graft",
+               "trismegistos/probe"]
     [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}), local=local)
     assert "trismegistos/probe" in msg
     assert "plugins.enabled" in msg
@@ -213,8 +217,10 @@ def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
 
 def test_an_enabled_plugin_outside_our_namespace_is_not_our_business():
     """Hermes bundles web/tavily and installs mnemosyne into the home; neither is here."""
-    local = {"trismegistos/graft": True, "trismegistos/escalate": True}
-    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/graft", "web/tavily"]
+    local = {"trismegistos/graft": True, "trismegistos/escalate": True,
+             "trismegistos/gate": True}
+    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/gate",
+               "trismegistos/graft", "web/tavily"]
     assert check(config=edited(**{"plugins": {"enabled": enabled}}), local=local) == []
 
 
@@ -420,7 +426,7 @@ def test_the_menu_entry_launches_through_the_wrapper():
 
 
 def skill_index() -> set:
-    """The names in the README's skill index table, which is the only list of them."""
+    """The names in the README's skill index table: every skill, in one flat list."""
     readme = (ROOT / "README.md").read_text()
     section = readme[readme.index("### Skill index"):readme.index("## Troubleshooting")]
     names = set()
@@ -440,3 +446,127 @@ def test_the_readme_skill_index_matches_the_skills_on_disk():
     listed = skill_index()
     assert sorted(listed - on_disk) == [], "listed in the README, not in skills/"
     assert sorted(on_disk - listed) == [], "in skills/, missing a README row"
+
+
+def skill_categories() -> dict:
+    """Every skill named by a category table in `skills/README.md`, name -> categories."""
+    readme = (ROOT / "skills" / "README.md").read_text()
+    bounds = ["## Rule skills", "## Procedures", "## Orchestrators", "## One home per concern"]
+    cuts = [readme.index(b) for b in bounds]
+    found = {}
+    for heading, start, stop in zip(bounds, cuts, cuts[1:]):
+        for name in re.findall(r"^\| `([a-z0-9-]+)` \|", readme[start:stop], re.M):
+            found.setdefault(name, []).append(heading.removeprefix("## "))
+    return found
+
+
+def skill_tags() -> dict:
+    """The category tag each skill declares: name -> tag. Hermes reads metadata.hermes.*."""
+    tags = {}
+    for skill_md in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        front = yaml.safe_load(skill_md.read_text().split("---")[1]) or {}
+        hermes = ((front.get("metadata") or {}).get("hermes") or {})
+        declared = [t for t in (hermes.get("tags") or []) if t in CATEGORY_TAGS]
+        tags[skill_md.parent.name] = declared[0] if len(declared) == 1 else None
+    return tags
+
+
+CATEGORY_TAGS = {"rule": "Rule skills", "procedure": "Procedures", "orchestrator": "Orchestrators"}
+
+
+DESCRIPTION_CAP = 160
+BODY_CAP = 6144
+
+
+def test_method_indexes_every_rule_skill():
+    """`method` is pinned in every session and routes to the rules; a rule missing from its
+    index is a rule the agent only finds by luck.
+
+    The act-to-rule table is the whole reason the other twelve rules are NOT auto_loaded:
+    16k tokens of standing rules would be an eighth of the window on every turn.
+    """
+    index = (ROOT / "skills" / "method" / "SKILL.md").read_text()
+    missing = sorted(name for name, tag in skill_tags().items()
+                     if tag == "rule" and name != "method" and f"`{name}`" not in index)
+    assert missing == [], "rule skills absent from method's index"
+
+
+def test_no_description_outgrows_its_cap():
+    """A description is context load paid on EVERY turn, whether or not the skill fires.
+
+    Thirty-odd of them were 6.0 KB before this cap; the cure is tighter wording, never a
+    dropped trigger branch, so a skill that genuinely needs more branches than 160 bytes
+    can hold is a conversation and not a silent edit.
+    """
+    too_long = {}
+    for skill_md in sorted((ROOT / "skills").glob("*/SKILL.md")):
+        front = yaml.safe_load(skill_md.read_text().split("---")[1]) or {}
+        size = len(str(front.get("description") or ""))
+        if size > DESCRIPTION_CAP:
+            too_long[skill_md.parent.name] = size
+    assert too_long == {}, f"descriptions over {DESCRIPTION_CAP} bytes"
+
+
+def test_no_skill_body_outgrows_its_cap():
+    """A SKILL.md is paid in full on every load, and a `ship` run loads a dozen of them.
+
+    The cure is disclosure, not deletion: a section too long for the body moves into a
+    reference file beside the skill, behind a pointer that says when to follow it, so it
+    costs nothing until that branch runs. Reference files carry no cap for the same reason.
+    """
+    too_long = {p.parent.name: p.stat().st_size
+                for p in sorted((ROOT / "skills").glob("*/SKILL.md"))
+                if p.stat().st_size > BODY_CAP}
+    assert too_long == {}, f"SKILL.md over {BODY_CAP} bytes"
+
+
+def test_every_pointer_in_a_skill_resolves():
+    """Disclosure only works if the pointer finds its file.
+
+    Moving a section out and mistyping its link turns a rule into a rule nobody can reach,
+    which is worse than the long body it replaced.
+    """
+    broken = []
+    for md in sorted((ROOT / "skills").rglob("*.md")):
+        if any(part in (".curated", "autonomous-ai-agents") for part in md.parts):
+            continue
+        for target in re.findall(r"\]\((?!https?://|mailto:)([^)#]+)", md.read_text()):
+            # Siblings only, and nothing from a template or an example: a path with a
+            # directory in it, or a placeholder name, is illustrating a layout rather than
+            # pointing at a file (`state/overview.md`, `./NN-slug.md`).
+            if not target.endswith(".md") or "/" in target:
+                continue
+            if re.search(r"(^|[-/])(slug|NN|\d{4}-title)", target):
+                continue
+            if not (md.parent / target).exists():
+                broken.append(f"{md.relative_to(ROOT)} -> {target}")
+    assert broken == [], "pointers with no file behind them"
+
+
+def test_every_skill_declares_the_category_its_table_claims():
+    """The tag is the category's one home: the gate hook reads it, this test holds it honest.
+
+    `skills/README.md` is what a human reads and `metadata.hermes.tags` is what the harness
+    reads, so a skill whose tag and table disagree would gate (or not gate) against what the
+    documentation promises.
+    """
+    tags, found = skill_tags(), skill_categories()
+    missing = sorted(n for n, t in tags.items() if t is None)
+    assert missing == [], "no single category tag in metadata.hermes.tags"
+    mismatched = {n: (t, found.get(n)) for n, t in tags.items()
+                  if found.get(n) != [CATEGORY_TAGS[t]]}
+    assert mismatched == {}, "tag disagrees with the category table in skills/README.md"
+
+
+def test_every_skill_sits_in_exactly_one_category():
+    """`skills/README.md` is the category map, and a skill with no category has no shape.
+
+    The three shapes decide what may be written into a skill (a rule holds no steps, a
+    procedure no cross-run state, an orchestrator no rules), so an uncategorised skill is
+    one nobody checked against its neighbours. Same per-directory list as the index above.
+    """
+    on_disk = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
+    found = skill_categories()
+    assert sorted(set(found) - on_disk) == [], "categorised in skills/README.md, not in skills/"
+    assert sorted(on_disk - set(found)) == [], "in skills/, missing from a category table"
+    assert {n: c for n, c in found.items() if len(c) > 1} == {}, "named by two categories"

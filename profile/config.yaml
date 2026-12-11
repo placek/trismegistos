@@ -65,6 +65,8 @@ display:
     subagents: collapsed
     activity: collapsed
   mouse_tracking: all
+  in_app_tours: false
+  in_app_tips: false
 
 agent:
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
@@ -78,21 +80,14 @@ agent:
   # block. This is where the repo's workflow becomes the agent's default.
   # Cache-safe: edits take effect on the NEXT session.
   coding_instructions:
-    - "Skills in skills/ are the house method, not suggestions. Before acting, check whether one covers the task and load it (skill_view). If one applies, use it."
-    - "Whole feature, loose idea -> /ship. It sequences the rest (grill -> spec -> tickets -> failing acceptance tests -> implement -> verify -> document -> report) and resumes from .issues/<feature>/."
-    - "Writing code for a feature or bugfix -> /tdd first: red test, then green. Never write implementation before the failing test exists."
-    - "Behaviour-preserving cleanup -> /refactor. Green before, green after, revert on red. Never mix a refactor and a behaviour change in one step."
-    - "Hard bug or perf regression -> /diagnosing-bugs. Build the feedback loop before proposing a fix; no speculative patches."
-    - "Standing rules, load the matching skill (skill_view) BEFORE the act: touching git -> branching; claiming anything done -> verify; fetching or citing web content -> web-sources; writing docs, decisions or tickets -> docs; changing tooling, env vars, secrets files or the Makefile -> project-setup; handling a secret, personal data, a leak, or a spec's risks -> security."
+    - "Choosing a skill is the method skill, pinned by skills.auto_load: the three shapes, which rule each act loads, what starts itself, and what needs the user's yes through the approval gate. It is in context already -- follow it rather than guessing."
     - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a delegate child, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
-    - "Never claim done, fixed, passing, or ready without /verify: run the command, read the output, then say it. 'Should pass' and 'looks right' are not evidence."
-    - "Issues live as markdown in .issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
-    - "Find work with: grep -rl '^Status: ready-for-agent' .issues"
+    - "Issues live as markdown in docs/issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
+    - "Find work with: grep -rl '^Status: ready-for-agent' docs/issues"
     - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
-    - "Handing work to a fresh agent -> /to-agent (writes the handoff doc). Reporting to a person -> /to-report. The skill is named to-agent because Hermes owns the built-in /handoff command."
-    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a .issues/ ticket to /to-tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
+    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a docs/issues/ ticket to /tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
     - "A child that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the work inline, or propose escalating. Park the failure first (git stash push), because escalate does not look at the tree."
     - "Escalation is never yours to take. escalate(ticket, workdir, failure) asks Laya about the failure you observed and then asks the USER, through a gate you do not control; it spends nothing on its own. A refusal is an answer: take one of the other two moves and do not ask twice for the same ticket."
     - "Never run claude from the terminal. escalate is the only path: it strips the variables that would put the run on metered billing instead of the subscription, scopes the shell it hands over, records a limit lockout, and logs the decision. A hand-rolled call does none of that and spends the user's quota invisibly."
@@ -297,13 +292,16 @@ skills:
   project_discovery: true
   trusted_project_dirs: []
 
-  # Pinned fully-loaded in every session. verify is 2.3 KB and is the one rule
-  # that must never be a recall miss: no completion claim without evidence.
-  # delegate is the other: it is the only path to a delegate_task child, and a
-  # recall miss means big work done inline instead of in a fresh context.
+  # Pinned fully-loaded in every session, smallest first. method is the map:
+  # the three skill shapes, which rule each act loads, and what needs the user's
+  # yes -- a recall miss there costs every other skill. verify is the one rule
+  # that must never be missed: no completion claim without evidence. delegate is
+  # the only path to a delegate_task child, and a miss means big work done inline
+  # instead of in a fresh context.
   # Keep this list tiny — the full skills/ tree is ~107 KB (~27k tokens) against
   # a 128k context, so everything else stays description-only until loaded.
   auto_load:
+    - method
     - verify
     - delegate
 
@@ -316,7 +314,7 @@ skills:
 
   # The agent edits its own skills here, and they're in git — the ledger gives
   # `hermes curator ledger` / `rollback`, and git gives the rest. No staging
-  # gate, so /writing-for-agents edits land without a round trip.
+  # gate, so /authoring edits land without a round trip.
   write_approval: false
   ledger: true
 
@@ -340,7 +338,7 @@ curator:
   # The LLM consolidation fork is the only pass that rewrites skill BODIES in place,
   # on an aux-model call. Off: the deterministic prune needs no model, and merging
   # two skills into an umbrella is an editorial decision that goes through
-  # /writing-for-agents. One-off: `trismegistos curator run --consolidate`.
+  # /authoring. One-off: `trismegistos curator run --consolidate`.
   consolidate: false
   # Bundled built-ins never age out (they are not ours to prune), and the archive is
   # kept forever — `curator purge` is the only thing that deletes, and only by hand.
@@ -513,7 +511,7 @@ web:
 
 security:
   redact_secrets: true
-_config_version: 56
+_config_version: 57
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false

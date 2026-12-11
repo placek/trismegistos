@@ -1,9 +1,12 @@
 ---
-name: browser-verify
-description: "Verify browser-facing work in a real headless browser via playwright-cli. Use when a project's acceptance seam is a rendered page (frontend, web app, anything observed in a browser). Setup is lazy: the browser is added to the sandbox only when the first such project lands."
+name: headless
+description: "Drive a headless browser (playwright-cli) as a project's UI seam. Use when the acceptance seam is a rendered page; the sandbox gets the browser lazily."
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
-# Browser Verify
+# Headless Browser
 
 The highest seam for a browser project is the rendered page. This skill drives
 a real headless Chromium inside the sandbox, through **playwright-cli** (the
@@ -17,7 +20,7 @@ screenshots, no vision model.
 The sandbox ships without a browser, on purpose. When the first
 browser-facing project lands:
 
-1. Open a ticket for it (`.issues/`): add a headless Chromium to
+1. Open a ticket for it (`docs/issues/`): add a headless Chromium to
    `sandbox/Dockerfile` plus `playwright-cli`, rebuild with `make install`,
    verify with `make check`.
 2. Until that ticket is done, browser verification is **not possible**, and a
@@ -50,6 +53,6 @@ browser-facing project lands:
 The browser is the **UI seam** for `tdd` and `ship` on browser-facing projects:
 an acceptance test at this seam asserts what the actor sees (visible element,
 visible text, a filled value), driven and asserted through the CLI's
-navigate/act/verify commands. A claim like "the page renders correctly" needs a
-run of those commands in this session, with their output read — same evidence
-rule as every other seam.
+navigate/act/verify commands. A claim like "the page renders correctly" is a
+completion claim and meets `verify`'s gate like any other: those commands run
+in this session, their output read.

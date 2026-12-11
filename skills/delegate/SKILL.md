@@ -1,6 +1,9 @@
 ---
 name: delegate
-description: Hand implementation work bigger than a surgical few-line edit to a delegate_task child, verify it yourself, and when it fails propose escalating to Claude Code. The only path by which code gets written by someone other than you, and the only path to the user's Max quota.
+description: "Hand work bigger than a surgical edit to a delegate_task child, verify it yourself, and propose escalating to Claude Code when its check fails."
+metadata:
+  hermes:
+    tags: [procedure]
 ---
 
 # Delegate
@@ -22,7 +25,7 @@ fit and producing a half-change.
 
 ## 1. The artefact is a ticket
 
-One `.issues/` ticket per child, written to `/to-tickets`' standard. The child has no user to ask and none of
+One `docs/issues/` ticket per child, written to `/tickets`' standard. The child has no user to ask and none of
 this conversation, so the ticket carries everything: what to build, the exact acceptance
 command, what is out of scope. Hand it the ticket's path and the one instruction to leave its work uncommitted.
 
@@ -75,51 +78,15 @@ brief. Do not loop, and do not hand-patch a result into passing.
 ## 4b. On an interrupted child
 
 `status=interrupted` is a stall, not a failed check: there is no check output, so
-escalation is off the table and the moves are a tighter brief or inline. First
-verify the tree the child left (`git status`, `git diff --stat`, `git log <base>..HEAD` for anything that predates the child):
-a clean tree parks nothing; uncommitted work gets `git stash push` as in step 4.1
-before any decision.
-
-A tighter brief means the parent does the scoping the child burned its run on, and
-the answers go in the brief's Context: exact files, exact revs, exact run commands,
-and the seams the child cannot find itself — a source that is host-only but
-reachable through a clone, a runner that only exists on the host. "Find where X
-lives" is a brief a child spends an hour on; "X is at <path>, read it with
-<command>" is free.
-
-A child that stops at its iteration cap reports `status=completed` with a
-TRUNCATED flag — that is a completion, not an interruption: the work is usually
-on disk, uncommitted as always. Verify it per step 3 (acceptance command,
-`git diff --stat`, scope), then commit it yourself as step 3.3 says, staging only the
-in-scope files.
+escalation is off the table. What to verify and how to tighten the brief:
+[`INTERRUPTED.md`](INTERRUPTED.md).
 
 ## 5. Proposing an escalation
 
-```
-escalate(ticket=<path>, workdir=<the checkout>, failure=<the check output, trimmed to the
-         lines that show the failure>, attempt=<one line on what the child did>)
-```
-
-`failure` is required. Without it the question degenerates into predicting failure from a
-description, which is the thing this replaced.
-
-**What it does, so you do not expect it to just run:** it asks Laya one question about the
-failure you observed, then puts the decision to the **user** through the same approval gate
-that guards dangerous shell commands. It spends nothing on its own, and you cannot approve
-it on the user's behalf — the gate is not something you call.
-
-Three outcomes, one move each:
-
-- **`refused`** — not approved, nothing ran, no quota spent. Go back to step 4 and take one
-  of the other two moves. **Do not ask again for the same ticket.** A refusal is an answer.
-- **`locked_out`** — a limit is in force until the stated time. Tell the user when it
-  resets and stop; calling again before then refuses.
-- **`ran`** — read `next`. The report is a claim: run the ticket's acceptance command
-  yourself and read `git diff --stat`, exactly as for a child. A stronger model does not
-  make its "done" evidence.
-
-If the run reports `limit_hit`, nothing it did counts: park whatever it left, tell the user
-when the limit resets, and stop.
+Proposing is free; the run is not. The call takes the ticket, the workdir, the trimmed
+failure output and one line on the attempt, then asks Laya and puts the decision to the
+**user** through the approval gate — you cannot approve it on their behalf. The call, the
+three outcomes and the move each one calls for: [`ESCALATION.md`](ESCALATION.md).
 
 ## Rules
 

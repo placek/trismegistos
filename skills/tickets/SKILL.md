@@ -1,13 +1,16 @@
 ---
-name: to-tickets
-description: Break a plan, spec, or the current conversation into a set of tracer-bullet tickets, each declaring its blocking edges, saved as one markdown file per ticket in `.issues/`.
+name: tickets
+description: "Break a spec or conversation into tracer-bullet tickets with their blocking edges, one markdown file each in docs/issues/."
+metadata:
+  hermes:
+    tags: [procedure]
 ---
 
-# To Tickets
+# Tickets
 
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
-Tickets live as markdown files in `.issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
+Tickets live as markdown files in `docs/issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
 
 **A ticket is a contract, not a note to self.** Whoever picks it up has none of the conversation
 that produced it: a `delegate_task` child with a fresh context, Claude Code reading the file from
@@ -20,7 +23,7 @@ and scope boundaries stated rather than assumed.
 
 ### 1. Gather context
 
-Work from whatever is already in the conversation context. If the user passes a reference (e.g. `.issues/<feature-slug>/spec.md`) as an argument, read the full file, including any `## Comments`.
+Work from whatever is already in the conversation context. If the user passes a reference (e.g. `docs/issues/<feature-slug>/spec.md`) as an argument, read the full file, including any `## Comments`.
 
 ### 2. Explore the codebase (optional)
 
@@ -63,38 +66,13 @@ Iterate until the user approves the breakdown.
 
 ### 5. Write the ticket files
 
-Write one file per approved ticket to `.issues/<feature-slug>/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's `Blocked by:` line lists the numbers of the tickets it depends on. Use the ticket template below: one ticket per file, never a single combined file. Set `Status: ready-for-agent` unless instructed otherwise; the tickets are agent-grabbable by construction.
+Write one file per approved ticket to `docs/issues/<feature-slug>/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's `Blocked by:` line lists the numbers of the tickets it depends on. Use the ticket template below: one ticket per file, never a single combined file. Set `Status: ready-for-agent` unless instructed otherwise; the tickets are agent-grabbable by construction.
 
 Work the **frontier**: any ticket whose blockers are all `Status: done`. For a purely linear chain that means top to bottom.
 
 Do NOT modify the spec or any parent issue file.
 
-<ticket-template>
+The file's shape — the template, the two conditional sections (*Where it stands now*,
+*Key interfaces*), and why a ticket names modules rather than paths:
+[`TEMPLATE.md`](TEMPLATE.md).
 
-# <NN>: <Ticket title>
-
-Status: ready-for-agent
-Blocked by: <ticket numbers, e.g. 01, 02, or "none">
-
-## What to build
-
-The end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
-
-## Acceptance criteria
-
-- [ ] Acceptance criterion 1
-- [ ] Acceptance criterion 2
-
-## Out of scope
-
-- <the adjacent thing that must NOT change in this ticket>
-
-</ticket-template>
-
-Two sections are conditional. Add **Where it stands now** above *What to build* when the ticket changes behaviour that already exists, because "what happens today" is the half a fresh executor cannot infer. Add **Key interfaces** when specific types, function signatures or config shapes have to change — name them, so the executor can find them however the tree looks by then.
-
-`Out of scope` is not optional. An executor with a fresh context and no conversation will otherwise tidy the thing next to the thing, and a diff wider than the ticket fails it even when the acceptance criteria pass.
-
-Avoid specific file paths or code snippets: they go stale fast, and a ticket may be picked up weeks later. Name the module, the type or the seam instead, and let the executor orient with `graft` (`graft ask`, `callers`, `skeleton`) rather than a path that has moved. Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it and note briefly that it came from a prototype. Trim to the decision-rich parts, not a working demo, just the important bits.
-
-(A brief handed straight to an executor *now* — `delegate`'s Goal/Where/Acceptance/Constraints shape — may name paths, because it is used before they can go stale. A ticket may not. Same information, different shelf life.)

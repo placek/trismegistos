@@ -46,7 +46,7 @@ RUN pip install --no-cache-dir ruff==${RUFF_VERSION}
 ARG PYRIGHT_VERSION=1.1.414
 RUN npm install -g --no-audit --no-fund pyright@${PYRIGHT_VERSION}
 
-# gitleaks: the /security-review skill asks for secrets in a diff, and a 27B reading
+# gitleaks: the /threats skill asks for secrets in a diff, and a 27B reading
 # a diff by eye is not a control. Single Go binary from the pinned release.
 ARG GITLEAKS_VERSION=8.30.1
 RUN set -eu; \

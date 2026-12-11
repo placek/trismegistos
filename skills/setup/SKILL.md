@@ -1,9 +1,12 @@
 ---
-name: project-setup
-description: How every project is set up to run. Use when creating or changing a project's tooling, dependencies, environment, secrets, or Makefile, when onboarding to a checkout, and before running a project command by hand.
+name: setup
+description: "How a project runs: Nix file, .envrc, .env, Makefile. Use when changing tooling, dependencies, env, secrets or targets, and before running a command by hand."
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
-# Project Setup
+# Setup
 
 A fresh clone reaches a working state in three moves: `direnv allow`, copy the
 secrets template, `make`. Four files carry that, each the single home of one

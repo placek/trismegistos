@@ -53,13 +53,16 @@ Couplings a change must keep in step:
 ## Writing a skill
 
 `skills/<name>/SKILL.md`, YAML frontmatter with `name` (matching the directory)
-and `description`; reference files sit beside it. Add a line to the README's
-skill index. Load `writing-for-agents` before writing one — it covers the
-description wording that decides whether the skill ever fires, and
-`SKILL-MECHANICS.md` beside it covers frontmatter.
+and `description`; reference files sit beside it. Decide first which of the three
+shapes it is — rule skill, procedure, orchestrator — and which concern it owns:
+[`skills/README.md`](./skills/README.md) holds the categories and the ownership
+table, and the new skill goes in both tables, plus the README's skill index.
+Load `authoring` before writing one — it covers the description wording
+that decides whether the skill ever fires, and `SKILL-MECHANICS.md` beside it
+covers frontmatter.
 
 Two names to avoid: anything Hermes already owns as a built-in command (that is
-why `handoff` became `to-agent`), and a name already in `skills/`.
+why `handoff` became `handover`), and a name already in `skills/`.
 
 That is the hand-authored path. The agent's own skills (`skill_manage`, and the
 background review that writes as `actor: curator` in the ledger) land in
@@ -83,6 +86,6 @@ disagrees with its directory, or invalid frontmatter YAML.
 
 ## Conventions
 
-Issues are markdown in `.issues/`, committed with the code (layout and states: the
+Issues are markdown in `docs/issues/`, committed with the code (layout and states: the
 `issues` skill); finishing one changes its `Status:` line rather than deleting the file. Commits use an imperative
 subject and a body explaining why, not what.

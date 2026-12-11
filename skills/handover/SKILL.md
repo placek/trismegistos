@@ -1,9 +1,12 @@
 ---
-name: to-agent
+name: handover
 description: Compact the current conversation into a handoff document for another agent to pick up.
+metadata:
+  hermes:
+    tags: [procedure]
 ---
 
-Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS - not the current workspace.
+Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save it into the scratch root (`scratch`), not the workspace, and give the next agent its absolute path.
 
 Include a "suggested skills" section in the document, naming which skills the next agent should load with `skill_view`.
 

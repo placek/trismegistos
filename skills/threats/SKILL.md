@@ -1,9 +1,12 @@
 ---
-name: security-review
-description: Threat-model a diff before it ships. Use at the verify stage of /ship, and whenever a change touches input handling, auth, file paths, shell or query execution, logging, or dependencies.
+name: threats
+description: "Threat-model a diff: injection, secrets, trust boundaries, dependencies. Use at ship's verify stage and on any change to input, auth, paths or deps."
+metadata:
+  hermes:
+    tags: [procedure]
 ---
 
-# Security Review
+# Threats
 
 A diff is reviewed for behaviour (spec) and style (standards). This skill is the
 third axis: **does the diff add an attack surface?** It is a checklist over the

@@ -45,7 +45,7 @@ DEFAULTS: Dict[str, Any] = {
     # local history is recoverable, a push is not.
     #
     # mcp__graft stays because `claude -p` loads a project's .mcp.json itself and this
-    # allow-list would otherwise deny the graft tools .issues/graft/02 was closed on.
+    # allow-list would otherwise deny the graft tools docs/issues/graft/02 was closed on.
     "allowed_tools": [
         "Read", "Edit", "Write", "Grep", "Glob", "mcp__graft",
         "Bash(pytest *)", "Bash(make *)", "Bash(uv *)", "Bash(python3 *)",
