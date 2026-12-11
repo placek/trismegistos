@@ -96,7 +96,10 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 # reads it.
 #   anthropic    -- the SDK delegated work runs on (delegation.provider in config.yaml).
 #   trace-upload -- pm pairs it with anthropic; refusing it refuses both.
-PM_EXTRAS        ?= anthropic trace-upload
+#   voice        -- local STT (faster-whisper) for the chained voice chat; the local TTS
+#                   half (piper-tts) arrives through plugins/trismegistos/voice, which has
+#                   no pyproject extra to ride in.
+PM_EXTRAS        ?= anthropic trace-upload voice
 # uv extras of the Hermes venv, synced at install and bump.
 #   ddgs      -- keyless search backend (web/ddgs in config.yaml).
 #   anthropic -- the SDK the delegated worker runs on (delegation.provider in
