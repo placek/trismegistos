@@ -91,8 +91,13 @@ EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
 
 # -- Pinned versions -------------------------------------------------------------------
 LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
-# ddgs: keyless search backend (web/ddgs in config.yaml).
-HERMES_EXTRAS    ?= ddgs
+# uv extras of the Hermes venv, synced at install and bump.
+#   ddgs      -- keyless search backend (web/ddgs in config.yaml).
+#   anthropic -- the SDK the delegated worker runs on (delegation.provider in
+#                config.yaml). Declared here rather than fetched on demand: with
+#                security.allow_lazy_installs off, the adapter's own ensure_import("anthropic")
+#                is refused and the first delegated turn dies on an ImportError.
+HERMES_EXTRAS    ?= ddgs anthropic
 DEFUDDLE_VERSION ?= 0.19.4
 # One pin for the host install and the sandbox image; bump both by changing it here.
 GRAFT_VERSION    ?= 0.30.1
@@ -317,7 +322,10 @@ endif
 # Hermes: pinned checkout + uv venv.
 hermes: $(HERMES_STAMP)
 
-$(HERMES_STAMP): hermes.rev scripts/hermes-install.sh
+# Makefile is a prerequisite for HERMES_EXTRAS: adding an extra changes the venv this
+# recipe syncs, and without it the stamp stays fresh and the new extra never arrives.
+# `uv sync` is a no-op when the venv already matches, so a Makefile edit costs seconds.
+$(HERMES_STAMP): hermes.rev scripts/hermes-install.sh Makefile
 	HERMES_HOME=$(HERMES_HOME) scripts/hermes-install.sh $(HERMES_REV) $(PREFIX) $(HERMES_EXTRAS) >/dev/null
 	cp hermes.rev $@
 
