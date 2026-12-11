@@ -1,78 +1,88 @@
-# 02: Prove the approval gate reaches a human in the TUI
+# 02: Prove both gates reach a human, in the TUI and in the desktop
 
 Status: ready-for-agent
+Type: enhancement
 Blocked by: none
 
 ## Where it stands now
 
-The approval gate is the only thing between the model and an unsandboxed `claude -p` run
-on the host with your privileges. `spec.md` records it verified **headlessly**, against the
-real `request_tool_approval` and the real `/judge`, and is explicit about what that leaves
-open:
+Two gates in this stack put a decision to the user through Hermes' human-approval gate:
+`escalate` (an unsandboxed `claude -p` on the host, with your privileges) and the
+orchestrator gate (`plugins/trismegistos/gate/`, which decides whether `/ship` and the
+other four orchestrators may load at all). Both travel the same road, so they share one
+piece of unfinished evidence.
 
-> This reached the *CLI* prompt renderer. The profile runs `display.interface: tui`, which
-> routes through `tui_gateway`, and whether that sets the approval callback on the thread
-> that later dispatches a plugin tool is still untested.
+What has since been established, and narrows this ticket to its last question:
 
-The plan was a throwaway probe plugin exposing `approval_probe` and `approval_probe_async`.
-**That probe was deleted on 2026-10-21 (`dd980b3`) with the verification item still open**,
-and its leftover directory then sat in `plugins/` until it was found by review. So the
-outstanding list in `spec.md` now points at a plugin that does not exist, and the one thing
-it was built to confirm is still unconfirmed.
+- **The transport exists and is explicitly shared.** `tools/approval_gateway_wait.py`'s
+  `_await_gateway_decision` says it serves "the terminal command guard, the execute_code
+  guard, **the plugin escalation gate**, and MCP elicitation". `tui_gateway/server.py`
+  carries the pending-approval queue (`get_pending_gateway_approval`,
+  `_emit_approval_request`) and the `approval.respond` RPC.
+- **Both clients already render and answer it.** ink TUI:
+  `ui-tui/src/app/useInputHandlers.ts` and `useMainApp.ts` respond with a `choice`.
+  Electron: `apps/desktop/src/app/session/hooks/use-message-stream/gateway-event/`
+  handles `approval.pending` / `approval.received` / `approval.respond`, with an e2e test
+  (`group-approval-click-submits.spec.ts`).
+- **The thread hop is no longer a suspect.** `make check-offline` now probes it: a gateway
+  session's marking is set in `os.environ` by `tui_gateway/server.py`, so it reaches the
+  thread a plugin tool is dispatched on, with an unmarked thread as the negative control
+  (`scripts/check.py::check_approval_context`).
+- **The surfaces are one backend with two renderers**, and `make test` holds the launch
+  environment identical (`test_the_desktop_inherits_every_export_the_tui_gets`).
 
-Two mitigations stand, and neither is the same claim:
-
-- `escalate` **fails closed**: an unreachable gate makes it refuse rather than run. So the
-  risk here is not an ungated run; it is that escalation is quietly dead in the interface
-  the profile actually uses, and nobody finds out until someone needs it.
-- The gate has deliberate human-initiated bypasses (`/yolo`, `HERMES_YOLO_MODE`,
-  `approvals.mode: off`). Those are out of scope; `make test` already refuses the last one.
+So the open question is no longer "is there a path" but the one thing no static check can
+answer: **does a notify listener exist for the live session, so the prompt reaches a
+screen and the answer comes back?** Per-session wiring, observable only in a running
+client. `escalate` and the orchestrator gate both fail closed, so a wrong answer here is
+not an ungated run: it is escalation and every orchestrator silently refusing in the only
+interface this profile uses.
 
 ## What to build
 
-A test, not a throwaway. The probe was deleted because it was a one-session experiment; the
-reason the item is still open is that nothing durable replaced it.
+A walk through both clients, for both gates, and whatever that walk turns into.
 
-- **Automate what can be automated.** The question is whether `tui_gateway` sets the
-  approval callback on the thread that later dispatches a plugin tool. That is a property
-  of Hermes' wiring, reachable from a test that drives the gateway's session setup and
-  asserts the callback is in place on the dispatching thread — no human, no live session.
-  Pin it in `tests/`, where `make test` runs it without Hermes if possible and
-  `make check-offline` if not.
-- **Then walk it once by hand**, because a passing test about a callback is not the same
-  claim as a prompt appearing on a screen. The walk is `spec.md`'s outstanding list, with
-  its two stale references repaired: there is no probe plugin, and the mode is set by
-  `escalation_mode(mode=…)` rather than the deleted `/routing-mode` skill.
-- **Record the result where the claim is made.** `spec.md`'s "What this does not prove"
-  paragraph and the README's last Known Limit both state the TUI path is unproven. Whichever
-  way it comes out, both change — and if it comes out badly, that is a bug ticket, not an
-  edit to the limits list.
+1. **In the ink TUI** (`display.interface: tui`, the default here) and **in the desktop
+   app** (`trismegistos desktop`), separately.
+2. **For the orchestrator gate:** ask for something that makes the model reach for an
+   orchestrator on its own (not `/ship` typed by hand — a user-typed slash command
+   deliberately bypasses the hook). The prompt must name the skill and say it is an
+   orchestrator. Decline: nothing loads. Accept: it loads, and the tree it announced
+   (`implement`, `review`) does not ask again.
+3. **For `escalate`:** a child that fails its acceptance check, then a proposal. The
+   prompt must name the ticket and carry Laya's probability. Decline: no `claude` process
+   and an unchanged checkout. Accept: `claude -p` runs in the ticket's workdir.
+4. **Then `escalation_mode(mode="local")`** and confirm a proposal is refused before Laya
+   is asked.
+5. **Record it where the claims are made:** `docs/issues/escalation/spec.md`'s outstanding
+   list, and the README's Known Limit about the unproven TUI path. If a walk comes out
+   badly, that is a bug ticket, not an edit to the limits list.
 
 ## Acceptance criteria
 
-- [ ] A test fails if the TUI gateway stops setting the approval callback on the thread a
-      plugin tool is dispatched on, and it runs in `make test` or `make check-offline`.
-- [ ] A live TUI session shows the approval prompt for `escalate`, naming the ticket and
-      carrying Laya's probability.
-- [ ] Declining in the TUI runs nothing: no `claude` process, and the checkout unchanged.
-- [ ] Accepting in the TUI runs `claude -p` in the ticket's workdir.
-- [ ] `escalation_mode(mode="local")` then refuses a proposal before Laya is asked.
-- [ ] `decisions.jsonl` carries both decisions, with `p_beyond`, `dirty` and the gate's
-      answer — and `p_beyond: null` for the run that was never judged.
-- [ ] `spec.md`'s outstanding list and the README's Known Limit both reflect the outcome,
-      with the stale probe and `/routing-mode` references gone.
+- [ ] A model-chosen orchestrator prompts in the TUI; declining loads nothing, accepting
+      loads it and covers its announced tree
+- [ ] The same, in the desktop app
+- [ ] `escalate` prompts in both, naming the ticket and carrying `p_beyond`; declining
+      leaves no `claude` process and an unchanged checkout
+- [ ] `escalation_mode(mode="local")` refuses before Laya is asked
+- [ ] `decisions.jsonl` carries every decision, with `p_beyond`, `dirty` and the gate's
+      answer — `p_beyond: null` for a run never judged
+- [ ] `spec.md`'s outstanding list and the README's Known Limit reflect the outcome, with
+      the stale probe and `/routing-mode` references gone
 
 ## Out of scope
 
-- The gate's human-initiated bypasses. They are deliberate and documented.
-- Sandboxing the escalated run. That is the widest blast radius in the stack and its own
-  piece of work; this ticket is only about whether the gate is reached.
-- Re-verifying the CLI path. It is already verified and recorded.
+- The gate's human-initiated bypasses (`/yolo`, `HERMES_YOLO_MODE`, `approvals.mode: off`).
+  Deliberate, documented, and `make test` already refuses the last one.
+- Sandboxing the escalated run: the widest blast radius in the stack, and its own work.
+- The classic REPL (`--cli`). Its CLI-panel path is the one already verified, and the
+  README now names it a fallback rather than a supported surface.
 
 ## Notes
 
-Do not re-create a throwaway probe. A plugin that exists to be deleted is how this item
-came to be open twice: once when the probe was never run, and once when deleting it left a
-half-plugin behind that `make test` could not see. There is now a rule for that second
-failure (`scripts/stack.py`, `local_plugins`) — but the first is the one that matters here,
-and the fix for it is a test that cannot be forgotten.
+Do not re-create a throwaway probe plugin. That is how this item came to be open twice:
+once when the probe was never run, and once when deleting it left half a plugin behind.
+The automated half is now a check that cannot be forgotten; what remains is deliberately
+manual, because "a prompt appeared on a screen and I answered it" is not a property a test
+can hold.
