@@ -254,6 +254,20 @@ def check_tools() -> None:
     else:
         fail("docker not on PATH")
 
+    # The menu item launches the PACKAGED Electron app, so an app that was never built is
+    # a launcher that does nothing: no window, no error, nothing in a log. It lives in the
+    # pinned checkout, which `uninstall PURGE=1` deletes, and a launch cannot rebuild it --
+    # with security.allow_lazy_installs off the node-dependency step refuses and asks for
+    # an explicit build. `make install` runs one (`make desktop-build`).
+    app = os.environ.get("TRISMEGISTOS_DESKTOP_APP")
+    if not app:
+        warn("TRISMEGISTOS_DESKTOP_APP unset: run this through `make check`")
+    elif os.path.isfile(app) and os.access(app, os.X_OK):
+        ok(f"desktop app built: {app}")
+    else:
+        fail(f"desktop app missing at {app}: the menu item would launch nothing. "
+             "Build it with `make desktop-build`")
+
 
 # The tools that can say a change is wrong, as opposed to find it. An image rebuilt from
 # a Dockerfile whose download step broke leaves them missing, and nothing else notices:
