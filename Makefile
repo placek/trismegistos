@@ -102,6 +102,8 @@ REV              ?= main
 HERMES_REV    := $(shell cat hermes.rev)
 HERMES_STAMP  := $(PREFIX)/hermes/.trismegistos-rev
 HERMES_PY     := $(PREFIX)/hermes/.venv/bin/python
+HERMES_BIN    := $(PREFIX)/hermes/.venv/bin/hermes
+MNEMOSYNE     := $(HERMES_HOME)/plugins/mnemosyne/plugin.yaml
 DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
 GRAFT_DIR     := $(PREFIX)/tools/graft
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
@@ -132,8 +134,8 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
         ready model effort-verify effort-logs effort-run report \
-        install enable disable restart bump pin-llama uninstall \
-        hermes profile defuddle graft sandbox llama effort wrapper menu
+        install enable disable restart bump pin-llama uninstall purge-state \
+        hermes profile memory defuddle graft sandbox llama effort wrapper menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -243,7 +245,7 @@ desktop: $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes profile defuddle graft sandbox llama model effort wrapper menu
+install: hermes profile memory defuddle graft sandbox llama model effort wrapper menu
 	@echo "installed. next: make enable && make check"
 
 enable:
@@ -274,7 +276,21 @@ uninstall:
 	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
 	systemctl --user daemon-reload
 	rm -rf $(PREFIX)
-	$(if $(PURGE),rm -rf $(STATE))
+	$(if $(PURGE),$(MAKE) purge-state)
+
+# The sandbox container is root inside, so $(STATE)/home/sandboxes/ fills with files
+# this user cannot unlink. `rm -rf $(STATE)` then fails there -- but only after it has
+# deleted most of the state, leaving an install neither whole nor gone, and an exit 1
+# that looks like the purge did nothing. So that subtree goes first, removed by the
+# same tool that wrote it. Tolerated if docker or the image is missing: the `rm` below
+# still reports what it cannot remove.
+purge-state:
+ifndef PURGE
+	$(error purge-state deletes $(STATE) whole; it is a step of `make uninstall PURGE=1`)
+endif
+	-test -d $(STATE)/home/sandboxes && $(DOCKER) run --rm --user 0:0 \
+	    -v $(STATE):/state $(SANDBOX_IMAGE) rm -rf /state/home/sandboxes
+	rm -rf $(STATE)
 
 
 # ======================================================================================
@@ -340,6 +356,26 @@ $(DEFUDDLE_BIN):
 	test -x $@
 
 # Graft on the host: graft_wire runs it, and a project's MCP server runs it too.
+# The memory provider. mnemosyne is a catalog plugin that lives in the Hermes home, so
+# `uninstall PURGE=1` takes it with the rest of the state and this is the step that
+# brings it back. config.yaml names it in `plugins.enabled` and `memory.provider`
+# either way -- a home whose tree is missing just loads no memory at all.
+#
+# --no-enable because that selection is already in the file: `--enable` rewrites
+# config.yaml, and config.yaml is a symlink into this repo, so the rewrite detaches the
+# profile and `make check` fails on it. --yes-deps answers the Python dependency
+# consent question, which an unattended install is otherwise refused at.
+#
+# Not blocked by security.allow_lazy_installs being off: that switch is read by the
+# automatic paths (hermes_cli/default_plugins.py, catalog_platforms.py), not by an
+# install someone asked for. Ordered after `profile` so the config it reads is this
+# repo's and not a default one Hermes would write.
+memory: $(MNEMOSYNE)
+
+$(MNEMOSYNE): | profile
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) plugins install mnemosyne --yes-deps --no-enable
+	test -f $@
+
 graft: $(GRAFT_STAMP)
 
 $(GRAFT_STAMP):

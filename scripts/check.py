@@ -173,6 +173,64 @@ def _presets() -> stack.Presets:
     return stack.parse(Path(path).read_text())
 
 
+def check_memory() -> None:
+    """The provider config.yaml selects, resolved the way agent init resolves it.
+
+    `memory.provider` is `kind: exclusive`: it REPLACES the built-in store rather than
+    adding to it, so a provider that is absent or fails to load leaves the agent with no
+    memory at all. Hermes says so in a once-per-home warning at session start and nowhere
+    else. The tree lives in $HERMES_HOME/plugins/, which `uninstall PURGE=1` deletes --
+    and this file used to report "all checks passed" with mnemosyne gone in its entirety.
+    Nothing re-fetches it either: with security.allow_lazy_installs off, the startup
+    recovery that would reinstall a missing provider is refused, by design.
+    """
+    print("memory provider")
+    # The provider's pip package (mnemosyne-hermes) is not in the Hermes venv: `hermes pm`
+    # keeps plugin dependencies in their own environment under $HERMES_HOME/installs/, and
+    # only `hermes_bootstrap` puts it on sys.path -- which is why hermes_cli/main.py calls
+    # that import "the very first" one and refuses to skip it. Without it the provider
+    # raises ModuleNotFoundError here and this check calls a working install broken.
+    import hermes_bootstrap  # noqa: F401 -- imported for the PM activation it performs
+    from yaml import safe_load
+
+    home = Path(os.environ["HERMES_HOME"])
+    config = safe_load((home / "config.yaml").read_text())
+    name = str(((config or {}).get("memory") or {}).get("provider") or "").strip()
+    if not name:
+        ok("none selected: the built-in curated store is in force")
+        return
+
+    from plugins.memory import find_provider_dir, load_memory_provider
+
+    if find_provider_dir(name) is None:
+        fail(f"{name} is selected in config.yaml but not installed: `make install` puts it "
+             "back (its `memory` step), and nothing else will — lazy installs are off")
+        return
+    provider = load_memory_provider(name)
+    if provider is None:
+        fail(f"{name} is installed but does not load, so the agent runs with no memory; "
+             "`hermes memory status` names the error")
+        return
+    if not provider.is_available():
+        try:
+            why = provider.unavailable_reason() or ""
+        except Exception:  # health: allow BLE001 -- a provider's hint must not break the check
+            why = ""
+        fail(f"{name} loads but reports unavailable, so external memory is off{f': {why}' if why else ''}")
+        return
+    ok(f"{name}: loaded and available")
+
+    # The database is the one piece of this stack no reinstall can recreate, so name it
+    # and its size: an empty store after a purge is the restore having silently not run.
+    stores = sorted((home / name).rglob("*.db")) if (home / name).is_dir() else []
+    if stores:
+        for store in stores:
+            ok(f"{name} store: {store.relative_to(home)} ({store.stat().st_size // 1024} KiB)")
+    else:
+        warn(f"{name} has no database under {name}/ yet: expected before its first write, "
+             "but after a restore it means the copy did not land")
+
+
 def check_tools() -> None:
     print("host tools")
     defuddle = os.environ.get("HERMES_DEFUDDLE_BIN", "")
@@ -496,6 +554,7 @@ def main() -> int:
     args = parser.parse_args()
     check_profile()
     check_plugins()
+    check_memory()
     check_approval_context()
     check_tools()
     check_claude()

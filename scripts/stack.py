@@ -235,6 +235,32 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
                          f"under plugins/{OWN_NAMESPACE}/ provides it, so the entry registers no "
                          "tools. Remove the line, or restore the plugin")
 
+    # Memory. `memory.provider` is `kind: exclusive`: it REPLACES the built-in store
+    # rather than adding to it, so a provider that does not load leaves the agent with no
+    # memory at all -- and Hermes starts fine either way, recalling nothing. The tree
+    # lives in the Hermes home, not in this repo, so `uninstall PURGE=1` deletes it and
+    # only `make install`'s `memory` step puts it back. Whether that tree is actually
+    # there is check.py's to answer: *local* is the repo's plugins/ for one caller and the
+    # home's for the other, and a provider installed into the home is absent from the
+    # first by design.
+    provider = str((config.get("memory") or {}).get("provider") or "").strip()
+    if provider and provider not in enabled:
+        found.append(f"memory.provider is {provider!r} but plugins.enabled does not name it, so the "
+                     "provider it selects never loads and the agent runs with no memory at all")
+
+    # Hermes installs every catalog entry marked `default: true` into a fresh home, enables
+    # it, and records the set by writing `_default_plugins_installed` into config.yaml
+    # (hermes_cli/default_plugins.py). Here config.yaml is a symlink into this repo, so
+    # that write replaces the link with a copy and the profile detaches. On the first boot
+    # after a purge it enabled google, hermes-mobile-app-connector, qqbot and weixin from
+    # the network before anyone looked. `fetch_policy()` is read before anything is
+    # fetched or recorded, so off stops both.
+    security = config.get("security") or {}
+    if security.get("allow_lazy_installs") is not False:
+        found.append("security.allow_lazy_installs is not off, so Hermes may install catalog "
+                     "default plugins into the home and rewrite config.yaml to record them, "
+                     "which detaches the profile from this repo")
+
     # config.yaml's own comment calls this load-bearing: a recall miss on `delegate` means
     # big work done inline, and it is now also the only description of how to reach
     # Claude Code. Nothing else enforces it.
