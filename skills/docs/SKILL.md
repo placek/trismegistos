@@ -42,9 +42,9 @@ Add files under `state/` when a topic outgrows one file; a new top-level folder 
    exception is `docs/issues/`, which belongs to the `issues` skill in full: work items
    carry plain `Status:` lines rather than front matter, and are not indexed one by one.
 5. **Small, single-purpose files.** State files under ~150 lines, log entries under ~60. Split instead of growing.
-6. **Two readers.** Every file opens with a standalone summary; kebab-case names, descriptive titles and relative links keep it greppable.
+6. **Two readers.** Every file opens with a standalone summary; kebab-case names, descriptive titles and relative links keep it greppable. Archived originals in `docs/_archive/` are preserved as-is: their pre-migration link targets are reported, not fixed.
 7. **Record the why, not the diff.** Git holds the diff. Docs hold intent, outcomes, surprises and rejected alternatives.
-8. **Nothing sensitive, ever.** Docs carry public-class content only, as `security` defines it: placeholders such as `<db-host>` rather than hosts, IPs or internal URLs, variable names rather than values, and a pointer to where a secret is kept. Sensitive data met in existing notes is reported to the user, never copied.
+8. **Nothing sensitive, ever.** Docs carry public-class content only, as `security` defines it: placeholders such as `<db-host>` rather than hosts, IPs or internal URLs, variable names rather than values, and a pointer to where a secret is kept. Sensitive data met in existing notes is handled by kind: overwritable docs (state/, runbooks/) get the value masked to a placeholder as a mechanical fix, while append-only docs (log/, decisions/) are reported to the user, never edited.
 9. **Docs travel with code.** A change and the documentation of that change land on the same branch and merge together (see Git rules).
 10. **One home for tasks.** Tickets and specs live in `docs/issues/`; `state/status.md` only indexes them and holds no task text of its own.
 
