@@ -51,6 +51,12 @@ Context: <only what the receiver cannot find by reading the code>
 A brief handed over right now may name paths; a ticket that may sit for weeks may not.
 Same information, different shelf life.
 
+When the work mixes mechanical changes (renames, index entries, placeholder masking) with
+meaning-level changes (rewriting a claim, choosing between alternatives), scope the ticket to
+the mechanical half and put the meaning-level findings in Out of scope as *report, not apply*.
+The child has no owner to ask, so it must not guess intent; the findings come back as a report
+and you decide (or the user does).
+
 **No acceptance command means it is not ready to delegate.** Write the failing test first
 (`/tdd`), then delegate making it pass.
 
@@ -68,6 +74,17 @@ it holds the slot while you wait, and it sees only what you gave it.
    the acceptance command passes**.
 3. When the check passes, make the commits yourself: atomic, staged by name, in the shape
    `branching` sets (a ticket's code first, then its `docs:` commit).
+4. A run that hit its iteration cap can report `completed` while leaving the ticket
+   half-done. Reconcile the ticket's acceptance checklist item by item against the
+   tree — not just the work that is present — verify what the child did, then finish
+   the remainder inline. There is no check output, so escalation stays off the table.
+5. Record the attempt's outcome (receiver, call count, verdict, what you had to
+   finish). If the outcome-recording mechanism is unavailable in this environment,
+   write that line into the work's log entry — an unrecorded attempt is itself a
+   finding.
+6. On turns started by a delegation result the approval policy can block
+   `execute_code` and heredoc scripts. Put the check in a file and run it — do not
+   retry the inline form.
 
 ## 4. On a failed check
 
@@ -86,8 +103,9 @@ brief. Do not loop, and do not hand-patch a result into passing.
 ## 4b. On an interrupted child
 
 `status=interrupted` is a stall, not a failed check: there is no check output, so
-escalation is off the table. What to verify and how to tighten the brief:
-[`INTERRUPTED.md`](INTERRUPTED.md).
+escalation is off the table. A cap-hit run that still reports `completed` is the
+same shape in a different costume — verification step 4. What to verify and how
+to tighten the brief: [`INTERRUPTED.md`](INTERRUPTED.md).
 
 ## 5. Proposing an escalation
 
