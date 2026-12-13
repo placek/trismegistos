@@ -100,7 +100,7 @@ the approval callback the same way.
 
 - The full `docs` layout for this repo (`state/`, `log/`, `findings/`, `runbooks/`, the
   pointer block): its own task, [adopt-docs-layout](../adopt-docs-layout.md).
-- Rewriting `review-toolset.md`, a dated audit kept as history.
+- Rewriting `docs/_archive/review-toolset-2026-10-21.md`, a dated audit kept as history.
 - Any change to what a skill decides; this work moves and sizes text, and adds the gate.
 
 ## Further Notes
