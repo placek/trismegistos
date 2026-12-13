@@ -67,3 +67,7 @@ per meaning, no **cache** of what the environment already says, every line check
 **relevance**, and **no-ops** hunted sentence by sentence. Both levers in full, with
 examples: [`REFACTORING.md`](REFACTORING.md).
 
+## The body cap
+
+[`BODY-CAP.md`](BODY-CAP.md).
+
