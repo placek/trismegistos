@@ -14,24 +14,7 @@ All documentation is written in **English**. Talk to the user in the language th
 
 ## Layout
 
-```
-README.md         # for non-technical readers: purpose + how it works, in plain words
-docs/
-  INDEX.md        # entry point for developers and LLMs: map of everything
-  state/          # CURRENT truth, overwritten in place
-    overview.md   #   scope, stack, how to run locally
-    architecture.md
-    status.md     #   in progress / next / blocked: one line per item, each linking its `docs/issues/` ticket
-  decisions/      # ADRs: NNNN-short-title.md, never rewritten, only superseded
-  log/            # append-only journal of significant work: YYYY-MM-DD-slug.md
-  findings/       # discoveries and gotchas: slug.md
-  runbooks/       # operational how-tos: deploy, restart, diagnose, recover
-  _archive/       # migrated original notes (only exists after a migration)
-  issues/         # tasks, features, epics: the `issues` skill's tree, not this one's
-CHANGELOG.md      # only if the repo keeps one; Keep a Changelog style
-```
-
-Add files under `state/` when a topic outgrows one file; a new top-level folder needs a strong reason.
+The `docs/` folder layout and when to add files: [`LAYOUT.md`](LAYOUT.md).
 
 ## Invariants
 
@@ -61,7 +44,11 @@ rules: [`FILE-RULES.md`](FILE-RULES.md).
 
 Setting `docs/` up, auditing it, or migrating loose notes into it, plus every file
 template and the `AGENTS.md` pointer block: [`SETUP.md`](SETUP.md). Init refuses to
-overwrite an existing `docs/INDEX.md` — run Audit instead.
+overwrite an existing `docs/INDEX.md` — run Audit instead. When an audit turns up a
+loose file worth archiving, grep `docs/issues/` and `decisions/` first: the target
+path and the archive-vs-delete call are often already decided in a ticket's
+`What to build` or an ADR, so act on the recorded decision and repoint the file's
+references instead of inventing a new one.
 
 ### B. Start of a task
 
