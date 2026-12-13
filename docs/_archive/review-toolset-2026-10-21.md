@@ -1,3 +1,9 @@
+> **Archived 2026-12-12** from the repo root, per [`docs/issues/adopt-docs-layout.md`](../issues/adopt-docs-layout.md).
+> This was the 2026-10-21 stack audit. Its recommendations have since been actioned:
+> `routing-mode` and the `probe` plugin are gone, `security` / `threats` / `perf` now
+> exist, and `.issues/` became `docs/issues/`. The old skill and plugin names below
+> are kept as history, not live paths.
+
 # Toolset review: trismegistos agent stack
 
 **Date:** 2026-10-21

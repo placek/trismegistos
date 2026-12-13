@@ -7,7 +7,7 @@ Blocked by: none
 ## Where it stands now
 
 This repo keeps its knowledge in `README.md` (658 lines), `AGENTS.md` and a dated audit,
-`review-toolset.md`. `docs/` was created for the skill-harness work and holds only
+`docs/_archive/review-toolset-2026-10-21.md`. `docs/` was created for the skill-harness work and holds only
 `INDEX.md`, `decisions/` and `issues/` — so the repo that ships the `docs` skill does not
 yet follow it.
 
@@ -19,7 +19,7 @@ Bring the repo under the `docs` skill, through that skill's Init and Migration w
   `docs/runbooks/`, front matter on every file, everything indexed.
 - Split the root `README.md`: a non-technical reader's page at the root, developer detail
   into `state/` and `runbooks/` (install, the effort shim, the sandbox, troubleshooting).
-- `review-toolset.md` moves to `docs/_archive/` with a header saying where its content
+- `docs/_archive/review-toolset-2026-10-21.md` carries a header saying where its content
   went; its old skill names stay as history.
 - The pointer block lands in `AGENTS.md`.
 - `docs/issues/` keeps its own rules (the `issues` skill), which the layout must state

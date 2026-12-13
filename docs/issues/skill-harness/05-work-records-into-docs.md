@@ -27,7 +27,7 @@ governs it.
 
 ## Acceptance criteria
 
-- [x] no `.issues` directory, and no file outside `review-toolset.md` references one
+- [x] no `.issues` directory, and no file outside `docs/_archive/review-toolset-2026-10-21.md` references one
 - [x] the three shapes and the boundary are stated in `issues`, and `docs` names the
       exception
 - [x] `wayfinder` and `issues` say *epic*, and no file says *map* for that artefact
@@ -38,11 +38,11 @@ governs it.
 
 - `docs/state/`, `docs/log/`, `docs/findings/`, `docs/runbooks/` and the `AGENTS.md`
   pointer block: [adopt-docs-layout](../adopt-docs-layout.md).
-- `review-toolset.md`: a dated audit, kept as history with its old paths.
+- `docs/_archive/review-toolset-2026-10-21.md`: a dated audit, kept as history with its old paths.
 
 ## Comments
 
 One correction to the plan: the sweep that rewrote every `.issues/` reference also rewrote
 the historical ones in ADR 0001, this spec and this ticket, turning "moved from `.issues/`"
 into "moved from `docs/issues/`". Restored by hand — a record of a move has to keep the old
-path or it stops being a record. `review-toolset.md` keeps its old paths on purpose.
+path or it stops being a record. `docs/_archive/review-toolset-2026-10-21.md` keeps its old paths on purpose.
