@@ -66,4 +66,5 @@ permission is a question. Prose first, always: what, why, the cost of being wron
 - An orchestrator started because the task looked big: the gate decides, not the size.
 - The gate asked an open question: three denials in a session trip a hard stop.
 - An orchestrator handed to a delegate child: a child runs one bounded slice.
+- Starting `review` to *show* a diff: showing is `git diff`; `review` judges a finished diff.
 - "Done" without `verify`.
