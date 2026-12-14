@@ -54,6 +54,25 @@ auxiliary:
     provider: auto
     model: ""
 
+# The session's toolsets, and this key is NOT optional here -- it was learned by the mail
+# profile coming up with no mail tools at all.
+#
+# tui_gateway/agent_factory._load_enabled_toolsets resolves in three steps: an explicit
+# HERMES_TUI_TOOLSETS pin, else the coding posture, else "the configured CLI toolsets".
+# Step two returns something only under `coding_context: focus` (coding_context.py:
+# focus_toolsets -- "else None"), and this profile is deliberately on `auto` so a
+# dispatched worker keeps its kanban tools. So resolution fell through to step three, and
+# step three with no platform_toolsets key is `hermes-cli` (tools/toolsets.py,
+# _platform_default_toolset) -- a surface with neither `coding` nor any plugin tool. The
+# plugin had loaded and registered both tools; they were simply not in the session.
+#
+# `coding` carries terminal() and the plugin's own tools; `kanban` is how a dispatched
+# worker reports on the card it was given.
+platform_toolsets:
+  cli:
+    - coding
+    - kanban
+
 plugins:
   enabled: []
   disabled: []
