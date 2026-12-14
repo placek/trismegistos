@@ -1000,7 +1000,17 @@ def check_private_profiles() -> None:
             fail(f"{profile_id}: stt.language is {stt.get('language')!r}, not 'pl' -- "
                  "Polish speech will be transcribed as English")
 
-        # 9. A registered platform is not a started one. The gateway builds an adapter only
+        # 9. It speaks with the local voice. Hermes' default provider is `edge` -- a cloud
+        #    service -- and an absent `tts:` block inherits it, which for these profiles is
+        #    the egress hole again under another name.
+        tts = config.get("tts") or {}
+        if tts.get("provider") == "piper":
+            ok(f"{profile_id}: speaks locally as {(tts.get('piper') or {}).get('voice')}")
+        else:
+            fail(f"{profile_id}: tts.provider is {tts.get('provider')!r}, not 'piper' -- "
+                 "an absent block means `edge`, which sends the audio off this machine")
+
+        # 10. A registered platform is not a started one. The gateway builds an adapter only
         #    for a platform its config enables (gateway/config.py:782), so a profile whose
         #    plugin registers one must say so here too -- otherwise the plugin loads, every
         #    tool resolves, and no socket is ever opened for the device.
@@ -1012,7 +1022,7 @@ def check_private_profiles() -> None:
                 fail(f"{profile_id}: platform `buddy` is registered but not enabled -- "
                      "the gateway will never open a listener for the device")
 
-        # 10. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
+        # 11. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
         #    are unaffected; the container writes an extract to a mounted path and needs
         #    nothing from the network to do it. Without this, `curl` from terminal() is an
         #    egress path no credential check and no disabled toolset would catch. Verified
@@ -1023,7 +1033,7 @@ def check_private_profiles() -> None:
             fail(f"{profile_id}: terminal.docker_network is not false -- curl from "
                  "terminal() leaves the machine")
 
-        # 11. No children. A child inherits the parent's toolsets and the blocked-tool set
+        # 12. No children. A child inherits the parent's toolsets and the blocked-tool set
         #    is a hardcoded frozenset, so the tool cannot be withheld from one.
         if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
             ok(f"{profile_id}: delegation off, so no child can carry the text out")

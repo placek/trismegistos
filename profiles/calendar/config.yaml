@@ -146,6 +146,19 @@ stt:
   local:
     model: small
 
+# Piper, named rather than inherited. Hermes' default provider is `edge` -- Microsoft's CLOUD
+# voice -- and a profile with no `tts:` block of its own silently gets it. Latent rather than
+# live today (auto_tts is off here and `tts` is not in the toolsets), but it is the same class
+# of hole as the egress toolsets: a default that sends audio off this machine, waiting for
+# somebody to switch one thing on. Named here so it cannot.
+#
+# Same voice as every other profile: piper's loaded-voice cache is process-wide and keyed by
+# voice file, so one voice across five profiles is one entry rather than five.
+tts:
+  provider: piper
+  piper:
+    voice: pl_PL-darkman-medium
+
 plugins:
   enabled:
     - private/agenda
@@ -196,3 +209,6 @@ telemetry:
     enabled: false
     send: false
     offer_version: 2
+display:
+  in_app_tours: false
+  in_app_tips: false

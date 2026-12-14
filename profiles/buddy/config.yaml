@@ -161,8 +161,10 @@ tts:
   provider: piper
   piper:
     # Male, because SOUL.md says so in as many words: "masz męski głos i mówisz o sobie jak
-    # mężczyzna". The default profile's gosia would be a second entry in the process-wide LRU
-    # of 3 anyway (synthesis/local.py:27-50), so sharing it would buy nothing.
+    # mężczyzna" -- and now the voice every other profile uses too, so the whole stack speaks
+    # with one. Piper's loaded-voice cache is process-wide and keyed by voice file
+    # (synthesis/local.py:27-50), so one shared voice is ONE entry of the three rather than
+    # one per profile.
     voice: pl_PL-darkman-medium
 
 voice:

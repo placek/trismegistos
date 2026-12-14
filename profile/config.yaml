@@ -706,9 +706,15 @@ tts:
   provider: piper
   piper:
     # One of five Polish voices in rhasspy/piper-voices; downloaded on first synthesis
-    # into $HERMES_HOME/cache/piper-voices/. The others: darkman-medium, mc_speech-medium,
+    # into $HERMES_HOME/cache/piper-voices/. The others: gosia-medium, mc_speech-medium,
     # bass-high, mls_6892-low.
-    voice: pl_PL-gosia-medium
+    #
+    # The SAME voice in every profile, deliberately. Piper keeps loaded voices in a
+    # process-wide LRU of three keyed by voice file (synthesis/local.py:27-50), and one
+    # multiplexed gateway serves them all -- so one voice is one entry however many profiles
+    # speak, and two voices are two. Sharing also means a reply sounds the same whoever
+    # answered, which matters when the operator cannot see which profile is talking.
+    voice: pl_PL-darkman-medium
 voice:
   # Desktop reads this once, as the initial state of its own "Read replies aloud" toggle
   # (apps/desktop store/voice-prefs.ts); after that the toggle is local and this key is
