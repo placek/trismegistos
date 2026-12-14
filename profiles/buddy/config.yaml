@@ -58,8 +58,16 @@ agent:
 # Everything else was left out on the token argument above, not on principle. If one is
 # added back, say in the commit what it bought and what it cost in prefill.
 platform_toolsets:
+  # `cli` is a person at a keyboard testing this profile; `buddy` is the robot. A custom
+  # platform name is a first-class key here (tools/toolsets.py:977); left unset it would
+  # resolve to the synthetic `hermes-buddy` composite, which is core tools plus whatever the
+  # plugin registered under the platform name -- and this plugin registers no tools at all.
   cli:
-    - terminal
+    - coding
+    - memory
+    - clarify
+  buddy:
+    - coding
     - memory
     - clarify
 
@@ -89,7 +97,18 @@ security:
   allow_lazy_installs: false
 
 plugins:
-  enabled: []
+  enabled:
+    # The three capabilities, as the same host-side code the mail and calendar profiles run.
+    # Not "use those profiles": there is no synchronous cross-profile call in Hermes --
+    # `_derive_owner_profile_home` derives a child's home from the PARENT's session, so
+    # delegate_task cannot target another profile, and the kanban route costs a 60s dispatcher
+    # tick plus a cold worker. For a voice assistant that answers in two seconds, neither works.
+    # Safe because this profile is already local-only: no credentials, no egress, air-gapped.
+    - private/mail
+    - private/agenda
+    - private/diurnus
+    # The robot itself: a gateway PLATFORM, not a toolset. Registers `buddy`.
+    - private/stackchan
   disabled: []
 
 terminal:
@@ -108,5 +127,37 @@ terminal:
   docker_run_as_host_user: true
   docker_mount_cwd_to_workspace: false
   docker_persist_across_processes: true
+
+# ── the voice loop, which is now Hermes' and not a bridge's ───────────────────────────────
+# Inbound: the adapter marks a clip MessageType.VOICE, which is the one type Hermes
+# transcribes deterministically on the way in (run_inbound_transcription.py:208). There is no
+# STT tool in core to forget to call -- `_CONFIG_ONLY_TOOLSETS = {"stt"}` -- which is exactly
+# the objection buddy's README raises against doing this in Hermes, and it was true at 0.19.0.
+#
+# `model` MUST match the default profile's. The local whisper model is a process-global
+# singleton keyed by name (transcriber.py:344) and one gateway serves every profile, so two
+# different names evict and reload each other on every alternation. `device` is left alone:
+# ctranslate2 here reports 0 CUDA devices, so `auto` already resolves to CPU int8 -- measured,
+# not assumed.
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
+tts:
+  provider: piper
+  piper:
+    # Male, because SOUL.md says so in as many words: "masz męski głos i mówisz o sobie jak
+    # mężczyzna". The default profile's gosia would be a second entry in the process-wide LRU
+    # of 3 anyway (synthesis/local.py:27-50), so sharing it would buy nothing.
+    voice: pl_PL-darkman-medium
+
+voice:
+  auto_tts: true
+  # `voice_only`, not the default `all`. The robot's input is always a clip, so the two agree
+  # for it -- but `all` would also speak replies to anything typed at this profile from a
+  # keyboard, which nobody asked to hear. Synthesis is not free and the speaker is in a room.
+  auto_tts_mode: voice_only
 
 timezone: Europe/Warsaw

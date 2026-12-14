@@ -1161,11 +1161,23 @@ def test_buddy_talks_to_the_no_think_shim_and_carries_almost_no_tools():
     # Not the Laya shim and not the `low` one: both would still think.
     assert str(effort_port()) not in config["model"]["base_url"]
 
-    cli = config["platform_toolsets"]["cli"]
-    assert len(cli) <= 4, f"buddy's toolset list grew to {cli}; say what it bought in prefill"
-    # No kanban: this profile talks to somebody standing in front of it. It is not a worker,
-    # has no cards, and should not pay prompt weight for fourteen tools it cannot use.
-    assert "kanban" not in cli and "coding" not in cli
+    # Its real sessions arrive on its own platform; `cli` is a person testing it by hand.
+    # Both are listed and both stay short -- a custom platform name is a first-class key
+    # (tools/toolsets.py:977), and left unset it resolves to the synthetic `hermes-buddy`
+    # composite, which for a plugin registering no tools is core tools and little else.
+    toolsets = config["platform_toolsets"]
+    assert set(toolsets) == {"cli", "buddy"}
+    for surface, names in toolsets.items():
+        assert len(names) <= 4, f"buddy/{surface} grew to {names}; say what it bought in prefill"
+        # No kanban: this profile talks to somebody standing in front of it. It is not a
+        # worker, has no cards, and should not pay prompt weight for tools it cannot use.
+        assert "kanban" not in names, surface
+        # `coding` IS required, which this rule used to forbid. It is the toolset the mail,
+        # calendar and diurnus plugins register into, so without it the profile has the
+        # capabilities enabled and no way to call them -- the exact failure the mail profile
+        # shipped with. The prompt-size guard is the length cap above, not banning the one
+        # toolset that carries the work.
+        assert "coding" in names, surface
 
 
 @pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
@@ -1183,3 +1195,64 @@ def test_a_named_profile_cannot_be_detached_by_hermes_seeding_its_plugins(profil
     security = _profile_config(profile_id).get("security") or {}
     assert security.get("allow_lazy_installs") is False, (
         f"{profile_id}: Hermes may seed its plugin selection and detach config.yaml")
+
+
+def test_buddy_carries_its_capabilities_rather_than_borrowing_them():
+    """There is no synchronous cross-profile call in Hermes.
+
+    `delegate_task` cannot target another profile -- `_derive_owner_profile_home` derives a
+    child's home from the PARENT's session -- and the kanban route costs a 60s dispatcher tick
+    plus a cold worker. So "ask the mail profile" is not something a two-second voice turn can
+    do, and buddy runs the same host-side plugins itself. Safe because the profile is already
+    local-only: no credentials, no egress, air-gapped, no delegation.
+    """
+    enabled = _profile_config("buddy")["plugins"]["enabled"]
+    assert set(enabled) == set(_make_var("PROFILE_PLUGIN_buddy")), (
+        "the profile's plugins.enabled and the Makefile's link list disagree")
+    for capability in ("private/mail", "private/agenda", "private/diurnus"):
+        assert capability in enabled, capability
+    # And the robot itself, which is a platform and registers no tools at all.
+    assert "private/stackchan" in enabled
+
+
+def test_the_stackchan_plugin_is_a_platform_that_speaks_deterministically():
+    """The override that makes voice work, pinned because its absence is SILENT.
+
+    There is no adapter capability check anywhere in the auto-TTS gates: the base class
+    synthesises the reply and then falls through to `_send_media_fallback_notice`, which posts
+    TEXT. An adapter without `send_voice` pays for the synthesis and the robot stays quiet.
+    """
+    manifest = (ROOT / "plugins" / "private" / "stackchan" / "plugin.yaml").read_text()
+    assert "kind: platform" in manifest
+    source = (ROOT / "plugins" / "private" / "stackchan" / "adapter.py").read_text()
+    assert "async def send_voice" in source, "no send_voice override: a silent robot"
+    # And the text that reaches the speaker goes through the sanitiser, not raw.
+    assert "def prepare_tts_text" in source
+    assert "speech_text.for_speech" in source
+    # The audio-cache helper is a MODULE function and the async variant belongs in a
+    # coroutine; `self.cache_audio_from_bytes` raises AttributeError and drops every clip.
+    assert "await cache_audio_from_bytes_async" in source
+    # Comments stripped before the negative check: the file explains the wrong call by NAME,
+    # and a raw substring search finds the warning and calls it the bug. The same trap caught
+    # the plugin-tool rule earlier; prose is not code.
+    code = "\n".join(line.split("#", 1)[0] for line in source.splitlines())
+    assert "self.cache_audio_from_bytes" not in code
+
+
+def test_buddy_hears_on_the_same_whisper_model_as_the_default_profile():
+    """The local whisper model is a process-global singleton keyed by MODEL NAME
+    (transcriber.py:344) and one multiplexed gateway serves every profile, so two profiles
+    naming different models evict and reload each other on every alternation.
+
+    `device` is deliberately NOT pinned: ctranslate2 in the environment that holds
+    faster-whisper reports 0 CUDA devices, so `auto` already resolves to CPU int8. Pinning it
+    would imply a GPU problem this host does not have.
+    """
+    default = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    buddy = _profile_config("buddy")
+    assert buddy["stt"]["local"]["model"] == default["stt"]["local"]["model"]
+    assert buddy["stt"]["provider"] == "local" and buddy["stt"]["language"] == "pl"
+    # Auto-TTS must be on, and scoped: `all` would also speak replies to anything typed at
+    # this profile from a keyboard, which nobody asked to hear.
+    assert buddy["voice"]["auto_tts"] is True
+    assert buddy["voice"]["auto_tts_mode"] == "voice_only"

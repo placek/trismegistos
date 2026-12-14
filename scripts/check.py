@@ -738,10 +738,16 @@ def check_approval_context() -> None:
 # The profiles that read the operator's own data, and the plugin each one is allowed. Must
 # agree with LOCAL_ONLY_IDS / PROFILE_PLUGIN_* in the Makefile (tests/test_stack.py checks
 # that the repo side agrees; this function checks the INSTALL against it).
-# profile id -> the private plugin it is allowed (None = none of its own). `buddy` is here
-# because it must not reach a remote model either -- it hears whatever is said at the desk,
-# and compaction ships a whole conversation to whatever auxiliary.compression names.
-LOCAL_ONLY_PROFILES = {"mail": "private/mail", "calendar": "private/agenda", "buddy": None}
+# profile id -> the private plugins it is allowed, exactly. `buddy` carries several: a voice
+# turn has to answer in seconds, and there is no synchronous cross-profile call in Hermes to
+# borrow a capability with. It is on this list for the same reason as the other two -- it hears
+# whatever is said at the desk, and compaction ships a whole conversation to whatever
+# auxiliary.compression names.
+LOCAL_ONLY_PROFILES = {
+    "mail": {"private/mail"},
+    "calendar": {"private/agenda"},
+    "buddy": {"private/mail", "private/agenda", "private/diurnus", "private/stackchan"},
+}
 # The profiles that read a STORE of the operator's data and therefore carry the handling
 # skills. buddy does not: it has no `skills` toolset to surface them with, because every
 # toolset is prompt weight on a profile whose budget is latency.
@@ -804,7 +810,8 @@ config = load_config() or {}
 # Modelling it as None was this probe's first bug and it hid the very failure the rule
 # exists for: with None the plugin tools are all present and the check passed while a real
 # session had none of them.
-enabled = sorted(_get_platform_tools(config, "cli", include_default_mcp_servers=True))
+platform = __import__("os").environ.get("TRISMEGISTOS_CHECK_PLATFORM", "cli")
+enabled = sorted(_get_platform_tools(config, platform, include_default_mcp_servers=True))
 disabled = ((config.get("agent") or {}).get("disabled_toolsets")) or None
 names = sorted(_select_tool_names(enabled, disabled, quiet_mode=True) or [])
 json.dump({"toolsets": enabled, "tools": names}, sys.stdout)
@@ -815,6 +822,9 @@ def _session_tools(profile_home: Path) -> dict | None:
     """The tool names a session in *profile_home* would actually be given, or None."""
     env = dict(os.environ, HERMES_HOME=str(profile_home))
     env.pop("HERMES_TUI_TOOLSETS", None)
+    # buddy's real sessions arrive on its own platform, so that is the key to resolve. The
+    # others are reached from a keyboard, where the platform is `cli`.
+    env["TRISMEGISTOS_CHECK_PLATFORM"] = "buddy" if profile_home.name == "buddy" else "cli"
     try:
         proc = subprocess.run([sys.executable, "-c", _SESSION_TOOLS_PROBE],
                               capture_output=True, text=True, timeout=180, env=env)
@@ -832,7 +842,7 @@ def _session_tools(profile_home: Path) -> dict | None:
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
 PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",),
-                 "buddy": ()}
+                 "buddy": ("mail_search", "calendar_agenda", "diurnus_today", "diurnus_note")}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking
@@ -854,7 +864,7 @@ def check_private_profiles() -> None:
     human does not paste a mail into a card on the other board, is not checkable at all
     and is recorded in decision 0006 rather than here.
     """
-    print("private profiles (mail, calendar)")
+    print("private profiles (mail, calendar, buddy)")
     home = Path(os.environ["HERMES_HOME"])
 
     # 1. The default profile must not see them at all. Discovery scans <home>/plugins, so
@@ -874,9 +884,9 @@ def check_private_profiles() -> None:
         #    of the plugin would put both manifests in both profiles.
         installed = {f"private/{p.name}" for p in (profile_home / "plugins" / "private").iterdir()
                      if p.is_dir() or p.is_symlink()} if (profile_home / "plugins" / "private").is_dir() else set()
-        expected = {plugin} if plugin else set()
+        expected = set(plugin or ())
         if installed == expected:
-            ok(f"{profile_id}: {plugin or 'no private plugin'} and nothing else")
+            ok(f"{profile_id}: {sorted(expected) or 'no private plugin'} and nothing else")
         else:
             fail(f"{profile_id}: expected {sorted(expected) or 'nothing'}, "
                  f"found {sorted(installed) or 'nothing'}")

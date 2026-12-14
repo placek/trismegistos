@@ -1,0 +1,22 @@
+name: trismegistos-diurnus
+version: 1.0.0
+description: >-
+  Paweł's own journal — tasks, the day's calendar entries, notes and the
+  backlog, in one list, because that is how he keeps them. Read off a JSON
+  snapshot that a timer on the host produces with the diurnus app's own parser,
+  so nothing here parses [x]it and nothing here holds a git key. A superset of
+  the calendar plugin it replaced: the same hours and bin collections, plus the
+  work and errands no calendar knew about. It has no future days — a day's file
+  appears at the midnight rollover — but the backlog carries the next date and
+  the repeat rule for anything recurring. It can write exactly one thing: a
+  note, queued as plain text for the host to append through the app's state
+  machine, because the app rejects a whole file over one bad line and that file
+  also feeds the calendar import.
+author: Paweł Płaczyński
+license: MIT
+kind: standalone
+provides_tools:
+  - diurnus_today
+  - diurnus_backlog
+  - diurnus_find
+  - diurnus_note
