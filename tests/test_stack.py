@@ -1106,3 +1106,18 @@ def test_a_local_only_profile_is_told_no_web_route_exists(profile_id):
     erroring should report the error, not invent a route around it."""
     soul = (ROOT / "profiles" / profile_id / "SOUL.md").read_text()
     assert "no browser" in soul, f"{profile_id}: the system prompt does not rule out a browser"
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_can_recognise_its_own_staleness(profile_id):
+    """A session's tool list is fixed when the session starts and no config edit retrofits
+    an open conversation -- so a profile can find its one tool missing and have no way to
+    know why. It cost a turn once: the calendar profile spent it trying to authorise a
+    Google account that does not exist here, because the tools it had were a browser and a
+    connections manager from before the egress fix."""
+    # Whitespace-normalised: this prose is hard-wrapped like the rest of the repo's, so a
+    # contiguous-substring check fails on a sentence that merely crossed a line.
+    soul = " ".join((ROOT / "profiles" / profile_id / "SOUL.md").read_text().split())
+    assert "older than a configuration change" in soul, (
+        f"{profile_id}: nothing tells the profile how to recognise a stale session")
+    assert "new session" in soul
