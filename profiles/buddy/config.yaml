@@ -66,6 +66,16 @@ platform_toolsets:
     - coding
     - memory
     - clarify
+  # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
+  # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
+  # `hermes-local` composite, which for a profile whose plugins register into `coding` is
+  # ZERO tools. Measured on calendar: cli 28 tools, local 0 -- which is why a desktop
+  # session went looking for .ics files on disk. The default profile escapes it only
+  # because `coding_context: focus` answers before platform_toolsets is consulted.
+  local:
+    - coding
+    - memory
+    - clarify
   buddy:
     - coding
     - memory

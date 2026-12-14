@@ -115,6 +115,15 @@ platform_toolsets:
   cli:
     - coding
     - kanban
+  # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
+  # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
+  # `hermes-local` composite, which for a profile whose plugins register into `coding` is
+  # ZERO tools. Measured on calendar: cli 28 tools, local 0 -- which is why a desktop
+  # session went looking for .ics files on disk. The default profile escapes it only
+  # because `coding_context: focus` answers before platform_toolsets is consulted.
+  local:
+    - coding
+    - kanban
 
 # The switch that stops Hermes seeding its own plugin selection into this file. It matters
 # here for a reason that is not about plugins at all: the seeding WRITES config.yaml, and

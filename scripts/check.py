@@ -810,21 +810,28 @@ config = load_config() or {}
 # Modelling it as None was this probe's first bug and it hid the very failure the rule
 # exists for: with None the plugin tools are all present and the check passed while a real
 # session had none of them.
-platform = __import__("os").environ.get("TRISMEGISTOS_CHECK_PLATFORM", "cli")
-enabled = sorted(_get_platform_tools(config, platform, include_default_mcp_servers=True))
+# EVERY declared surface, not one. A profile is reached from the wrapper (`cli`) and from
+# the desktop (`local`), and they resolve separately -- calendar had 28 tools on cli and
+# ZERO on local, because `local` was never declared and fell to the synthetic
+# `hermes-local` composite. Probing one surface proves nothing about the other.
+# The surfaces that MUST work, union whatever else is declared. Iterating only the
+# declared ones makes an undeclared surface invisible -- which is the exact bug this
+# rule exists for: `local` was missing and therefore never probed.
+surfaces = sorted({"cli", "local"} | set((config.get("platform_toolsets") or {})))
 disabled = ((config.get("agent") or {}).get("disabled_toolsets")) or None
-names = sorted(_select_tool_names(enabled, disabled, quiet_mode=True) or [])
-json.dump({"toolsets": enabled, "tools": names}, sys.stdout)
+out = {}
+for surface in surfaces:
+    enabled = sorted(_get_platform_tools(config, surface, include_default_mcp_servers=True))
+    out[surface] = {"toolsets": enabled,
+                    "tools": sorted(_select_tool_names(enabled, disabled, quiet_mode=True) or [])}
+json.dump(out, sys.stdout)
 """
 
 
 def _session_tools(profile_home: Path) -> dict | None:
-    """The tool names a session in *profile_home* would actually be given, or None."""
+    """Per surface, the tool names a session in *profile_home* would be given, or None."""
     env = dict(os.environ, HERMES_HOME=str(profile_home))
     env.pop("HERMES_TUI_TOOLSETS", None)
-    # buddy's real sessions arrive on its own platform, so that is the key to resolve. The
-    # others are reached from a keyboard, where the platform is `cli`.
-    env["TRISMEGISTOS_CHECK_PLATFORM"] = "buddy" if profile_home.name == "buddy" else "cli"
     try:
         proc = subprocess.run([sys.executable, "-c", _SESSION_TOOLS_PROBE],
                               capture_output=True, text=True, timeout=180, env=env)
@@ -972,22 +979,24 @@ def check_private_profiles() -> None:
         if session is None:
             fail(f"{profile_id}: could not resolve the session's tool surface")
         else:
-            have = set(session["tools"])
-            missing = [t for t in PROFILE_TOOLS[profile_id] if t not in have]
-            if missing:
-                fail(f"{profile_id}: {missing} not in the session "
-                     f"(toolsets {session['toolsets']}) -- set platform_toolsets.cli")
-            elif "terminal" not in have:
-                fail(f"{profile_id}: no terminal() in the session (toolsets {session['toolsets']})")
-            elif [tool for tool in sorted(have)
-                  if any(tool.startswith(m) or tool == m for m in EGRESS_MARKERS)]:
+            for surface, resolved in sorted(session.items()):
+                have = set(resolved["tools"])
                 leaked = [tool for tool in sorted(have)
                           if any(tool.startswith(m) or tool == m for m in EGRESS_MARKERS)]
-                fail(f"{profile_id}: {leaked} in the session -- add the toolset to "
-                     "agent.disabled_toolsets (naming it strips it out of the composite)")
-            else:
-                ok(f"{profile_id}: {list(PROFILE_TOOLS[profile_id])} reach the session "
-                   f"({len(have)} tools)")
+                missing = [t for t in PROFILE_TOOLS[profile_id] if t not in have]
+                if missing:
+                    fail(f"{profile_id}/{surface}: {missing} not in the session "
+                         f"(toolsets {resolved['toolsets']}) -- declare "
+                         f"platform_toolsets.{surface}")
+                elif "terminal" not in have:
+                    fail(f"{profile_id}/{surface}: no terminal() "
+                         f"(toolsets {resolved['toolsets']})")
+                elif leaked:
+                    fail(f"{profile_id}/{surface}: {leaked} in the session -- add the "
+                         "toolset to agent.disabled_toolsets")
+                else:
+                    ok(f"{profile_id}/{surface}: {list(PROFILE_TOOLS[profile_id])} reach "
+                       f"the session ({len(have)} tools)")
 
         # 8. It listens in Polish. Hermes' default is `en` and a profile with no `stt:`
         #    block of its own silently inherits it -- which is how three of five profiles
