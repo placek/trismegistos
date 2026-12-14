@@ -1166,7 +1166,7 @@ def test_buddy_talks_to_the_no_think_shim_and_carries_almost_no_tools():
     # (tools/toolsets.py:977), and left unset it resolves to the synthetic `hermes-buddy`
     # composite, which for a plugin registering no tools is core tools and little else.
     toolsets = config["platform_toolsets"]
-    assert set(toolsets) == {"cli", "buddy"}
+    assert set(toolsets) == {"cli", "local", "buddy"}
     for surface, names in toolsets.items():
         assert len(names) <= 4, f"buddy/{surface} grew to {names}; say what it bought in prefill"
         # No kanban: this profile talks to somebody standing in front of it. It is not a
@@ -1237,6 +1237,25 @@ def test_the_stackchan_plugin_is_a_platform_that_speaks_deterministically():
     # the plugin-tool rule earlier; prose is not code.
     code = "\n".join(line.split("#", 1)[0] for line in source.splitlines())
     assert "self.cache_audio_from_bytes" not in code
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
+def test_a_named_profile_declares_the_desktop_surface_too(profile_id):
+    """`local` is the desktop and the TUI, and it is NOT `cli`.
+
+    A session opened in the app is `agent:<profile>:local:dm:...`. With no `local` key it
+    resolves to the synthetic `hermes-local` composite, which for a profile whose plugins
+    register into `coding` is ZERO tools -- measured on calendar: 28 on cli, 0 on local,
+    which is why a desktop session went hunting for .ics files on disk. The default profile
+    escapes it only because `coding_context: focus` answers before platform_toolsets is
+    consulted, and these profiles are deliberately on `auto`.
+
+    Both surfaces get the SAME list: a tool the profile needs from a keyboard is a tool it
+    needs from the app, and two lists would drift.
+    """
+    toolsets = _profile_config(profile_id)["platform_toolsets"]
+    assert "local" in toolsets, f"{profile_id}: a desktop session would get zero tools"
+    assert toolsets["local"] == toolsets["cli"], f"{profile_id}: the two surfaces disagree"
 
 
 @pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
