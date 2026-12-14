@@ -27,7 +27,15 @@ from typing import Any, Dict, List, Optional
 
 from . import settings
 
-RECEIVERS = ("child", "claude")
+# How the work was done. `inline` joined in ticket 02: the effort threshold is calibrated
+# from every checkable task, and inline-first working practice means the delegated rows are
+# the hardest tail rather than a sample. The escalation side of the report still reads only
+# the delegated receivers -- see DELEGATED_RECEIVERS.
+RECEIVERS = ("child", "claude", "inline")
+# The receivers that represent work handed off, which is the only kind BEYOND_THRESHOLD is
+# about. Narrower than RECEIVERS on purpose, and not derived from it: a receiver added for
+# the effort side must not silently widen the escalation side too.
+DELEGATED_RECEIVERS = ("child", "claude")
 VERDICTS = ("pass", "fail")
 
 # The last user turn is hashed to its tail, exactly as effort/laya_judge.TAIL_CHARS
