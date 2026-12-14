@@ -671,7 +671,7 @@ security:
   # venv, recorded in pm's facts, importable in a fresh process -- and still reported by
   # every session as `venv: not installed and lazy installs are disabled`.
   allow_lazy_installs: false
-_config_version: 57
+_config_version: 59
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false
@@ -715,6 +715,12 @@ tts:
     # speak, and two voices are two. Sharing also means a reply sounds the same whoever
     # answered, which matters when the operator cannot see which profile is talking.
     voice: pl_PL-darkman-medium
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
+    # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
+    # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
+    # profiles would otherwise mean five copies of the same file and five chances to fail.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
 voice:
   # Desktop reads this once, as the initial state of its own "Read replies aloud" toggle
   # (apps/desktop store/voice-prefs.ts); after that the toggle is local and this key is
@@ -722,6 +728,7 @@ voice:
   # there -- voice.auto_tts_mode: voice_only would narrow that on the gateway platforms,
   # but the desktop does not read it.
   auto_tts: true
+  voice_chat_mode: chained
 desktop:
   repo_scan_exclude_paths:
     - /home/placek/.gnupg
