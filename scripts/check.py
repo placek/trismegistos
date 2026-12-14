@@ -782,6 +782,51 @@ def check_low_effort_shim() -> None:
         fail(f"{url} serves {served}, not ['orchestrator']")
 
 
+# Run inside a subprocess with HERMES_HOME pointed at the profile: plugin discovery and
+# config resolution are process-global, so asking these questions in-process would answer
+# them for the default profile no matter which home was named.
+_SESSION_TOOLS_PROBE = """
+import json, sys
+from hermes_cli.config import load_config
+from hermes_cli.plugins import discover_plugins
+from tools.toolsets import _get_platform_tools, _select_tool_names
+discover_plugins(force=True)
+config = load_config() or {}
+# Hermes' OWN resolution, not a re-reading of the key: an ABSENT platform_toolsets.cli
+# does not mean "unrestricted", it means _platform_default_toolset("cli") -- `hermes-cli`.
+# Modelling it as None was this probe's first bug and it hid the very failure the rule
+# exists for: with None the plugin tools are all present and the check passed while a real
+# session had none of them.
+enabled = sorted(_get_platform_tools(config, "cli", include_default_mcp_servers=True))
+disabled = ((config.get("agent") or {}).get("disabled_toolsets")) or None
+names = sorted(_select_tool_names(enabled, disabled, quiet_mode=True) or [])
+json.dump({"toolsets": enabled, "tools": names}, sys.stdout)
+"""
+
+
+def _session_tools(profile_home: Path) -> dict | None:
+    """The tool names a session in *profile_home* would actually be given, or None."""
+    env = dict(os.environ, HERMES_HOME=str(profile_home))
+    env.pop("HERMES_TUI_TOOLSETS", None)
+    try:
+        proc = subprocess.run([sys.executable, "-c", _SESSION_TOOLS_PROBE],
+                              capture_output=True, text=True, timeout=180, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    try:
+        return json.loads(proc.stdout)
+    except ValueError:
+        return None
+
+
+# The tools each local-only profile exists to provide. A profile whose session does not
+# carry these is a profile that cannot do its job -- which is exactly how this failed once:
+# the plugin loaded and registered both tools, and the session had neither.
+PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",)}
+
+
 def check_private_profiles() -> None:
     """The confidentiality restriction, checked against what is INSTALLED rather than what
     the repo says.
@@ -873,7 +918,28 @@ def check_private_profiles() -> None:
         else:
             ok(f"{profile_id}: skills {skills}")
 
-        # 7. No children. A child inherits the parent's toolsets and the blocked-tool set
+        # 7. The tools actually reach a session. This is the rule that was missing when the
+        #    mail profile came up with no mail tools at all: checking that the plugin
+        #    registers them is NOT the same question. Toolset resolution falls through to
+        #    "the configured CLI toolsets" whenever the coding posture is inactive, and with
+        #    no platform_toolsets key that default is `hermes-cli` -- neither `coding` nor
+        #    any plugin tool. The plugin was loaded the whole time.
+        session = _session_tools(profile_home)
+        if session is None:
+            fail(f"{profile_id}: could not resolve the session's tool surface")
+        else:
+            have = set(session["tools"])
+            missing = [t for t in PROFILE_TOOLS[profile_id] if t not in have]
+            if missing:
+                fail(f"{profile_id}: {missing} not in the session "
+                     f"(toolsets {session['toolsets']}) -- set platform_toolsets.cli")
+            elif "terminal" not in have:
+                fail(f"{profile_id}: no terminal() in the session (toolsets {session['toolsets']})")
+            else:
+                ok(f"{profile_id}: {list(PROFILE_TOOLS[profile_id])} reach the session "
+                   f"({len(have)} tools)")
+
+        # 8. No children. A child inherits the parent's toolsets and the blocked-tool set
         #    is a hardcoded frozenset, so the tool cannot be withheld from one.
         if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
             ok(f"{profile_id}: delegation off, so no child can carry the text out")

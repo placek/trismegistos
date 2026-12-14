@@ -1031,3 +1031,33 @@ def test_the_local_profiles_carry_their_purpose_where_it_is_always_read():
         assert not agent_cfg.get("coding_instructions"), (
             f"{profile_id} puts standing rules in coding_instructions, which "
             "system_prompt_parts drops whenever the coding posture is inactive")
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy"])
+def test_a_named_profile_names_the_toolsets_its_session_gets(profile_id):
+    """Learned from the mail profile coming up with no mail tools at all.
+
+    `tui_gateway/agent_factory._load_enabled_toolsets` resolves in three steps: an explicit
+    HERMES_TUI_TOOLSETS pin, else the coding posture, else "the configured CLI toolsets".
+    Step two returns something only under `coding_context: focus` (`focus_toolsets` --
+    "else None"), and these profiles are on `auto` so a dispatched worker keeps its kanban
+    tools. So resolution falls through to step three, and step three with no
+    `platform_toolsets` key is `_platform_default_toolset("cli")` = `hermes-cli`: a surface
+    carrying `terminal` and `file` but neither `coding` nor any plugin tool.
+
+    That is why this is not covered by the plugin checks. The plugin had loaded and
+    registered both tools the whole time; they were simply not in the session.
+    """
+    config = _profile_config(profile_id)
+    cli = ((config.get("platform_toolsets") or {}).get("cli")) or []
+    assert "coding" in cli, (
+        f"{profile_id}: platform_toolsets.cli does not name `coding`, so a session falls "
+        "back to hermes-cli and the profile's own tools disappear")
+    # A dispatched worker that cannot call kanban_comment/kanban_complete cannot report,
+    # and the card hangs in progress until the heartbeat gives up on it.
+    assert "kanban" in cli, f"{profile_id}: no kanban toolset, so a worker cannot report"
+    # And the fallback must not be relied on through the posture instead: `auto` is chosen
+    # deliberately, so the posture cannot be what supplies the toolset.
+    assert (config.get("agent") or {}).get("coding_context") == "auto", (
+        f"{profile_id}: coding_context changed; re-check whether platform_toolsets.cli is "
+        "still the thing supplying the session's toolsets")
