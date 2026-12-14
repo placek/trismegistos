@@ -201,6 +201,10 @@ PRIVATE_SKILL_IDS := mail calendar
 # plugins/private wholesale would put BOTH manifests in BOTH profiles.
 PROFILE_PLUGIN_mail     := private/mail
 PROFILE_PLUGIN_calendar := private/agenda
+# buddy gets the same host-side capabilities as the two profiles above plus the robot's own
+# platform. A LIST, where the others are one each: there is no synchronous cross-profile call
+# in Hermes, so "ask the mail profile" is not a thing a two-second voice turn can do.
+PROFILE_PLUGIN_buddy    := private/mail private/agenda private/diurnus private/stackchan
 # Which kanban board each profile works. `default` is the code board the orchestrator and
 # heavy share; `personal` is mail + calendar and is a separate SQLite file.
 # buddy's personality is buddy's, not a fork of it. One file, in the project it belongs to:
@@ -556,12 +560,24 @@ profiles: $(WRAPPER)
 	    else echo "  WARNING: no SOUL.md for $$id at $$soul" >&2; fi; \
 	    mkdir -p "$$home/plugins"; \
 	    touch "$$home/.no-bundled-skills"; \
-	    plugin=''; \
-	    [ "$$id" = mail ] && plugin='$(PROFILE_PLUGIN_mail)'; \
-	    [ "$$id" = calendar ] && plugin='$(PROFILE_PLUGIN_calendar)'; \
-	    if [ -n "$$plugin" ]; then \
+	    plugins=''; \
+	    [ "$$id" = mail ] && plugins='$(PROFILE_PLUGIN_mail)'; \
+	    [ "$$id" = calendar ] && plugins='$(PROFILE_PLUGIN_calendar)'; \
+	    [ "$$id" = buddy ] && plugins='$(PROFILE_PLUGIN_buddy)'; \
+	    if [ -n "$$plugins" ]; then \
 	        mkdir -p "$$home/plugins/$(PRIVATE_NS)"; \
-	        ln -sfn $(REPO)/plugins/$$plugin "$$home/plugins/$$plugin"; \
+	        for entry in "$$home/plugins/$(PRIVATE_NS)"/*; do \
+	            [ -e "$$entry" ] || continue; \
+	            keep=0; \
+	            for want in $$plugins; do \
+	                [ "$(PRIVATE_NS)/$$(basename "$$entry")" = "$$want" ] && keep=1; \
+	            done; \
+	            [ "$$keep" = 1 ] || { rm -rf "$$entry"; echo "  unlinked $$(basename "$$entry") from $$id"; }; \
+	        done; \
+	        for want in $$plugins; do \
+	            test -d $(REPO)/plugins/$$want || { echo "no such plugin: plugins/$$want" >&2; exit 1; }; \
+	            ln -sfn $(REPO)/plugins/$$want "$$home/plugins/$$want"; \
+	        done; \
 	    fi; \
 	    case " $(LOCAL_ONLY_IDS) " in \
 	        *" $$id "*) \
@@ -582,7 +598,7 @@ profiles: $(WRAPPER)
 	    sed -i -e 's|@HERMES_HOME@|'"$$home"'|g' -e 's|@PREFIX@|$(PREFIX)|g' \
 	           -e 's|@PROJECTS@|$(PROJECTS)|g' -e 's|@PROFILE@|'"$$id"'|g' $(BIN_DIR)/$$id.tmp; \
 	    chmod +x $(BIN_DIR)/$$id.tmp; mv $(BIN_DIR)/$$id.tmp $(BIN_DIR)/$$id; \
-	    echo "profile $$id: config linked, plugin $${plugin:-none}, board $$board, wrapper $(BIN_DIR)/$$id"; \
+	    echo "profile $$id: config linked, plugins [$${plugins:-none}], board $$board, wrapper $(BIN_DIR)/$$id"; \
 	done
 
 # `hermes profile create` COPIES OPENROUTER_API_KEY and ANTHROPIC_API_KEY out of the parent

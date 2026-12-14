@@ -53,7 +53,7 @@ already a unit of both identity and isolation, which is what the restriction nee
 | `heavy` | `claude-sonnet-5` (Anthropic) | `default` | none | on |
 | `mail` | local orchestrator | `personal` | `private/mail` | **off** |
 | `calendar` | local orchestrator | `personal` | `private/agenda` | **off** |
-| `buddy` | local orchestrator, **no-think** | `personal` | none | **off** |
+| `buddy` | local orchestrator, **no-think** | `personal` | mail, agenda, diurnus, stackchan | **off** |
 
 **The restriction is enforced by four facts about the install**, in descending order of how
 hard they are to undo:
@@ -319,3 +319,78 @@ command queue the ESP32 polls, the guarantee that a reply is heard, and the face
 driven by where the robot is in a conversation. Auto-TTS replaces the synthesis step and
 none of the rest. So the honest position is narrow: the reason buddy gives for keeping
 speech out of Hermes no longer applies, and the reason for keeping the *bridge* does.
+
+## Fourth amendment: buddy gets ears, a mouth, and the capabilities
+
+The profile from the third amendment could talk but could not hear, and knew nothing. This
+closes both, and corrects a rule here that is now false.
+
+**The restriction was never "one plugin per profile".** The table above and the first
+amendment read that way, and the `make check` rule enforced it literally. The rule it was
+protecting is narrower: *the private plugins must not be DISCOVERABLE from a profile that has
+remote credentials.* That still holds exactly as before — `private` stays out of `PLUGIN_NS`,
+and `default` and `heavy` see none of it. What does not follow is one each: `buddy` now carries
+`private/mail`, `private/agenda`, `private/diurnus` and `private/stackchan`, and is no less
+isolated for it. It has no credentials, no egress toolsets, an air-gapped container and no
+delegation, which is the whole of the argument.
+
+It carries them because **there is no synchronous cross-profile call in Hermes.** The operator
+asked for "informowanie o mailach — użycie profilu mail", and that cannot be built as written:
+`_derive_owner_profile_home` derives a delegated child's home from the PARENT's session, so
+`delegate_task` cannot target another profile, and the kanban route costs a 60-second dispatcher
+tick plus a cold worker session. For a voice turn answering in about two seconds, neither is a
+mechanism.
+
+### Hermes owns the voice loop now, and buddy's objection to that is stale
+
+`placek/buddy` states its reason in four places, the canonical one in `bridge/app.py:11`:
+*"hermes can transcribe and speak through its own toolsets, but then every reply would depend on
+the model choosing to call a tool — and a robot that sometimes forgets to open its mouth is
+broken."*
+
+True at **0.19.0**, which is what that repo pins, and not true here:
+
+- **Inbound is deterministic.** Core registers no STT tool at all —
+  `hermes_cli/tools_config.py:79` puts `stt` in `_CONFIG_ONLY_TOOLSETS` — and a
+  `MessageType.VOICE` event is transcribed on the way in by
+  `gateway/run_inbound_transcription.py:208`. There is nothing for a model to forget.
+- **Outbound is post-handler code.** `gateway/platforms/base_auto_tts.py` runs *after the
+  message handler returned*, gated on `voice.auto_tts` and `voice.auto_tts_mode`.
+
+So `plugins/private/stackchan/` is transport and body only. What it still had to carry from the
+bridge is the part that is not speech: one turn at a time, and a queue for a device that only
+polls. `speech_text.py` came across too — not TTS logic, but nothing in Hermes knows that *this*
+listener hears an asterisk as nothing and a leading dash as the word "myślnik".
+
+**`send_voice` must be overridden, and its absence is silent.** No adapter capability check
+exists in any auto-TTS gate: the base class synthesises and then falls through to
+`_send_media_fallback_notice`, which posts text. An adapter without the override pays for the
+synthesis and the robot says nothing. Pinned by a test for that reason.
+
+### Two things measured rather than assumed
+
+**The whisper model is shared, so the profiles must agree.** It is a process-global singleton
+keyed by model name (`transcriber.py:344`) and one multiplexed gateway serves every profile, so
+two profiles naming different models evict and reload each other on every alternation. buddy and
+`default` both name `small`.
+
+**The GPU pin this plan called for was not needed, and that was the plan's error.** It assumed
+`device: auto` meant CUDA and that the gateway's few hundred MiB of VRAM was whisper. Neither is
+true here: `ctranslate2` in the environment that actually holds faster-whisper reports **0 CUDA
+devices**, so `auto` already resolves to CPU int8 — which the default profile's own comment had
+recorded, measured at ~0.7 s for a 4.5 s clip, before this was looked at again. The VRAM belongs
+to a session worker, and the gateway loads no CUDA libraries at all. No pin was added: it would
+imply a problem this host does not have.
+
+### What this does not fix
+
+**diurnus is broken upstream and the notes capability is dead until it is repaired.** The
+5-minute export timer fails (no SSH agent in the unit, and `2026-12-02.xit` does not parse — an
+open task left in a past day), so `journal.json` is frozen with `today: 2026-10-28`. The plugin
+reports it honestly rather than guessing: *"mają 15896 minut, a powinny mieć najwyżej 30"*. The
+fix lives in `diurnus-data/tools/buddy/` and runs as the operator with his SSH key; nothing in
+this repo can reach it.
+
+**Two producers of notes is fine, and looks like a race.** While buddy's own Hermes is up, both
+it and this profile append timestamped files to one queue, and the single `.path` unit drains
+every file it finds oldest-first. Producers only ever add; the drainer takes all of them.
