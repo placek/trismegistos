@@ -1,8 +1,45 @@
 # 03: Explore effort off-policy, so the effort→outcome function is observable
 
-Status: ready-for-agent
+Status: done (built, off by default; no explored row recorded yet -- see Progress)
 Type: enhancement
 Blocked by: 02
+
+## Progress
+
+- 2026-12-14: built. The shim gained `explore(greedy, tkey)` and a `Decision` carrying
+  `actual`, `greedy`, `explored`, `turn_key` and `why`; the per-turn line appends
+  `greedy=` and `explored=` **after** the reason, because `scripts/report.py` matches
+  `effort=<level> turn=<key> (` adjacently and rearranging the prefix would unread every
+  line already in the journal. `report.analyze` splits on-policy from off-policy, bucketed
+  by the same `P(hard)` side so the columns compare, and `build_report` renders the
+  off-policy block only when there is one -- `n/a` against a cut nobody deviated from
+  would read as an experiment that came back empty rather than one never run.
+- The knob is `EFFORT_EXPLORE`, default 0, baked into the effort unit and settable as
+  `make install EFFORT_EXPLORE=0.1`. Deterministic on `sha256(seed:turn_key)`, not the
+  clock: `make test` has to reproduce a decision, and a turn replayed mid-task must not
+  change effort under the model. `EFFORT_EXPLORE_SEED` is what makes a run repeatable
+  rather than fixed forever.
+- Two readings worth recording. A pre-03 journal line has no `greedy=`/`explored=` at all,
+  so it parses as on-policy with `greedy` equal to the level it ran -- before this ticket
+  there was no other possibility, and defaulting to unknown would push most of the existing
+  evidence out of the on-policy column. And `low` is excluded from the flip: the greedy
+  policy never picks it, so flipping into it would compare against a level nothing would
+  have chosen.
+- **The TDD loop was broken on the flip slice.** The first slice implemented the whole of
+  `explore`, so the tests for the fraction, the direction and the determinism passed
+  without ever going red -- and by this repo's own `verify` rule a test never seen failing
+  proves nothing. They were checked by mutation instead (`draw >= EXPLORE` -> `>= 1.0` kills
+  the fraction test; `return other` -> `return greedy` kills the direction test), which is
+  weaker evidence than red-first and is recorded as such.
+- **Not verified: the fraction in the wild.** Approximately-epsilon is asserted over 2000
+  synthetic turn keys, not over real traffic, and no explored row has been recorded because
+  the knob is off. The handler path itself was proven end to end on a throwaway shim
+  (`EFFORT=medium EFFORT_EXPLORE=1` logged `effort=xhigh ... greedy=medium explored=true`),
+  which is the one layer no unit test covers.
+- Sequence from here is unchanged and deliberate: turn the knob on, accumulate rows, and
+  only then read the two columns against each other. A handful of explored points is not a
+  calibrated threshold, and the on-policy rate is the one number exploration must never
+  move.
 
 ## Where it stands now
 

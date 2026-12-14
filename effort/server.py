@@ -38,6 +38,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+from typing import NamedTuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Qwen3.8's template knows these three and raises on anything else.
@@ -78,6 +79,80 @@ def judge():
             from laya_judge import LayaJudge
             _judge = LayaJudge()
         return _judge
+
+
+# Off-policy exploration (ticket 03). The greedy policy observes every turn at exactly one
+# effort -- the one it picked -- so the ledger can bucket pass rate either side of the
+# threshold and still never show what the OTHER effort would have done. A fraction of turns
+# deliberately take the other level to produce that second column.
+#
+# Off by default, and deliberately so: an explored turn runs real work at a non-greedy
+# effort, so a hard task can fail because of the experiment rather than the model. Turning
+# it on is a human decision.
+EXPLORE = float(os.environ.get("EFFORT_EXPLORE", "0") or 0)
+if not 0.0 <= EXPLORE <= 1.0:
+    raise SystemExit(f"EFFORT_EXPLORE={EXPLORE!r}: expected a fraction between 0 and 1")
+# Keyed on the turn, not the clock: the same turn must get the same verdict however often
+# it is replayed, or `make test` could not reproduce a decision and a retried turn would
+# silently change effort mid-task. The seed is what lets a run be repeated or varied.
+EXPLORE_SEED = os.environ.get("EFFORT_EXPLORE_SEED", "trismegistos")
+# The live set the flip moves between. `low` is not in it: the greedy policy never picks
+# low, so flipping into it would compare against a level the policy would never choose.
+EXPLORE_PAIR = ("medium", "xhigh")
+
+
+def explore(greedy: str, tkey: str) -> tuple[str, bool]:
+    """The effort this turn actually runs at, and whether that deviated from the greedy
+    pick. A flip, not a random level: the other member of the live pair is the clean A/B.
+
+    Returns the greedy pick untouched when the knob is off, when the turn has no key to be
+    deterministic on, or when the greedy pick is outside the pair -- a fixed-mode `low`
+    has no counterfactual this experiment is asking about.
+    """
+    if EXPLORE <= 0 or not tkey or greedy not in EXPLORE_PAIR:
+        return greedy, False
+    digest = hashlib.sha256(f"{EXPLORE_SEED}:{tkey}".encode("utf-8")).digest()
+    draw = int.from_bytes(digest[:8], "big") / float(1 << 64)
+    if draw >= EXPLORE:
+        return greedy, False
+    other = EXPLORE_PAIR[0] if greedy == EXPLORE_PAIR[1] else EXPLORE_PAIR[1]
+    return other, True
+
+
+class Decision(NamedTuple):
+    """One turn's effort decision, and everything `make report` has to join it on.
+
+    `actual` is what the turn runs at; `greedy` is what the policy would have picked. They
+    differ exactly when `explored` -- which is the whole point, since without the pair the
+    report cannot tell an experiment from a policy that chose differently, and the
+    on-policy pass rate would quietly absorb the exploration it exists to be compared with.
+    """
+
+    actual: str
+    greedy: str
+    explored: bool
+    turn_key: str
+    why: str
+
+    def log_line(self) -> str:
+        """`effort=<level> turn=<key> (<why>)` first, unchanged: scripts/report.py matches
+        those two adjacently, so the new fields go after the reason rather than between
+        them. Rearranging the prefix would unread every line already in the journal."""
+        flag = "true" if self.explored else "false"
+        return (f"effort={self.actual} turn={self.turn_key} ({self.why})"
+                f" greedy={self.greedy} explored={flag}")
+
+
+def decide(body: dict) -> Decision:
+    """The greedy pick, the exploration flip, and the key that joins them to an outcome.
+
+    The turn key is computed before the flip, not after: the flip is derived from it, and a
+    turn with no key cannot be explored deterministically.
+    """
+    greedy, why = effort_for(body)
+    tkey = turn_key(body.get("messages") or [])
+    actual, explored = explore(greedy, tkey)
+    return Decision(actual=actual, greedy=greedy, explored=explored, turn_key=tkey, why=why)
 
 
 def effort_for(body: dict) -> tuple[str, str]:
@@ -236,19 +311,20 @@ class Handler(BaseHTTPRequestHandler):
             self._forward(raw)                         # not ours to validate
             return
         try:
-            effort, why = effort_for(body)
+            decision = decide(body)
         except Exception as exc:                       # noqa: BLE001 - never fail a turn over the dial
-            effort, why = "xhigh", f"judge failed ({type(exc).__name__}: {exc})"
+            decision = Decision("xhigh", "xhigh", False, "",
+                                f"judge failed ({type(exc).__name__}: {exc})")
         kwargs = body.get("chat_template_kwargs")
         if not isinstance(kwargs, dict):
             kwargs = {}
-        kwargs["reasoning_effort"] = effort
+        kwargs["reasoning_effort"] = decision.actual
         body["chat_template_kwargs"] = kwargs
-        self._effort = effort
+        self._effort = decision.actual
         # The turn key makes this line joinable to the outcome ledger: without it the
-        # decision here is a rate, not a fact we can read off per attempt.
-        tkey = turn_key(body.get("messages") or [])
-        sys.stderr.write(f"effort={effort} turn={tkey} ({why})\n")
+        # decision here is a rate, not a fact we can read off per attempt. greedy and
+        # explored are what separate the experiment from the policy.
+        sys.stderr.write(decision.log_line() + "\n")
         self._forward(json.dumps(body).encode())
 
 

@@ -122,6 +122,100 @@ def test_record_outcome_registers_into_coding():
 
 # -- the join key: the shim's turn id must equal the ledger's, for the same turn ------
 
+# -- off-policy exploration: the counterfactual column (ticket 03) ---------------------
+
+def test_exploration_is_off_by_default(monkeypatch):
+    """The knob defaults to 0, and 0 must mean today's behaviour exactly.
+
+    Exploration changes what effort REAL tasks run at: a hard task deliberately run at
+    medium can fail because of the experiment rather than the model. So off is the default
+    and the no-op has to be total -- the greedy pick, unflagged.
+    """
+    assert shim.EXPLORE == 0.0, "the exploration fraction must default to off"
+    for greedy in ("medium", "xhigh"):
+        for tkey in ("0" * 16, "f" * 16, shim.turn_key([{"role": "user", "content": "hi"}])):
+            assert shim.explore(greedy, tkey) == (greedy, False)
+
+
+def test_exploration_flips_a_fraction_deterministically(monkeypatch):
+    """With the knob on: the OTHER level, for about epsilon of turns, reproducibly.
+
+    Deterministic on the turn key rather than the clock, because `make test` has to be able
+    to reproduce a decision, and because a turn replayed mid-task must not change effort
+    under the model's feet.
+    """
+    monkeypatch.setattr(shim, "EXPLORE", 0.2)
+    keys = [shim.turn_key([{"role": "user", "content": f"task {i}"}]) for i in range(2000)]
+
+    flipped = [k for k in keys if shim.explore("medium", k)[1]]
+    assert 0.17 < len(flipped) / len(keys) < 0.23, "the flipped fraction must track epsilon"
+
+    # The flip is to the other member of the pair, both ways.
+    assert shim.explore("medium", flipped[0]) == ("xhigh", True)
+    assert shim.explore("xhigh", flipped[0]) == ("medium", True)
+
+    # Same key, same verdict -- twice, and under a different greedy pick.
+    for k in keys[:50]:
+        assert shim.explore("medium", k)[1] == shim.explore("medium", k)[1]
+        assert shim.explore("medium", k)[1] == shim.explore("xhigh", k)[1]
+
+    # A different seed selects a different subset, which is what makes a run repeatable
+    # rather than fixed forever.
+    monkeypatch.setattr(shim, "EXPLORE_SEED", "other")
+    assert [k for k in keys if shim.explore("medium", k)[1]] != flipped
+
+
+def test_exploration_never_flips_outside_the_live_pair(monkeypatch):
+    """`low` is not in the live set, so there is no counterfactual to ask for."""
+    monkeypatch.setattr(shim, "EXPLORE", 1.0)
+    key = shim.turn_key([{"role": "user", "content": "task"}])
+    assert shim.explore("low", key) == ("low", False)
+    assert shim.explore("medium", key) == ("xhigh", True)
+    # No key means nothing to be deterministic on, so it cannot be explored either.
+    assert shim.explore("medium", "") == ("medium", False)
+
+
+def test_the_decision_carries_every_field_the_report_joins_on(monkeypatch):
+    """One line per turn, and it has to answer the counterfactual question on its own.
+
+    `make report` reads this line out of the shim's journal. Without greedy_effort and
+    explored beside the actual effort, an explored turn is indistinguishable from a policy
+    that simply chose differently -- and the on-policy pass rate would absorb the
+    experiment it was supposed to be measured against.
+    """
+    body = {"messages": [{"role": "user", "content": "Fix the failing test"}]}
+    monkeypatch.setattr(shim, "effort_for", lambda b: ("medium", "P(hard)=0.320 < 0.5"))
+
+    monkeypatch.setattr(shim, "EXPLORE", 0.0)
+    d = shim.decide(body)
+    assert (d.actual, d.greedy, d.explored) == ("medium", "medium", False)
+    assert d.turn_key == shim.turn_key(body["messages"])
+
+    monkeypatch.setattr(shim, "EXPLORE", 1.0)
+    d = shim.decide(body)
+    assert (d.actual, d.greedy, d.explored) == ("xhigh", "medium", True)
+
+    line = d.log_line()
+    for field in (f"effort={d.actual}", f"turn={d.turn_key}", "P(hard)=0.320",
+                  f"greedy={d.greedy}", "explored=true"):
+        assert field in line, f"{field!r} missing from {line!r}"
+
+
+def test_the_log_line_keeps_the_shape_the_report_already_parses(monkeypatch):
+    """`effort=<level> turn=<key> (` is a parse the report driver already depends on.
+
+    The new fields go after the reason, not between these two, because report.py matches
+    them adjacently -- rearranging the prefix would break every existing journal line's
+    reading as surely as not logging at all.
+    """
+    monkeypatch.setattr(shim, "effort_for", lambda b: ("xhigh", "P(hard)=0.900 >= 0.5"))
+    monkeypatch.setattr(shim, "EXPLORE", 0.0)
+    line = shim.decide({"messages": [{"role": "user", "content": "x"}]}).log_line()
+    driver = _load("scripts_report_parse_check", "scripts/report.py")
+    assert driver._EFFORT_LINE.search(line), "the report driver can no longer parse the line"
+    assert driver._P_HARD.search(line), "the probability is no longer findable"
+
+
 def test_turn_key_matches_the_shim():
     messages = [
         {"role": "user", "content": "Fix the failing test in tests/test_x.py"},
@@ -224,6 +318,49 @@ def test_an_inline_only_session_leaves_its_escalation_decision_uncovered():
     assert a["escalation"]["uncovered"] == 1
 
 
+def test_an_explored_turn_does_not_move_the_on_policy_rate():
+    """Ticket 03's whole point: the experiment must not contaminate what it measures.
+
+    Both turns sit above the threshold. The on-policy one ran the greedy xhigh and passed;
+    the explored one was flipped down to medium and failed. Averaged together that reads as
+    a 50% pass rate above the cut -- which is neither the policy's rate nor the
+    counterfactual's, and would make the threshold look worse the more you explored it.
+    """
+    rows = [
+        {"turn_key": "t1", "session_id": "s1", "verdict": "pass", "receiver": "inline"},
+        {"turn_key": "t2", "session_id": "s1", "verdict": "fail", "receiver": "inline"},
+    ]
+    effort = [
+        {"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False},
+        {"turn_key": "t2", "p": 0.9, "greedy": "xhigh", "explored": True},
+    ]
+    a = report.analyze(rows, effort, [], 0.5, 0.5)
+
+    # On-policy: the policy's own rate above the cut, with the experiment taken out.
+    assert a["effort"]["above"]["joined"] == 1
+    assert a["effort"]["above"]["rate"] == 1.0
+
+    # Off-policy: the other column of the function, bucketed by the same P(hard) side so
+    # the two are comparable.
+    assert a["effort"]["explored"]["above"]["joined"] == 1
+    assert a["effort"]["explored"]["above"]["rate"] == 0.0
+    assert a["effort"]["explored"]["rows"] == 1
+
+    # The decisions count is unchanged: both turns were still decisions the policy made.
+    assert a["effort"]["decisions"] == 2
+    assert a["effort"]["decisions_above"] == 2
+
+
+def test_with_no_exploration_the_off_policy_side_is_empty():
+    """The default has to read as absent, not as a zero that looks like a measurement."""
+    rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
+    effort = [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False}]
+    a = report.analyze(rows, effort, [], 0.5, 0.5)
+    assert a["effort"]["explored"]["rows"] == 0
+    assert a["effort"]["explored"]["above"]["rate"] is None
+    assert a["effort"]["above"]["rate"] == 1.0
+
+
 def test_analyze_is_empty_when_there_is_nothing():
     a = report.analyze([], [], [], 0.5, 0.5)
     assert a["effort"]["decisions"] == 0
@@ -246,6 +383,26 @@ def test_build_report_states_counts_and_coverage():
 
 
 # -- the driver (make report): reads both sides, and says so on an empty ledger --------
+
+def test_the_report_shows_the_off_policy_column_only_when_it_exists():
+    """Zero explored rows must read as an experiment never run, not one that came back empty."""
+    rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
+    on_policy_only = report.build_report(
+        rows, [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False}], [], 0.5, 0.5)
+    assert "off-policy" not in on_policy_only
+
+    with_exploration = report.build_report(
+        rows + [{"turn_key": "t2", "session_id": "s1", "verdict": "fail"}],
+        [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False},
+         {"turn_key": "t2", "p": 0.9, "greedy": "xhigh", "explored": True}],
+        [], 0.5, 0.5)
+    assert "off-policy (explored, 1 row(s))" in with_exploration
+    assert "None" not in with_exploration, "a rendered None is a formatting bug, not a datum"
+    # The experiment's failure must not appear in the policy's own rate.
+    above = [ln for ln in with_exploration.splitlines() if "above  P(hard) >=" in ln]
+    assert "100.0%" in above[0], f"on-policy rate absorbed the explored row: {above[0]}"
+    assert "0.0%" in above[1], f"off-policy rate not rendered: {above[1]}"
+
 
 def test_report_driver_on_empty_ledger(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
@@ -296,6 +453,36 @@ def test_report_driver_reads_the_ledger_and_reports(tmp_path, monkeypatch, capsy
     assert "1 outcome row(s)" in out
     assert "0 effort decision(s)" in out
     assert "effort decisions unavailable" in out
+
+
+def test_report_driver_reads_the_exploration_fields(tmp_path, monkeypatch, capsys):
+    """The split only exists if the driver carries `explored` out of the journal.
+
+    analyze can separate the columns, but it is handed rows -- if the parse drops the flag,
+    every explored turn arrives looking on-policy and the contamination the split exists to
+    prevent happens one layer earlier, silently.
+    """
+    monkeypatch.setenv("HERMES_HOME", str(_ledger_home(tmp_path)))
+    mod = _load("scripts_report_explore", "scripts/report.py")
+    _journal(monkeypatch, mod, "\n".join([
+        "Dec 14 06:00:00 host trismegistos-effort[1]: "
+        "effort=xhigh turn=t1 (P(hard)=0.900 >= 0.5) greedy=xhigh explored=false",
+        "Dec 14 06:00:01 host trismegistos-effort[1]: "
+        "effort=medium turn=t2 (P(hard)=0.900 >= 0.5) greedy=xhigh explored=true",
+        # A line from before ticket 03: no new fields at all. It must still parse, and
+        # must read as on-policy rather than as missing data.
+        "Dec 14 05:00:00 host trismegistos-effort[1]: "
+        "effort=medium turn=t3 (P(hard)=0.320 < 0.5)",
+    ]) + "\n")
+
+    rows, unavailable = mod._effort_decisions()
+    assert not unavailable
+    by_turn = {r["turn_key"]: r for r in rows}
+    assert by_turn["t1"]["explored"] is False and by_turn["t1"]["greedy"] == "xhigh"
+    assert by_turn["t2"]["explored"] is True and by_turn["t2"]["greedy"] == "xhigh"
+    assert by_turn["t2"]["level"] == "medium", "the level logged is the one it actually ran"
+    assert by_turn["t3"]["explored"] is False, "a pre-03 line is on-policy, not unknown"
+    assert by_turn["t3"]["greedy"] == "medium", "with no greedy logged, the level it ran is it"
 
 
 def test_report_driver_parses_the_shim_journal(tmp_path, monkeypatch, capsys):

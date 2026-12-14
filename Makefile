@@ -36,7 +36,7 @@
 #|   make pin-llama       pin a new llama.cpp image digest
 #|   make uninstall       remove what `install` put outside the repo (PURGE=1: state too)
 #|
-#| Useful variables: MODELS PORT EFFORT EFFORT_PORT PREFIX STATE GPU_ARGS
+#| Useful variables: MODELS PORT EFFORT EFFORT_EXPLORE EFFORT_PORT PREFIX STATE GPU_ARGS
 
 SHELL := bash
 .SHELLFLAGS := -euo pipefail -c
@@ -88,6 +88,12 @@ QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
 EFFORT      ?= auto
 EFFORT_PORT ?= 8090
 EFFORT_VENV := effort/.venv
+# Off-policy exploration, baked into the effort unit (ledger ticket 03). 0 = off, which
+# is the default because an explored turn runs REAL work at the non-greedy effort: a hard
+# task can fail because of the experiment rather than the model. `make install
+# EFFORT_EXPLORE=0.1` turns it on and restarts the shim; read the off-policy column in
+# `make report`, never the on-policy rate, to judge what it bought.
+EFFORT_EXPLORE ?= 0
 LAYA_VERSION ?= 0.4.12
 # The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs, so
 # a failed install would leave a target make considers up to date and silently skip
@@ -559,6 +565,7 @@ $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/l
 	    echo "can find libstdc++ without a shell being active."; exit 2; }
 	sed -e 's|@REPO@|$(REPO)|g' -e 's|@EFFORT_PORT@|$(EFFORT_PORT)|g' -e 's|@PORT@|$(PORT)|g' \
 	    -e 's|@HF_HOME@|$(HF_HOME)|g' -e 's|@VENV_PY@|$(REPO)/$(EFFORT_VENV)/bin/python|g' \
+	    -e 's|@EFFORT_EXPLORE@|$(EFFORT_EXPLORE)|g' \
 	    -e 's|@WHEEL_LIBS@|$(TRISMEGISTOS_WHEEL_LIBS)|g' $< > $@
 	@if systemctl --user is-active --quiet trismegistos-effort; then \
 	    echo "effort unit changed: restarting trismegistos-effort"; \
