@@ -108,7 +108,7 @@ Contents: [how work flows](#how-work-flows) · [layout](#layout) ·
 | `plugins/trismegistos/graft/` | `graft_wire`: wire graft into a project and commit it | namespace symlinked into the plugins dir |
 | `plugins/trismegistos/escalate/` | `escalate`, `escalation_mode`, `escalation_status`: Claude Code as the rung above, after Laya advises and you confirm | namespace symlinked into the plugins dir |
 | `plugins/web/defuddle/` | clean page extraction + `web_research` | namespace symlinked into the plugins dir |
-| `sandbox/Dockerfile` | built, and no longer what `terminal()` runs in — `terminal.backend` is `local` ([decision 0004](docs/decisions/0004-the-terminal-runs-on-the-host.md)). Kept as the way back and as the `headless` skill's only prepared home | image `trismegistos-sandbox:local` |
+| `sandbox/Dockerfile` | the container every agent `terminal()` call runs in ([decision 0005](docs/decisions/0005-the-sandbox-with-named-exceptions.md)): the pinned graft, and the checkers (`ruff`, `pyright`, `gitleaks`) as a fallback tier for projects that pin none of their own | image `trismegistos-sandbox:local` |
 | `bin/trismegistos.in` | the `trismegistos` wrapper: pinned Hermes + this home + its `.env` | `~/.local/bin/trismegistos` |
 | `scripts/` | install, bump, check | — |
 | `tests/` | the graft plugin and the stack consistency rules (no Hermes needed) | — |
@@ -228,30 +228,32 @@ terminal chrome, and the desktop has its own UI instead. The classic REPL
 prompt goes through the CLI panel rather than the gateway queue, which is the
 one path verified end to end today.
 
-There is one agent and its `terminal()` runs on this host, in your own session
-([decision 0004](docs/decisions/0004-the-terminal-runs-on-the-host.md)): it reaches
-whatever you reach. `graft_wire` and `escalate` still scope themselves to the projects
-tree — that is their own `workdir_roots`, not a filesystem boundary.
+There is one agent with one long-lived container, and the whole projects tree is
+bind-mounted at the same path it has on the host, so a session can work on any project no
+matter where it started. Beside that tree it gets a named, mostly read-only slice of your
+home and the two agent sockets that let it commit and push as you — see
+[decision 0005](docs/decisions/0005-the-sandbox-with-named-exceptions.md) for what each
+exception buys and what it costs.
 
 What the launch directory decides is where the agent *starts*:
 
 ```sh
-cd /srv/data/projects/foo && trismegistos   # the agent starts in foo
-cd ~/.config/home-manager && trismegistos   # ...or here; anywhere is a valid start now
+cd /srv/data/projects/foo && trismegistos   # the sandbox starts in foo
+trismegistos                                 # anywhere else: starts at the tree root
 ```
 
 Launching inside a project is worth the `cd` for two things the agent cannot
-recover on its own: its working directory, and the `AGENTS.md` chain, which Hermes
-reads at session start from where it was launched — that is how a project's graft
+recover on its own: the sandbox's working directory, and the `AGENTS.md` chain, which
+Hermes reads at session start from where it was launched — that is how a project's graft
 section reaches the orchestrator's system prompt.
 
-The wrapper resolves the directory with `pwd -P` before handing it over, so the
-`~/Projects` symlink and the real path do not become two spellings of one tree. It no
-longer clamps a launch outside `$(PROJECTS)` to the tree root; that clamp was there for
-the bind mount, and under the host backend it was the reason a session could not see the
-checkout it was launched from. Setting `terminal.cwd` in `config.yaml` is still the
-wrong way to get a default: an explicit key there *overrides* the launch directory,
-which would take the per-project behaviour away.
+The wrapper resolves the directory with `pwd -P` and clamps anything outside
+`$(PROJECTS)` to the tree root. Both halves are load-bearing: a shell keeps the spelling
+you typed, so the `~/Projects` symlink would reach the container as a path it has no
+mount for, and a launch from outside the tree puts the agent in `/root` — measured, not
+guessed. Setting `terminal.cwd` in `config.yaml` is the wrong way to get a default: an
+explicit key there *overrides* the launch directory, which would take the per-project
+behaviour away.
 
 ### Get a change made
 
@@ -434,7 +436,7 @@ Settings live in `$HERMES_HOME/escalate.yaml` over the defaults in
 
 | key | default | what |
 |---|---|---|
-| `allowed_tools` | scoped `Bash(...)` rules | **Nothing here is sandboxed any more** — the orchestrator's own `terminal()` runs on the host too ([decision 0004](docs/decisions/0004-the-terminal-runs-on-the-host.md)), so this list is the only thing narrowing what the escalated run can do, not a second-best next to a container. A bare `Bash` entry would hand over a full host shell, so the default lists only the commands an acceptance check needs — and not `git push` |
+| `allowed_tools` | scoped `Bash(...)` rules | **This run is not sandboxed.** The orchestrator's own `terminal()` goes to the container ([decision 0005](docs/decisions/0005-the-sandbox-with-named-exceptions.md)); `claude` is a subprocess on the host with your privileges. A bare `Bash` entry would hand over a host shell, so the default lists only the commands an acceptance check needs — and not `git push` |
 | `timeout_s` | 380 | Hermes abandons a tool call at 420 s **without killing the subprocess**, so a longer cap would leave `claude` editing the tree as an orphan while the model is told it timed out. See [known limits](#known-limits) |
 
 Reading the decisions back:
@@ -488,12 +490,11 @@ make bump REV=<sha>      # a specific commit; commit hermes.rev afterwards
 make pin-llama           # re-resolve the llama.cpp image tag to a new digest; commit llama/image.lock
 ```
 
-Graft is pinned by `GRAFT_VERSION` in the `Makefile`, once for both places it is
-installed: change it, `make install` (reinstalls it on the host and rebuilds the
-sandbox image), then `make check`, which fails if either copy differs from the pin.
-Both copies now run on the host — Hermes' terminal and Claude Code share each
-project's `graft/` cache — so the image's copy matters only for a flip back to
-`backend: docker`, and the pin keeps it from drifting in the meantime.
+Graft is pinned by `GRAFT_VERSION` in the `Makefile`, once for both places it runs:
+change it, `make install` (reinstalls it on the host and rebuilds the sandbox image),
+then `make check`, which fails if either copy differs from the pin. Hermes (sandbox) and
+Claude Code (host) share each project's `graft/` cache, so they should run the same
+version.
 
 Use `make bump`, not `hermes update`: the checkout is detached at the pinned
 commit, and `bump` re-runs the plugin checks against the new build before
@@ -606,8 +607,7 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
 | a skill does not show up in `trismegistos skills list` | a symlink inside `skills/`, a `name` that differs from its directory, or invalid frontmatter; see `AGENTS.md` |
 | `graft_wire` says `skipped — uncommitted changes in files graft writes` | commit or stash those files (`AGENTS.md`, `.mcp.json`, `.gitignore`, `.claude/…`), then call it again |
 | `graft_wire` says `failed` | the reason names the step (`init`, `build`, or the commit, e.g. a pre-commit hook); fix it and restart Hermes, since a root that failed once is not retried in that process |
-| `make check` fails on `graft (host)` (or `graft (sandbox)` under `backend: docker`) | a copy is missing or not at `GRAFT_VERSION`; `make install` |
-| `make check` fails on `host checkers` | `ruff`/`pyright`/`gitleaks` are not on the agent's PATH; declare them in the login environment, not just `shell.nix` ([decision 0004](docs/decisions/0004-the-terminal-runs-on-the-host.md)) |
+| `make check` fails on `graft (host)` or `graft (sandbox)` | a copy is missing or not at `GRAFT_VERSION`; `make install` |
 | Claude Code never calls graft's tools | the project is not wired (no `.mcp.json`), or `mcp__graft` is missing from `claude.allowed_tools` |
 
 ## Known limits
@@ -638,13 +638,11 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
   while the orchestrator, told it timed out, asks to retry. Making long runs possible
   means making `escalate` non-blocking with polling, which is
   `docs/issues/escalation/01-non-blocking-escalation.md`.
-- **Nothing is sandboxed.** `claude` is a subprocess of Hermes on the host with your
-  user's privileges, and since [decision 0004](docs/decisions/0004-the-terminal-runs-on-the-host.md)
-  so is the orchestrator's own `terminal()`. `allowed_tools` scopes the shell the
-  escalated run is handed, but that is an allow-list of command patterns, not
-  confinement, and the orchestrator has no such list. The blast radius is this user's
-  whole account either way; the approval gate is what stands in front of it — more than
-  the quota does.
+- **The escalated run is not sandboxed.** Everything the orchestrator itself runs goes to
+  the `trismegistos-sandbox` container; `claude` is a subprocess of Hermes on the host with
+  your user's privileges. `allowed_tools` scopes the shell it is handed, but that is an
+  allow-list of command patterns, not confinement. This is the widest blast radius in the
+  stack and it is the real reason the approval gate exists — more than the quota.
 - **The escalation threshold is a guess, and a weaker one than the effort dial's.**
   Measured separation on `beyond_local` was 0.476 against 0.570 — 0.09 apart, versus 0.22
   for the effort question, with both sitting near 0.5. Asking after an observed failure
@@ -654,11 +652,9 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
 - **The gate has bypasses, all human-initiated.** `/yolo`, `HERMES_YOLO_MODE` and
   `approvals.mode: off` each turn the approval gate into an auto-approval. `make test`
   refuses the last one; the other two are session-scoped and deliberate. And because
-  `$HERMES_HOME/config.yaml` is a symlink into this repo, which the agent's own terminal
-  can write, the agent can in principle edit the config that governs its own gate. That
-  is the price of the repo being both the workspace and the configuration — and the host
-  backend removed the one obstacle that used to be in the way, namely that
-  `$HERMES_HOME` was not mounted.
+  `$HERMES_HOME/config.yaml` is a symlink into this repo, which IS bind-mounted into the
+  sandbox, the agent can in principle edit the config that governs its own gate. That is
+  the price of the repo being both the workspace and the configuration.
 - **The limit wording has still never been seen.** `LIMIT_PATTERN` and the reset shapes
   were written against the interactive CLI; the `-p` wording is undocumented. The first
   real limit hit writes its raw text to `$HERMES_HOME/escalation/lockout.json`, which is
