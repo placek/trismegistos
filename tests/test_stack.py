@@ -1239,6 +1239,24 @@ def test_the_stackchan_plugin_is_a_platform_that_speaks_deterministically():
     assert "self.cache_audio_from_bytes" not in code
 
 
+@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
+def test_every_profile_listens_in_polish_on_the_same_model(profile_id):
+    """Hermes' own default is `en`, and a profile with no `stt:` block of its own silently
+    gets it. mail, calendar and heavy shipped that way: three of five profiles listening in
+    English while the default profile and buddy listened in Polish, with nothing reporting it
+    -- a Polish sentence transcribed as English comes back as plausible nonsense, not an error.
+
+    The model name has to match across all of them too: the local whisper model is a
+    process-global singleton keyed by NAME (transcriber.py:344) and one multiplexed gateway
+    serves every profile, so two names evict and reload each other on every alternation.
+    """
+    default = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    stt = _profile_config(profile_id).get("stt") or {}
+    assert stt.get("language") == "pl", f"{profile_id} listens in {stt.get('language')!r}"
+    assert stt.get("provider") == "local"
+    assert (stt.get("local") or {}).get("model") == default["stt"]["local"]["model"]
+
+
 def test_buddy_hears_on_the_same_whisper_model_as_the_default_profile():
     """The local whisper model is a process-global singleton keyed by MODEL NAME
     (transcriber.py:344) and one multiplexed gateway serves every profile, so two profiles

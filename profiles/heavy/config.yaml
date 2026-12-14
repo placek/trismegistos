@@ -86,6 +86,23 @@ platform_toolsets:
 security:
   allow_lazy_installs: false
 
+# Polish, named rather than inherited. Hermes' own default is `en`, and a profile with no
+# `stt:` block of its own silently gets it -- which is how mail, calendar and heavy ended up
+# listening in English while the default profile and buddy listened in Polish. Nothing
+# reports it: a Polish sentence transcribed as English comes back as plausible nonsense, not
+# as an error.
+#
+# `model` MUST match every other profile's. The local whisper model is a process-global
+# singleton keyed by name (transcriber.py:344) and one multiplexed gateway serves them all,
+# so two different names evict and reload each other on every alternation. `device` is left
+# at `auto`, which resolves to CPU int8 here -- ctranslate2 in the environment holding
+# faster-whisper reports zero CUDA devices.
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
 plugins:
   enabled: []
   disabled: []
