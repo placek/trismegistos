@@ -43,6 +43,10 @@ commit.
 - **Docs are their own commits**, subject `docs: <what changed>` with a body
   that says why, touching docs paths only, placed after the code commit they
   describe on the same branch (what to write is the `docs` skill's business).
+- **A commit-only request commits only.** When the user asks to commit named
+  changes ("just commit X, lowest effort"), stage and commit exactly those files
+  as-is: no check-suite runs, no extra edits to satisfy a check. A known failing
+  check is reported in one line in the summary, not fixed unasked.
 - Commit as part of the work on the feature branch. Push when the user or the
   task asks for it. Amending or rewriting commits is for unpublished commits
   only; published history stays as it is.
