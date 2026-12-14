@@ -757,6 +757,31 @@ def _env_values(path: Path) -> dict:
     return values
 
 
+def check_low_effort_shim() -> None:
+    """The fixed-low shim the mail and calendar profiles talk to.
+
+    Separate from the Laya shim on purpose, and the reason is the failure mode: with one
+    shim and a per-request rule, a wrong mapping would route those profiles to the default
+    policy silently -- and the default when nothing names a level is `xhigh`, which the
+    chat template states itself ("Supported types are xhigh (default), medium, and low").
+    So: not reachable is a FAIL here, because the alternative to a loud failure is the
+    operator's mail quietly running at the most expensive level nobody chose.
+    """
+    print("low-effort shim (mail, calendar)")
+    url = os.environ.get("TRISMEGISTOS_EFFORT_LOW_URL", "http://127.0.0.1:8091/v1")
+    try:
+        with urllib.request.urlopen(f"{url}/models", timeout=5) as response:
+            served = [m.get("id") for m in (json.load(response).get("data") or [])]
+    except Exception as exc:                                        # noqa: BLE001
+        fail(f"not answering on {url} ({type(exc).__name__}): "
+             "`systemctl --user enable --now trismegistos-effort-low`")
+        return
+    if "orchestrator" in served:
+        ok(f"answering on {url}; serves {served}")
+    else:
+        fail(f"{url} serves {served}, not ['orchestrator']")
+
+
 def check_private_profiles() -> None:
     """The confidentiality restriction, checked against what is INSTALLED rather than what
     the repo says.
@@ -823,7 +848,32 @@ def check_private_profiles() -> None:
         else:
             ok(f"{profile_id}: every auxiliary task inherits the local model")
 
-        # 5. No children. A child inherits the parent's toolsets and the blocked-tool set
+        # 5. A system prompt that says what the profile is for. SOUL.md and not
+        #    `agent.coding_instructions`: operator instructions are emitted only when the
+        #    coding posture is active (`if not self.is_coding: return [], [], []`), and a
+        #    dispatched worker is not an interactive coding session -- so they would
+        #    silently not appear. SOUL.md is identity slot #1 and loads unconditionally.
+        if (profile_home / "SOUL.md").exists():
+            ok(f"{profile_id}: SOUL.md states what the profile is for")
+        else:
+            fail(f"{profile_id}: no SOUL.md -- the worker starts with no stated purpose")
+
+        # 6. Only the skills this data needs. `hermes profile create` seeds
+        #    `autonomous-ai-agents` even under --no-skills, which is neither needed here nor
+        #    harmless: it is context paid on every turn to no purpose.
+        skills_root = profile_home / "skills"
+        # Hermes keeps its own state in there (.bundled_manifest, .curator_state); those are
+        # not skills and `make profiles` deliberately leaves them alone.
+        skills = sorted(p.name for p in skills_root.iterdir()
+                        if not p.name.startswith(".")) if skills_root.is_dir() else []
+        if "private-data" not in skills:
+            fail(f"{profile_id}: the private-data skill is not installed (skills: {skills or 'none'})")
+        elif len(skills) > 5:
+            fail(f"{profile_id}: {len(skills)} skills installed, expected a hand-picked few: {skills}")
+        else:
+            ok(f"{profile_id}: skills {skills}")
+
+        # 7. No children. A child inherits the parent's toolsets and the blocked-tool set
         #    is a hardcoded frozenset, so the tool cannot be withheld from one.
         if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
             ok(f"{profile_id}: delegation off, so no child can carry the text out")
@@ -842,6 +892,8 @@ def main() -> int:
     check_tools()
     check_gateway_platforms()
     check_private_profiles()
+    if not args.offline:
+        check_low_effort_shim()
     check_claude()
     if not args.offline:
         check_llama()

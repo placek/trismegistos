@@ -24,6 +24,7 @@ decides who starts it.
 | touching git | `branching` |
 | claiming anything done | `verify` |
 | a secret, personal data, a leak, a spec's risks | `security` |
+| mail or calendar content, and what may leave with it | `private-data` |
 | tooling, env vars, secrets files, the Makefile | `setup` |
 | planning tasks | `issues` |
 | documenting processes, work, state | `docs` |

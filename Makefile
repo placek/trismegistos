@@ -88,6 +88,20 @@ QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
 EFFORT      ?= auto
 EFFORT_PORT ?= 8090
 EFFORT_VENV := effort/.venv
+# A SECOND shim, same effort/server.py with EFFORT pinned to low, for the mail and
+# calendar profiles. Reading an agenda is not a reasoning problem, so asking Laya per turn
+# spends a 421M classifier call on a question whose answer never changes.
+#
+# Two processes rather than one shim with a per-request rule, and the question was asked
+# properly before answering it: the shim CAN distinguish, by the model name, because
+# custom_providers is per-profile config and the name is in every request body. It would
+# cost a rename step (llama.cpp answers `model 'orchestrator-low' not found`, measured) and
+# a relaxation of the rule that every model a local provider lists is a real preset
+# (scripts/stack.py). It was rejected on failure mode: a wrong mapping would route these
+# profiles to the default policy SILENTLY, and the template's own default when nothing
+# names a level is xhigh -- the most expensive, not the least. A second unit fails loudly
+# instead, and costs nothing, because a fixed-effort shim needs no venv at all.
+EFFORT_LOW_PORT ?= 8091
 # Off-policy exploration, baked into the effort unit (ledger ticket 03). 0 = off, which
 # is the default because an explored turn runs REAL work at the non-greedy effort: a hard
 # task can fail because of the experiment rather than the model. `make install
@@ -180,9 +194,23 @@ PROFILE_PLUGIN_calendar := private/agenda
 PROFILE_BOARD_heavy     := default
 PROFILE_BOARD_mail      := personal
 PROFILE_BOARD_calendar  := personal
+# The skills a local-only profile may see. Not "all of them minus the irrelevant": these
+# three and nothing else, because a profile that reads the operator's mail should not be
+# carrying instructions about shipping branches. `private-data` is the one that exists for
+# this posture; `scratch` is where a throwaway file goes; `verify` is evidence before
+# claims, which matters most where the claim is about somebody's correspondence.
+#
+# `hermes profile create` seeds `autonomous-ai-agents` even under --no-skills, which is
+# neither needed nor relevant here, so the set below is applied as a replacement.
+PRIVATE_SKILLS := private-data scratch verify
+# Extracts that must be readable by the local profiles and unreadable by heavy. Mounted
+# into their containers and into no other; NOT the scratch root, which lives inside the
+# projects tree heavy mounts read-write.
+PRIVATE_ROOT  ?= $(STATE)/private
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
-UNITS         := trismegistos-llama.service trismegistos-effort.service
+EFFORT_LOW_UNIT := $(UNIT_DIR)/trismegistos-effort-low.service
+UNITS         := trismegistos-llama.service trismegistos-effort.service trismegistos-effort-low.service
 WRAPPER       := $(BIN_DIR)/trismegistos
 MENU          := $(MENU_DIR)/trismegistos.desktop
 
@@ -196,7 +224,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-	profiles profile-strip-credentials \
+	profiles profile-strip-credentials profile-skills \
         ready model effort-verify effort-logs effort-run report \
         install enable disable restart reset env-sync bump pin-llama uninstall purge-state \
         profile-links \
@@ -222,7 +250,7 @@ status:
 	    else echo "effort shim: NOT answering on $(EFFORT_PORT) (code $$code) -- Hermes has no model"; fi
 
 logs:
-	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -f
+	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -u trismegistos-effort-low.service -f
 
 # The profile .env is sourced so the check sees what the running agent sees.
 check:
@@ -383,7 +411,7 @@ pin-llama:
 # and memories) survives unless PURGE=1.
 uninstall:
 	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(WRAPPER) $(MENU) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
+	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(EFFORT_LOW_UNIT) $(WRAPPER) $(MENU) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
 	@# $(HERMES_HOME)/plugins itself is left alone: catalog-installed plugins are
 	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
 	systemctl --user daemon-reload
@@ -451,8 +479,13 @@ $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 profile-links: | $(HERMES_HOME)
 	for f in $(PROFILE_FILES); do ln -sfn $(REPO)/profile/$$f $(HERMES_HOME)/$$f; done
 
-# Skill discovery (rglob) will not descend into a symlink INSIDE a skills root, so the
-# root itself is the link. Refuse to clobber a real directory.
+# The root itself is the link for the default profile, which wants every skill in the repo.
+# The comment this replaces said discovery "will not descend into a symlink INSIDE a skills
+# root" and that is no longer true: agent/skill_utils.iter_skill_index_files walks with
+# os.walk(followlinks=True) and prunes link loops explicitly. Measured -- a root holding
+# symlinks to two repo skills plus one real directory discovered all three. That is what
+# lets `profiles` below give a named profile a hand-picked subset instead of all 37.
+# Refuse to clobber a real directory.
 $(DIR_LINKS): | $(HERMES_HOME)
 	@if [ -e $@ ] && [ ! -L $@ ]; then echo "$@ is a real directory; move it away first" >&2; exit 1; fi
 	ln -sfn $(REPO)/$(notdir $@) $@
@@ -489,7 +522,11 @@ profiles: $(WRAPPER)
 	        exit 1; \
 	    fi; \
 	    ln -sfn $(REPO)/profiles/$$id/config.yaml "$$home/config.yaml"; \
+	    if [ -f $(REPO)/profiles/$$id/SOUL.md ]; then \
+	        ln -sfn $(REPO)/profiles/$$id/SOUL.md "$$home/SOUL.md"; \
+	    fi; \
 	    mkdir -p "$$home/plugins"; \
+	    touch "$$home/.no-bundled-skills"; \
 	    plugin=''; \
 	    [ "$$id" = mail ] && plugin='$(PROFILE_PLUGIN_mail)'; \
 	    [ "$$id" = calendar ] && plugin='$(PROFILE_PLUGIN_calendar)'; \
@@ -500,6 +537,8 @@ profiles: $(WRAPPER)
 	    case " $(LOCAL_ONLY_IDS) " in \
 	        *" $$id "*) \
 	            $(MAKE) --no-print-directory profile-strip-credentials PROFILE_HOME="$$home"; \
+	            $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home"; \
+	            mkdir -p $(PRIVATE_ROOT); chmod 700 $(PRIVATE_ROOT); \
 	            sed -e '/@LOCAL_ONLY_BEGIN@/d' -e '/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
 	        *) sed -e '/@LOCAL_ONLY_BEGIN@/,/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
 	    esac; \
@@ -526,6 +565,33 @@ profiles: $(WRAPPER)
 # that exports one authenticating against Claude perfectly well. An empty assignment is
 # what a reader sees as "no key". The wrapper unsets them as well; this is the half that
 # survives being launched some other way.
+# A hand-picked skills root for one profile: real directory, symlinks to the repo skills
+# in PRIVATE_SKILLS, and nothing else. Anything already there that is not in the set is
+# removed, which is how `autonomous-ai-agents` leaves -- `hermes profile create` seeds it
+# even under --no-skills.
+#
+# Symlinked ENTRIES rather than a symlinked root, which the default profile uses: the root
+# cannot be a link here because the set is a subset, and the entries can be links because
+# discovery walks with followlinks=True (see the comment above $(DIR_LINKS)).
+profile-skills:
+	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
+	@root="$(PROFILE_HOME)/skills"; \
+	if [ -L "$$root" ]; then rm "$$root"; fi; \
+	mkdir -p "$$root"; \
+	for entry in "$$root"/*; do \
+	    [ -e "$$entry" ] || continue; \
+	    name=$$(basename "$$entry"); \
+	    case " $(PRIVATE_SKILLS) " in \
+	        *" $$name "*) ;; \
+	        *) rm -rf "$$entry"; echo "  removed skill $$name from $$root";; \
+	    esac; \
+	done; \
+	for name in $(PRIVATE_SKILLS); do \
+	    test -d $(REPO)/skills/$$name || { echo "no such skill: skills/$$name" >&2; exit 1; }; \
+	    ln -sfn $(REPO)/skills/$$name "$$root/$$name"; \
+	done; \
+	echo "  skills in $$root: $(PRIVATE_SKILLS)"
+
 profile-strip-credentials:
 	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
 	@env="$(PROFILE_HOME)/.env"; touch "$$env"; chmod 600 "$$env"; \
@@ -652,7 +718,17 @@ $(MODELS)/$(QWEN_PLAIN):
 	hf download $(QWEN_REPO) $(QWEN_PLAIN) --local-dir $(MODELS)
 
 # The effort shim: its unit, and the venv Laya needs.
-effort: $(EFFORT_UNIT) $(EFFORT_STAMP)
+effort: $(EFFORT_UNIT) $(EFFORT_LOW_UNIT) $(EFFORT_STAMP)
+
+# No TRISMEGISTOS_WHEEL_LIBS guard and no venv dependency, unlike the unit above: a fixed
+# EFFORT never builds the judge, so this one runs on the system python and keeps working
+# when effort/.venv is blown away.
+$(EFFORT_LOW_UNIT): systemd/trismegistos-effort-low.service.in effort/server.py Makefile | $(UNIT_DIR)
+	sed -e 's|@REPO@|$(REPO)|g' -e 's|@EFFORT_LOW_PORT@|$(EFFORT_LOW_PORT)|g' \
+	    -e 's|@PORT@|$(PORT)|g' -e 's|@PYTHON3@|$(shell command -v python3)|g' $< > $@
+	@if systemctl --user is-active --quiet trismegistos-effort-low; then \
+	    echo "low-effort unit changed: restarting trismegistos-effort-low"; \
+	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort-low; fi
 
 $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/laya_judge.py Makefile | $(UNIT_DIR)
 	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \

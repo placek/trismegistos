@@ -25,15 +25,22 @@
 # writing to a calendar sends invitations and changes what other people see. If that is
 # ever wanted it goes behind the human gate (plugins/trismegistos/gate) as its own tool,
 # with its own decision record.
+# The LOW-effort shim on 8091, not the Laya shim on 8090. Reading an agenda or pulling a
+# figure out of an invoice is not a reasoning problem, and the dial has to live in a shim
+# because Qwen3.8 reads reasoning_effort out of chat_template_kwargs and nothing in Hermes
+# can put it there -- there is no main-model request-override key, only
+# delegation.request_overrides. Pointing straight at llama.cpp is the wrong fix and the
+# tempting one: with no reasoning_effort at all the template defaults to XHIGH, which its
+# own error message states ("Supported types are xhigh (default), medium, and low").
 model:
   default: orchestrator
   provider: llama-router
-  base_url: http://127.0.0.1:8090/v1
+  base_url: http://127.0.0.1:8091/v1
   context_length: 131072
 
 custom_providers:
   - name: llama-router
-    base_url: http://127.0.0.1:8090/v1
+    base_url: http://127.0.0.1:8091/v1
     model: orchestrator
     models:
       orchestrator: {}
@@ -81,6 +88,20 @@ terminal:
   docker_image: trismegistos-sandbox:local
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The private extract root, and the reason this profile has a second mount at all.
+    # An extract must be readable by the LOCAL profiles and unreadable by heavy, and under
+    # `backend: docker` that is achievable rather than aspirational: Hermes' file tools
+    # follow the terminal backend (`_get_file_ops(task_id)`, and `env_uses_host_filesystem`
+    # is strict `is True`), so read_file resolves INSIDE the container exactly like
+    # terminal() does. A path the container has no mount for does not exist for either.
+    #
+    # It is deliberately NOT the scratch root from decision 0002: that one lives at
+    # /srv/data/projects/.scratch/<session>/, inside the tree heavy mounts read-write. A
+    # temp file there would read as a precaution and be plain text to Claude.
+    #
+    # Same path on the host and in the container, because the plugins run host-side while
+    # terminal() runs in the container, and a reference on a card has to mean one thing.
+    - /home/placek/.local/state/trismegistos/private:/home/placek/.local/state/trismegistos/private
   docker_env:
     HOME: /home/pn
     TZ: Europe/Warsaw

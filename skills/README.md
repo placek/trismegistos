@@ -51,6 +51,7 @@ something to hold to — which is what separates them from a procedure.
 | `verify` | The evidence gate: no "done", "fixed" or "passing" without a command run in this session and its output read |
 | `branching` | How work moves through git: pin the base, cut a feature branch, atomic commits, `--no-ff` merge carrying the work summary |
 | `security` | Secret and data classes, where a secret lives, redaction, rotation after exposure, and security at the spec gate |
+| `private-data` | What may leave the mail and calendar profiles: the reference-not-content rule, the private extract root, and why `default` is not a safe place to put a body either. Cites `security` for the classes rather than restating them |
 | `setup` | How a project runs: the Nix file for tools, `.envrc` to enter, `.env` for secrets, a Makefile target for every action, one `check` gate |
 | `issues` | The layout of `docs/issues/`: fields, `Status:` values, claiming, and how the frontier is found |
 | `docs` | The layout of `docs/`: one home per fact, state overwritten, history appended, decisions superseded, front matter on every file. The one rule skill carrying its own workflows (init, close a task, audit, migrate), because they act on nothing but `docs/` |
@@ -113,6 +114,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | `docs/` layout and front matter | `docs` | `research`, `security`, `ship` |
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
+| Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |

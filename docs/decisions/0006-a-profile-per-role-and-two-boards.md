@@ -144,3 +144,72 @@ enumerates. The cost is a second dispatcher, which is why it is not the starting
   subcommand is a literal in the source; no code path reaches `notmuch tag`, `notmuch new`,
   or `gcalcli add`. Managing the calendar — which the operator asked about — would be a
   write tool behind the human gate, with its own decision record.
+
+## Amendment, same day: the dial, the extract root, and what a local profile is told
+
+Three gaps the operator named after the topology landed. All three are refinements of the
+decision above rather than a new one, and each needed a premise checked before building.
+
+**A second shim, not a rule inside the one shim.** The local profiles run at a fixed `low`:
+reading an agenda is not a reasoning problem, and asking Laya per turn spends a
+421M-parameter classifier call on a question whose answer never changes. The obvious
+implementation — point them at llama.cpp and skip the shim — is the dangerous one: with no
+`reasoning_effort` at all the chat template defaults to **xhigh**, which its own error
+message states ("Supported types are xhigh (default), medium, and low"). And the dial can
+only live in a shim, because Hermes has no main-model request override to put the field
+there (only `delegation.request_overrides`).
+
+One shim *could* distinguish, by the model name — `custom_providers` is per-profile config
+and the name is in every request body. It was rejected on failure mode, not on effort: it
+needs a rename step (llama.cpp answers `model 'orchestrator-low' not found`, measured) and
+a relaxation of `scripts/stack.py`'s rule that every model a local provider lists is a real
+preset, and a wrong mapping would route the operator's mail to the default policy
+**silently**. Two units fail loudly instead, and cost nothing: a fixed-effort shim builds
+no judge, so it runs on the system python with no torch venv — verified, `effort=low
+turn=... (fixed) greedy=low explored=false` on bare `python3`.
+
+**A private extract root, mounted into the local profiles only.** The reference mechanism
+needs somewhere an extract can live that heavy cannot read, and this is enforced rather
+than promised: Hermes' file tools follow the terminal backend (`_get_file_ops(task_id)`,
+and `env_uses_host_filesystem` is strict `is True`), so `read_file` resolves inside the
+container exactly as `terminal()` does. A profile without the mount cannot read the path
+even knowing it exactly.
+
+It is deliberately **not** decision 0002's scratch root. That one lives at
+`/srv/data/projects/.scratch/<session>/`, inside the tree heavy mounts read-write — a temp
+file there would read as a precaution and be plain text to Claude. That trap is the reason
+this is written down.
+
+**A stated purpose, in SOUL.md rather than `coding_instructions`.** The local profiles now
+carry a system prompt saying what they are for, that they cannot write, how to query, and
+where the handling rule lives. The file choice is load-bearing:
+`RuntimeMode.system_prompt_parts` opens with `if not self.is_coding: return [], [], []`, so
+`agent.coding_instructions` is emitted **only** while the coding posture is active — and a
+dispatched worker is not an interactive coding session, so standing rules put there would
+silently not appear. SOUL.md is identity slot #1 and loads unconditionally from the
+profile's own home (`safe_worker_enabled()` would suppress it, but that binds only in
+`agent/managed_worker.py`, which is the Managed Agents path, not the dispatcher).
+
+Alongside it, a hand-picked skill set — `private-data`, `scratch`, `verify` — replacing the
+`autonomous-ai-agents` that `hermes profile create` seeds even under `--no-skills`. This
+needed a stale comment corrected: the Makefile said skill discovery "will not descend into a
+symlink INSIDE a skills root", which was true of an older rglob implementation.
+`agent/skill_utils.iter_skill_index_files` walks with `os.walk(followlinks=True)` and prunes
+link loops explicitly; measured, a root of symlinks plus one real directory discovered all
+three. That is what makes a subset possible without duplicating the skills.
+
+**`private-data` cites `security` rather than restating it**, because `skills/README.md`'s
+own rule is that a rule skill is the single home of one concern. The classes and the
+redaction rule stay in `security`; `private-data` adds only what that table does not spell
+out — the correspondence graph, whereabouts in real time, and that a credential found in a
+mail is reported as present and never as a value, not even truncated.
+
+### What the amendment does not change
+
+Leak path B is still open and `default` is still not a safe place to put a body. Its
+`title_generation` and `compression` are pinned to OpenRouter so side jobs stay off
+llama.cpp's single slot, which means mail content reaching a `default` session leaves the
+machine the first time that conversation compacts, with nothing in the transcript to show
+it. Those pins have a real reason and are not being removed. The answer is that content
+does not go there — which is why the reference mechanism is a mechanism and the rest is a
+skill both profiles are now required to read.
