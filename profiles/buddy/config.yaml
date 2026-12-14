@@ -128,6 +128,18 @@ terminal:
   docker_mount_cwd_to_workspace: false
   docker_persist_across_processes: true
 
+# Registering the platform is not the same as starting it, and this is the key that was
+# missing. `plugins.enabled` loads the plugin and the plugin calls `register_platform`, but
+# the gateway only builds an adapter for a platform whose config says so:
+# `connected = [p for p, c in self.platforms.items() if c.enabled and ...]`
+# (gateway/config.py:782). Without this block the robot's socket is never opened and nothing
+# reports it -- the plugin loads cleanly, the tools are all there, and there is no listener.
+# buddy's own repo carries the same two lines (hermes/config.yaml:178) for the same reason.
+gateway:
+  platforms:
+    buddy:
+      enabled: true
+
 # ── the voice loop, which is now Hermes' and not a bridge's ───────────────────────────────
 # Inbound: the adapter marks a clip MessageType.VOICE, which is the one type Hermes
 # transcribes deterministically on the way in (run_inbound_transcription.py:208). There is no

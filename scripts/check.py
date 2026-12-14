@@ -989,7 +989,19 @@ def check_private_profiles() -> None:
                 ok(f"{profile_id}: {list(PROFILE_TOOLS[profile_id])} reach the session "
                    f"({len(have)} tools)")
 
-        # 8. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
+        # 8. A registered platform is not a started one. The gateway builds an adapter only
+        #    for a platform its config enables (gateway/config.py:782), so a profile whose
+        #    plugin registers one must say so here too -- otherwise the plugin loads, every
+        #    tool resolves, and no socket is ever opened for the device.
+        if profile_id == "buddy":
+            platforms = ((config.get("gateway") or {}).get("platforms") or {})
+            if (platforms.get("buddy") or {}).get("enabled") is True:
+                ok(f"{profile_id}: the robot's platform is enabled, not just registered")
+            else:
+                fail(f"{profile_id}: platform `buddy` is registered but not enabled -- "
+                     "the gateway will never open a listener for the device")
+
+        # 9. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
         #    are unaffected; the container writes an extract to a mounted path and needs
         #    nothing from the network to do it. Without this, `curl` from terminal() is an
         #    egress path no credential check and no disabled toolset would catch. Verified
@@ -1000,7 +1012,7 @@ def check_private_profiles() -> None:
             fail(f"{profile_id}: terminal.docker_network is not false -- curl from "
                  "terminal() leaves the machine")
 
-        # 9. No children. A child inherits the parent's toolsets and the blocked-tool set
+        # 10. No children. A child inherits the parent's toolsets and the blocked-tool set
         #    is a hardcoded frozenset, so the tool cannot be withheld from one.
         if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
             ok(f"{profile_id}: delegation off, so no child can carry the text out")
