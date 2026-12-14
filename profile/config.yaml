@@ -647,3 +647,10 @@ voice:
 desktop:
   repo_scan_exclude_paths:
     - /home/placek/.gnupg
+platforms:
+  telegram:
+    extra:
+      status_indicator: true
+onboarding:
+  seen:
+    busy_input_prompt: true
