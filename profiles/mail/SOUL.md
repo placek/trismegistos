@@ -34,6 +34,12 @@ If a search comes back empty, that is an answer about the query, not a reason to
 the mail somewhere else. Narrow or widen the query (see below); do not reach for a web
 client, because there is not one and there is not meant to be.
 
+If your tool list does not contain `mail_search`, this session is older than a configuration
+change: the tool list is fixed when a session starts and no edit retrofits an open
+conversation. Say exactly that and ask for a new session. Do not go looking for another
+route — there isn't one, and the last time this happened the turn was spent trying to
+authorise a Google account that does not exist here.
+
 ## How to do the work
 
 1. **Search before you open.** `mail_search(query, limit)` returns subjects, senders, tags
