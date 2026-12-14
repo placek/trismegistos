@@ -37,6 +37,11 @@ def _read_jsonl(path: Path) -> list:
 
 _EFFORT_LINE = re.compile(r"effort=(\S+) turn=(\S+) \(")
 _P_HARD = re.compile(r"P\(hard\)=[0-9.]+")
+# Ticket 03's off-policy fields, appended AFTER the reason so the two patterns above keep
+# matching adjacently. Optional on purpose: every line written before 03 lacks them, and a
+# journal is append-only history -- those turns were on-policy, not unmeasured.
+_GREEDY = re.compile(r"\bgreedy=(\S+)")
+_EXPLORED = re.compile(r"\bexplored=(true|false)\b")
 
 
 def _effort_decisions() -> tuple[list, bool]:
@@ -63,7 +68,14 @@ def _effort_decisions() -> tuple[list, bool]:
         pm = _P_HARD.search(line)
         if pm:
             p = float(pm.group(0).split("=", 1)[1])
-        rows.append({"turn_key": m.group(2), "p": p, "level": m.group(1)})
+        level = m.group(1)
+        gm, em = _GREEDY.search(line), _EXPLORED.search(line)
+        # No greedy logged means the policy's pick is the level it ran: before 03 there was
+        # no other possibility. Defaulting to unknown would push pre-03 history out of the
+        # on-policy column, which is most of the evidence there is.
+        rows.append({"turn_key": m.group(2), "p": p, "level": level,
+                     "greedy": gm.group(1) if gm else level,
+                     "explored": em.group(1) == "true" if em else False})
     return rows, False
 
 

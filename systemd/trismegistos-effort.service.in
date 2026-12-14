@@ -14,6 +14,11 @@ WorkingDirectory=@REPO@
 # auto: Laya judges each turn and picks medium or xhigh. Override to a fixed
 # level with `systemctl --user edit trismegistos-effort` to A/B by hand.
 Environment=EFFORT=auto
+# Off-policy exploration (ledger ticket 03). 0 = off, and off is the default for a
+# reason: an explored turn runs REAL work at the non-greedy effort, so a hard task
+# can fail because of the experiment. Raise it deliberately, keep it small, and read
+# the off-policy column in `make report` -- never the on-policy rate -- to judge it.
+Environment=EFFORT_EXPLORE=@EFFORT_EXPLORE@
 # The two Laya thresholds, written out rather than left to laya_judge.py's defaults: both
 # are guesses until the logs say otherwise, and a guess you cannot see is one you will not
 # revisit. HARD_THRESHOLD picks medium or xhigh per turn; BEYOND_THRESHOLD advises on
