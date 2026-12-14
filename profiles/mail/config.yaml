@@ -112,6 +112,19 @@ platform_toolsets:
     - coding
     - kanban
 
+# The switch that stops Hermes seeding its own plugin selection into this file. It matters
+# here for a reason that is not about plugins at all: the seeding WRITES config.yaml, and
+# config.yaml is a symlink into the repo -- so the write replaces it with a regular copy and
+# the profile silently detaches. Measured on `buddy`, which came up with
+# hermes-mobile-app-connector, qqbot and weixin in plugins.enabled and a 4191-byte file
+# where a link had been.
+#
+# `fetch_policy()` is consulted before anything is fetched *or* recorded, so one switch
+# stops both. The default profile has carried this since the same thing happened there;
+# this is that fix finally reaching the named profiles.
+security:
+  allow_lazy_installs: false
+
 plugins:
   enabled:
     - private/mail

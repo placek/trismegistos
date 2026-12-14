@@ -102,6 +102,11 @@ EFFORT_VENV := effort/.venv
 # names a level is xhigh -- the most expensive, not the least. A second unit fails loudly
 # instead, and costs nothing, because a fixed-effort shim needs no venv at all.
 EFFORT_LOW_PORT ?= 8091
+# And one below it. `low` is not the floor: the template reads enable_thinking out of the
+# same chat_template_kwargs, and measured against the live model, low leaves 155 chars of
+# reasoning and 52 completion tokens where no-think leaves 0 and 13. A profile that speaks
+# its answers aloud pays the difference in latency.
+EFFORT_NONE_PORT ?= 8092
 # Off-policy exploration, baked into the effort unit (ledger ticket 03). 0 = off, which
 # is the default because an explored turn runs REAL work at the non-greedy effort: a hard
 # task can fail because of the experiment rather than the model. `make install
@@ -181,19 +186,36 @@ PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
 # orchestrator and is not in this list. Hermes stores them under <home>/profiles/<id>/ and
 # each one IS a HERMES_HOME -- proved rather than assumed: get_hermes_home() pointed at a
 # profile dir returns it, and its plugins/ is that profile's own.
-PROFILE_IDS   := heavy mail calendar
-# The profiles that read the operator's own data. Their wrapper unsets remote credentials
-# and `make check` fails if a remote key reappears in their .env.
-LOCAL_ONLY_IDS := mail calendar
+PROFILE_IDS   := heavy mail calendar buddy
+# The profiles that must never reach a remote model. Their wrapper unsets remote
+# credentials and `make check` fails if a remote key reappears in their .env. `buddy` is
+# here with the other two: it hears whatever is said at the desk, and compaction ships a
+# whole conversation to whatever auxiliary.compression names.
+LOCAL_ONLY_IDS := mail calendar buddy
+# The subset that reads a STORE of the operator's data and therefore needs the handling
+# rules. Separate from the list above because the two questions are different: buddy takes
+# no credentials AND needs no skills -- it has no `skills` toolset to surface them with,
+# since every toolset is prompt weight on a profile whose budget is latency.
+PRIVATE_SKILL_IDS := mail calendar
 # Which plugin each local-only profile gets. One plugin, not the namespace: linking
 # plugins/private wholesale would put BOTH manifests in BOTH profiles.
 PROFILE_PLUGIN_mail     := private/mail
 PROFILE_PLUGIN_calendar := private/agenda
 # Which kanban board each profile works. `default` is the code board the orchestrator and
 # heavy share; `personal` is mail + calendar and is a separate SQLite file.
+# buddy's personality is buddy's, not a fork of it. One file, in the project it belongs to:
+# a copy here would be a second Polish voice to keep in step, and the two would drift on the
+# first correction. `make check` fails if the path stops resolving, so a moved repo is loud
+# rather than a profile with no personality.
+#
+# NOTE: that file describes a body -- a display, two servos, a speaker. True when this
+# profile serves the robot through buddy's bridge; not true in a bare TUI session. If this
+# is ever used as a desk companion rather than the robot's brain, that is the line to change.
+PROFILE_SOUL_buddy := /srv/data/projects/placek/buddy/hermes/SOUL.md
 PROFILE_BOARD_heavy     := default
 PROFILE_BOARD_mail      := personal
 PROFILE_BOARD_calendar  := personal
+PROFILE_BOARD_buddy     := personal
 # The skills a local-only profile may see. Not "all of them minus the irrelevant": these
 # three and nothing else, because a profile that reads the operator's mail should not be
 # carrying instructions about shipping branches. `private-data` is the one that exists for
@@ -209,8 +231,14 @@ PRIVATE_SKILLS := private-data scratch verify
 PRIVATE_ROOT  ?= $(STATE)/private
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
+# The fixed-effort shims, as `name:level:port`. One unit each from one template: a wrong
+# mapping inside a single shim would route a profile to the default policy silently, and
+# the default when nothing names a level is xhigh -- the most expensive, not the least.
+FIXED_SHIMS   := low:low:$(EFFORT_LOW_PORT) none:none:$(EFFORT_NONE_PORT)
+FIXED_UNITS   := $(foreach s,$(FIXED_SHIMS),$(UNIT_DIR)/trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 EFFORT_LOW_UNIT := $(UNIT_DIR)/trismegistos-effort-low.service
-UNITS         := trismegistos-llama.service trismegistos-effort.service trismegistos-effort-low.service
+UNITS         := trismegistos-llama.service trismegistos-effort.service \
+                 $(foreach s,$(FIXED_SHIMS),trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 WRAPPER       := $(BIN_DIR)/trismegistos
 MENU          := $(MENU_DIR)/trismegistos.desktop
 
@@ -522,9 +550,10 @@ profiles: $(WRAPPER)
 	        exit 1; \
 	    fi; \
 	    ln -sfn $(REPO)/profiles/$$id/config.yaml "$$home/config.yaml"; \
-	    if [ -f $(REPO)/profiles/$$id/SOUL.md ]; then \
-	        ln -sfn $(REPO)/profiles/$$id/SOUL.md "$$home/SOUL.md"; \
-	    fi; \
+	    soul=$(REPO)/profiles/$$id/SOUL.md; \
+	    [ "$$id" = buddy ] && soul='$(PROFILE_SOUL_buddy)'; \
+	    if [ -f "$$soul" ]; then ln -sfn "$$soul" "$$home/SOUL.md"; \
+	    else echo "  WARNING: no SOUL.md for $$id at $$soul" >&2; fi; \
 	    mkdir -p "$$home/plugins"; \
 	    touch "$$home/.no-bundled-skills"; \
 	    plugin=''; \
@@ -537,7 +566,9 @@ profiles: $(WRAPPER)
 	    case " $(LOCAL_ONLY_IDS) " in \
 	        *" $$id "*) \
 	            $(MAKE) --no-print-directory profile-strip-credentials PROFILE_HOME="$$home"; \
-	            $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home"; \
+	            case " $(PRIVATE_SKILL_IDS) " in \
+	                *" $$id "*) $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home";; \
+	            esac; \
 	            mkdir -p $(PRIVATE_ROOT); chmod 700 $(PRIVATE_ROOT); \
 	            sed -e '/@LOCAL_ONLY_BEGIN@/d' -e '/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
 	        *) sed -e '/@LOCAL_ONLY_BEGIN@/,/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
@@ -546,6 +577,7 @@ profiles: $(WRAPPER)
 	    [ "$$id" = heavy ] && board='$(PROFILE_BOARD_heavy)'; \
 	    [ "$$id" = mail ] && board='$(PROFILE_BOARD_mail)'; \
 	    [ "$$id" = calendar ] && board='$(PROFILE_BOARD_calendar)'; \
+	    [ "$$id" = buddy ] && board='$(PROFILE_BOARD_buddy)'; \
 	    sed -i -e 's|@KANBAN_BOARD@|'"$$board"'|g' $(BIN_DIR)/$$id.tmp; \
 	    sed -i -e 's|@HERMES_HOME@|'"$$home"'|g' -e 's|@PREFIX@|$(PREFIX)|g' \
 	           -e 's|@PROJECTS@|$(PROJECTS)|g' -e 's|@PROFILE@|'"$$id"'|g' $(BIN_DIR)/$$id.tmp; \
@@ -718,17 +750,30 @@ $(MODELS)/$(QWEN_PLAIN):
 	hf download $(QWEN_REPO) $(QWEN_PLAIN) --local-dir $(MODELS)
 
 # The effort shim: its unit, and the venv Laya needs.
-effort: $(EFFORT_UNIT) $(EFFORT_LOW_UNIT) $(EFFORT_STAMP)
+effort: $(EFFORT_UNIT) $(FIXED_UNITS) $(EFFORT_STAMP)
 
 # No TRISMEGISTOS_WHEEL_LIBS guard and no venv dependency, unlike the unit above: a fixed
 # EFFORT never builds the judge, so this one runs on the system python and keeps working
 # when effort/.venv is blown away.
-$(EFFORT_LOW_UNIT): systemd/trismegistos-effort-low.service.in effort/server.py Makefile | $(UNIT_DIR)
-	sed -e 's|@REPO@|$(REPO)|g' -e 's|@EFFORT_LOW_PORT@|$(EFFORT_LOW_PORT)|g' \
-	    -e 's|@PORT@|$(PORT)|g' -e 's|@PYTHON3@|$(shell command -v python3)|g' $< > $@
-	@if systemctl --user is-active --quiet trismegistos-effort-low; then \
-	    echo "low-effort unit changed: restarting trismegistos-effort-low"; \
-	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort-low; fi
+# One unit per fixed-effort shim, from one template. No TRISMEGISTOS_WHEEL_LIBS guard and
+# no venv dependency, unlike the Laya unit above: a fixed EFFORT never builds the judge, so
+# these run on the system python and keep working when effort/.venv is blown away.
+# Measured on bare python3 before being made units.
+$(UNIT_DIR)/trismegistos-effort-%.service: systemd/trismegistos-effort-fixed.service.in effort/server.py Makefile | $(UNIT_DIR)
+	@spec=$$(for s in $(FIXED_SHIMS); do \
+	    case "$$s" in $*:*) echo "$$s";; esac; done); \
+	test -n "$$spec" || { echo "no FIXED_SHIMS entry named '$*'" >&2; exit 2; }; \
+	level=$$(echo "$$spec" | cut -d: -f2); port=$$(echo "$$spec" | cut -d: -f3); \
+	users=$$(case "$*" in low) echo "the mail and calendar profiles";; \
+	                      none) echo "the buddy profile -- answers are spoken aloud";; \
+	                      *) echo "fixed-effort profiles";; esac); \
+	sed -e 's|@REPO@|$(REPO)|g' -e "s|@EFFORT@|$$level|g" -e "s|@EFFORT_LOW_PORT@|$$port|g" \
+	    -e "s|@USERS@|$$users|g" -e 's|@PORT@|$(PORT)|g' \
+	    -e 's|@PYTHON3@|$(shell command -v python3)|g' $< > $@
+	@if systemctl --user is-active --quiet trismegistos-effort-$*; then \
+	    echo "effort-$* unit changed: restarting"; \
+	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort-$*; fi
+
 
 $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/laya_judge.py Makefile | $(UNIT_DIR)
 	@test -n "$${TRISMEGISTOS_WHEEL_LIBS:-}" || { \

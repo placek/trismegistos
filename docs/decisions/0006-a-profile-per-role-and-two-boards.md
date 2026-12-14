@@ -53,6 +53,7 @@ already a unit of both identity and isolation, which is what the restriction nee
 | `heavy` | `claude-sonnet-5` (Anthropic) | `default` | none | on |
 | `mail` | local orchestrator | `personal` | `private/mail` | **off** |
 | `calendar` | local orchestrator | `personal` | `private/agenda` | **off** |
+| `buddy` | local orchestrator, **no-think** | `personal` | none | **off** |
 
 **The restriction is enforced by four facts about the install**, in descending order of how
 hard they are to undo:
@@ -255,3 +256,66 @@ was itself wrong, modelling an absent `platform_toolsets.cli` as "unrestricted" 
 models it as `hermes-cli`; it passed with 66 tools while a real session had none of them.
 Each of these was found by mutating the check and watching it fail, which is the only
 evidence a green check is worth anything.
+
+## Third amendment: buddy, and what it taught about latency
+
+A fifth profile, for talking out loud: short spoken answers, no thinking, three toolsets.
+It exists because `placek/buddy` already runs a Hermes of its own, pinned at **0.19.0** from
+PyPI, and that repo had worked out two things this one had not.
+
+**`low` is not the floor.** buddy's `llm-proxy` measured what the template does with each
+key, and this host reproduced it: `reasoning_effort: low` leaves 155 characters of
+reasoning and 52 completion tokens, `enable_thinking: false` leaves 0 and 13. Both reach
+the model through `chat_template_kwargs`, so the shim is where the choice belongs — it
+gained `EFFORT=none`, which injects `enable_thinking: false` instead of a level and is
+deliberately not in `LEVELS` (it is a different key, and the Laya judge has no opinion
+about it). End to end on the same prompt: **6.01s through the Laya shim, 2.42s through
+this one.**
+
+**Tool schemas are the bigger lever, and it is not close.** buddy measured them with the
+model's own tokeniser on a captured request: 10,918 of 14,882 prompt tokens were tool
+schemas — 73%, against 3,550 for the personality and all the scaffolding — and each toolset
+costs about a second of silence whenever the prompt cache has been evicted. They dropped
+five toolsets on that basis for roughly 7.3s a turn. So this profile carries three
+(`terminal`, `memory`, `clarify`) and resolves to four tools, where the extraction profiles
+resolve to 28. No `kanban` and no `coding`: it talks to somebody standing in front of it,
+it has no cards, and `coding` is a composite that would drag the browser back in.
+
+**Its personality is buddy's file, not a copy of it.** `profiles/buddy/SOUL.md` is a link to
+`placek/buddy/hermes/SOUL.md`, declared as a host path in the Makefile beside the others. A
+copy would be a second Polish voice to keep in step and the two would diverge on the first
+correction. The caveat is written where the link is: that file describes a body — a display,
+two servos, a speaker — which is true when this profile serves the robot through buddy's
+bridge and false in a bare TUI session.
+
+### The detach, which this is the third profile to hit
+
+`buddy` came up with `hermes-mobile-app-connector`, `qqbot` and `weixin` in
+`plugins.enabled` and a 4191-byte regular file where a symlink into this repo had been.
+Hermes installs every catalog entry marked `default: true` into a fresh home and records the
+set in `config.yaml`; that write replaces the link and the profile silently detaches, after
+which every rule in `make check` is reading a stale snapshot.
+
+The repo already had the fix — `security.allow_lazy_installs: false`, because
+`fetch_policy()` is consulted before anything is fetched *or* recorded — and had written
+the whole story down under the default profile's `security:` block, where it cost an
+afternoon the first time. The named profiles simply never got it. They have it now, and
+`make check` fails on a detached config rather than quietly trusting one.
+
+### On whether Hermes should own the voice
+
+buddy's README says no, and gives a reason worth taking seriously: *"hermes can transcribe
+and speak through its own toolsets, but then every reply would depend on the model
+remembering to call a tool — and a robot that sometimes forgets to open its mouth is
+broken."*
+
+**That premise is stale at the version this repo pins.** `gateway/platforms/base_auto_tts.py`
+is "post-handler auto-TTS synthesis… runs after the message handler returned" — deterministic
+code on the reply path, not a tool the model elects to call. On 0.19.0 the objection held; it
+does not describe `32db22f`.
+
+What it does *not* settle is the bridge. buddy's bridge is not a TTS wrapper: it owns the
+command queue the ESP32 polls, the guarantee that a reply is heard, and the face and neck
+driven by where the robot is in a conversation. Auto-TTS replaces the synthesis step and
+none of the rest. So the honest position is narrow: the reason buddy gives for keeping
+speech out of Hermes no longer applies, and the reason for keeping the *bridge* does.

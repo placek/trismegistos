@@ -738,7 +738,14 @@ def check_approval_context() -> None:
 # The profiles that read the operator's own data, and the plugin each one is allowed. Must
 # agree with LOCAL_ONLY_IDS / PROFILE_PLUGIN_* in the Makefile (tests/test_stack.py checks
 # that the repo side agrees; this function checks the INSTALL against it).
-LOCAL_ONLY_PROFILES = {"mail": "private/mail", "calendar": "private/agenda"}
+# profile id -> the private plugin it is allowed (None = none of its own). `buddy` is here
+# because it must not reach a remote model either -- it hears whatever is said at the desk,
+# and compaction ships a whole conversation to whatever auxiliary.compression names.
+LOCAL_ONLY_PROFILES = {"mail": "private/mail", "calendar": "private/agenda", "buddy": None}
+# The profiles that read a STORE of the operator's data and therefore carry the handling
+# skills. buddy does not: it has no `skills` toolset to surface them with, because every
+# toolset is prompt weight on a profile whose budget is latency.
+PRIVATE_SKILL_PROFILES = ("mail", "calendar")
 # Keys that would let a local-only profile reach a remote model. Emptied by
 # `make profile-strip-credentials`; present-and-set means the restriction is off.
 REMOTE_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY")
@@ -824,7 +831,8 @@ def _session_tools(profile_home: Path) -> dict | None:
 # The tools each local-only profile exists to provide. A profile whose session does not
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
-PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",)}
+PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",),
+                 "buddy": ()}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking
@@ -866,10 +874,27 @@ def check_private_profiles() -> None:
         #    of the plugin would put both manifests in both profiles.
         installed = {f"private/{p.name}" for p in (profile_home / "plugins" / "private").iterdir()
                      if p.is_dir() or p.is_symlink()} if (profile_home / "plugins" / "private").is_dir() else set()
-        if installed == {plugin}:
-            ok(f"{profile_id}: {plugin} and nothing else")
+        expected = {plugin} if plugin else set()
+        if installed == expected:
+            ok(f"{profile_id}: {plugin or 'no private plugin'} and nothing else")
         else:
-            fail(f"{profile_id}: expected only {plugin}, found {sorted(installed) or 'nothing'}")
+            fail(f"{profile_id}: expected {sorted(expected) or 'nothing'}, "
+                 f"found {sorted(installed) or 'nothing'}")
+
+        # The config must still be THIS repo's file. Hermes writes config.yaml when it
+        # seeds its default plugins, and the write replaces a symlink with a regular copy
+        # -- the profile detaches and every rule below starts checking a stale snapshot.
+        # Measured on `buddy`: three bundled plugins in plugins.enabled and a 4191-byte
+        # file where a link had been. `security.allow_lazy_installs: false` is what stops
+        # it; this is what notices if that ever stops working.
+        config_link = profile_home / "config.yaml"
+        if not config_link.is_symlink():
+            fail(f"{profile_id}: config.yaml is DETACHED (a real file, not this repo's) "
+                 "-- run `make profiles`")
+        elif "trismegistos/profiles" not in str(config_link.resolve()):
+            fail(f"{profile_id}: config.yaml points outside this repo: {config_link.resolve()}")
+        else:
+            ok(f"{profile_id}: config.yaml is this repo's file")
 
         # 3. No remote credential. `hermes profile create` copies these out of the parent
         #    home, so this regresses whenever a profile is recreated rather than drifting
@@ -918,7 +943,9 @@ def check_private_profiles() -> None:
         # not skills and `make profiles` deliberately leaves them alone.
         skills = sorted(p.name for p in skills_root.iterdir()
                         if not p.name.startswith(".")) if skills_root.is_dir() else []
-        if "private-data" not in skills:
+        if profile_id not in PRIVATE_SKILL_PROFILES:
+            ok(f"{profile_id}: no skills of its own, by design")
+        elif "private-data" not in skills:
             fail(f"{profile_id}: the private-data skill is not installed (skills: {skills or 'none'})")
         elif len(skills) > 5:
             fail(f"{profile_id}: {len(skills)} skills installed, expected a hand-picked few: {skills}")

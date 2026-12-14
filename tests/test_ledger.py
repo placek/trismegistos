@@ -500,3 +500,31 @@ def test_report_driver_parses_the_shim_journal(tmp_path, monkeypatch, capsys):
     assert "effort decisions unavailable" not in out
     assert "100.0%" in out                           # the pass in the above-threshold bucket
     assert "unjoined outcome rows: 0" in out         # turn_key t1 joined both sides
+
+
+# -- no-think: the floor below `low`, for a profile that answers out loud -------------
+
+def test_no_think_mode_disables_thinking_instead_of_setting_a_level():
+    """`low` is not the floor. Qwen3.8's template reads two keys out of
+    chat_template_kwargs, and measured on this host against the live model:
+
+        reasoning_effort=low    -> 155 chars of reasoning, 52 completion tokens
+        enable_thinking=false   ->   0 chars,              24 completion tokens
+
+    Both reach the model the same way, so the shim is where the choice belongs. A profile
+    whose answers are spoken aloud pays for every thinking token in latency, and buddy's
+    llm-proxy reached this conclusion first with the same numbers.
+    """
+    assert shim.template_kwargs("none") == {"enable_thinking": False}
+    # And it must not ALSO send a level: the template would then think at that level.
+    assert "reasoning_effort" not in shim.template_kwargs("none")
+    for level in shim.LEVELS:
+        assert shim.template_kwargs(level) == {"reasoning_effort": level}
+
+
+def test_no_think_is_an_accepted_fixed_mode_but_never_an_explored_one():
+    """Accepted as a human-set mode, excluded from the flip for the reason `low` is: the
+    greedy policy never picks it, so flipping into it would compare against a level nothing
+    would have chosen."""
+    assert "none" in shim.MODES
+    assert "none" not in shim.EXPLORE_PAIR

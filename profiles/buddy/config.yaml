@@ -1,0 +1,112 @@
+# The `buddy` profile: a voice companion. Short answers, spoken, fast.
+#
+# Latency is the whole specification here, and the two levers are not the obvious one.
+#
+#   1. TOOL SCHEMAS, which buddy measured with the model's own tokeniser on a captured
+#      request: 10,918 of 14,882 prompt tokens were tool schemas -- 73% -- against 3,550
+#      for the personality and the scaffolding. At the router's prefill rate each toolset
+#      costs about a second of silence whenever the prompt cache has been evicted. buddy
+#      dropped five on that basis (cronjob alone was 1,902 tokens) for ~7.3s a turn.
+#      That is why the list below is three entries and not fifteen.
+#   2. THINKING, which is the smaller lever and still worth taking: measured on this host,
+#      `reasoning_effort: low` leaves 155 characters of reasoning and 52 completion tokens
+#      where `enable_thinking: false` leaves 0 and 13.
+#
+# Nothing here is on the kanban. This profile talks to a person standing in front of it;
+# it is not a worker and has no cards, which is also why it has no `kanban` toolset to pay
+# for. See docs/decisions/0006 for the profiles that do.
+
+# The NO-THINK shim on 8092, not the `low` one on 8091 and not Laya's on 8090. All three
+# are the same effort/server.py; this one injects `enable_thinking: false` rather than a
+# level, because the template reads both keys out of chat_template_kwargs and only one of
+# them is the floor. Pointing straight at llama.cpp would be the worst of the four options:
+# with nothing injected the template defaults to xhigh.
+model:
+  default: orchestrator
+  provider: llama-router
+  base_url: http://127.0.0.1:8092/v1
+  context_length: 131072
+
+custom_providers:
+  - name: llama-router
+    base_url: http://127.0.0.1:8092/v1
+    model: orchestrator
+    models:
+      orchestrator: {}
+    models_discovered: true
+
+agent:
+  # Not `focus`: the coding brief is a coding brief, and this profile is not writing code.
+  # It also must not collapse the toolset to `coding`, which is a composite that would drag
+  # in browser, web and connections -- the opposite of a short prompt.
+  coding_context: auto
+  disabled_toolsets:
+    - delegation
+    # The same egress list the mail and calendar profiles carry, for the same reason plus
+    # one: every one of these is also prompt weight on a profile whose budget is latency.
+    - browser
+    - web
+    - connections
+    - code_execution
+    - vision
+
+# Three toolsets, and each one earns its place out loud:
+#   terminal  -- "what time is it" is answered by running `date`, which is what Hermes' own
+#                prompt tells the agent to do rather than guess.
+#   memory    -- a companion that forgets everything between turns is a search box.
+#   clarify   -- somebody is standing there and can answer a question.
+# Everything else was left out on the token argument above, not on principle. If one is
+# added back, say in the commit what it bought and what it cost in prefill.
+platform_toolsets:
+  cli:
+    - terminal
+    - memory
+    - clarify
+
+# No pins: `auto` means the main model, and the main model is local. This profile hears
+# personal things -- what is on somebody's mind at the desk -- so the same rule the mail
+# and calendar profiles follow applies, and for the same reason: compaction ships the whole
+# conversation to whatever this names.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    provider: auto
+    model: ""
+
+# The switch that stops Hermes seeding its own plugin selection into this file. It matters
+# here for a reason that is not about plugins at all: the seeding WRITES config.yaml, and
+# config.yaml is a symlink into the repo -- so the write replaces it with a regular copy and
+# the profile silently detaches. Measured on `buddy`, which came up with
+# hermes-mobile-app-connector, qqbot and weixin in plugins.enabled and a 4191-byte file
+# where a link had been.
+#
+# `fetch_policy()` is consulted before anything is fetched *or* recorded, so one switch
+# stops both. The default profile has carried this since the same thing happened there;
+# this is that fix finally reaching the named profiles.
+security:
+  allow_lazy_installs: false
+
+plugins:
+  enabled: []
+  disabled: []
+
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+  docker_env:
+    HOME: /home/pn
+    TZ: Europe/Warsaw
+  # Air-gapped, like the other local-only profiles: `curl` from terminal() is an egress
+  # path no credential check would catch, and a profile that answers "która godzina" has
+  # nothing to fetch.
+  docker_network: false
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+
+timezone: Europe/Warsaw
