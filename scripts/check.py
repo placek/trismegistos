@@ -825,6 +825,13 @@ def _session_tools(profile_home: Path) -> dict | None:
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
 PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",)}
+# Tools that can put data somewhere the operator did not choose. Having no remote
+# credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
+# itself, which is a different hole and was a real one: the calendar profile went looking
+# for Google Calendar through `manage_connections` and a browser rather than calling
+# calendar_agenda, because `coding` is a composite that expands to include both.
+EGRESS_MARKERS = ("browser_", "web_search", "web_extract", "manage_connections",
+                  "vision_analyze", "code_execution")
 
 
 def check_private_profiles() -> None:
@@ -935,11 +942,28 @@ def check_private_profiles() -> None:
                      f"(toolsets {session['toolsets']}) -- set platform_toolsets.cli")
             elif "terminal" not in have:
                 fail(f"{profile_id}: no terminal() in the session (toolsets {session['toolsets']})")
+            elif [tool for tool in sorted(have)
+                  if any(tool.startswith(m) or tool == m for m in EGRESS_MARKERS)]:
+                leaked = [tool for tool in sorted(have)
+                          if any(tool.startswith(m) or tool == m for m in EGRESS_MARKERS)]
+                fail(f"{profile_id}: {leaked} in the session -- add the toolset to "
+                     "agent.disabled_toolsets (naming it strips it out of the composite)")
             else:
                 ok(f"{profile_id}: {list(PROFILE_TOOLS[profile_id])} reach the session "
                    f"({len(have)} tools)")
 
-        # 8. No children. A child inherits the parent's toolsets and the blocked-tool set
+        # 8. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
+        #    are unaffected; the container writes an extract to a mounted path and needs
+        #    nothing from the network to do it. Without this, `curl` from terminal() is an
+        #    egress path no credential check and no disabled toolset would catch. Verified
+        #    through the real backend: NO-DNS, EGRESS=000.
+        if (config.get("terminal") or {}).get("docker_network") is False:
+            ok(f"{profile_id}: the container is air-gapped (--network=none)")
+        else:
+            fail(f"{profile_id}: terminal.docker_network is not false -- curl from "
+                 "terminal() leaves the machine")
+
+        # 9. No children. A child inherits the parent's toolsets and the blocked-tool set
         #    is a hardcoded frozenset, so the tool cannot be withheld from one.
         if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
             ok(f"{profile_id}: delegation off, so no child can carry the text out")

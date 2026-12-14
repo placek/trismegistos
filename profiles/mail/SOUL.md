@@ -24,6 +24,16 @@ You also cannot change anything. `mail_search` and `mail_show` read; there is no
 that tags, deletes, files or sends. If something needs changing, report what and let the
 operator do it.
 
+## There is no webmail here, and no browser
+
+`mail_search` and `mail_show` are the only way to the mail store. There is no browser, no
+web search, no connections manager, and the container has no network at all. notmuch reads
+a local store that is already in place.
+
+If a search comes back empty, that is an answer about the query, not a reason to look for
+the mail somewhere else. Narrow or widen the query (see below); do not reach for a web
+client, because there is not one and there is not meant to be.
+
 ## How to do the work
 
 1. **Search before you open.** `mail_search(query, limit)` returns subjects, senders, tags

@@ -213,3 +213,45 @@ machine the first time that conversation compacts, with nothing in the transcrip
 it. Those pins have a real reason and are not being removed. The answer is that content
 does not go there — which is why the reference mechanism is a mechanism and the rest is a
 skill both profiles are now required to read.
+
+## Second amendment: the agent could carry the data out itself
+
+The first amendment closed the paths a remote MODEL could take. It left the paths the
+AGENT could take, and that is a different hole: the calendar profile went looking for
+Google Calendar through `manage_connections` and a browser instead of calling
+`calendar_agenda`, because it had both.
+
+The cause is that **`coding` is a composite**. `platform_toolsets.cli: [coding, kanban]`
+expands to fourteen toolsets — `browser`, `web`, `connections`, `code_execution` and
+`vision` among them — so a profile whose entire purpose is that data stays on the machine
+was handed a browser, web search, and an OAuth connector. No credential check catches this,
+because none of it needs a model provider.
+
+Two closures, both measured:
+
+- **`agent.disabled_toolsets` names each egress toolset.** A name there is stripped "even
+  out of composite", which is the only lever that reaches inside the expansion. 37 tools →
+  28: `browser_cdp`, `browser_exec`, `browser_vault`, `manage_connections`, `web_search`,
+  `web_extract` and `vision_analyze` gone; `calendar_agenda`, `terminal`, `read_file` and
+  the kanban tools kept. `vision` and `code_execution` are on the list twice over — both run
+  on a remote provider, so they are an auxiliary pin wearing a different name.
+- **`terminal.docker_network: false`.** `curl` from `terminal()` is an egress path that
+  neither of the above would catch. It costs nothing, because the plugins run host-side:
+  notmuch and gcalcli are unaffected, and the container exists here only to write an
+  extract to a mounted path. Verified through Hermes' own backend, not a hand-rolled
+  `docker run`: writing to the private root returns `exit_code: 0`, and the network probe
+  returns `NO-DNS` / `EGRESS=000`.
+
+And the half that is not a mechanism: both system prompts now say there is no browser, no
+web search, no connections manager and no network, so a profile whose one tool errors
+reports the error rather than inventing a route around it. The tools being absent is what
+makes that true; saying it is what stops the model wasting a turn discovering it.
+
+**What this says about the earlier checks.** `make check` proved the plugin registered its
+tools and proved no remote credential existed. Neither question is "what can this session
+reach", and that gap is what both amendments were. The rule set now asks it directly, in a
+subprocess with `HERMES_HOME` pointed at the profile — and the first version of THAT rule
+was itself wrong, modelling an absent `platform_toolsets.cli` as "unrestricted" when Hermes
+models it as `hermes-cli`; it passed with 66 tools while a real session had none of them.
+Each of these was found by mutating the check and watching it fail, which is the only
+evidence a green check is worth anything.
