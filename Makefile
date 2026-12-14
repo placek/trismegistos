@@ -29,6 +29,7 @@
 #|   make enable          start both services now and at login
 #|   make restart         the router and the shim, after `install` regenerated a unit
 #|   make reset           reload Hermes itself: relink the profile, restart the gateway
+#|                        (refuses while a session is mid-turn; FORCE=1 interrupts them)
 #|   make env-sync        add variables new in profile/env.example to the profile's .env
 #|   make test            consistency rules and unit tests; needs no Hermes
 #|   make check-offline   `check` without the router or the shim running
@@ -333,8 +334,12 @@ restart:
 #
 # NOT the router or the shim: those read llama/presets.ini at start and are $(UNITS), so
 # a preset change wants `make restart` instead. `make check` proves the pair agree.
+# reload is never worth interrupting work the agent is doing. It surfaces as a failed
+# make target naming the live sessions, which is the honest outcome -- ignoring it would
+# `ensure` against a gateway that never stopped and report a reload that did not happen.
+# `make reset FORCE=1` interrupts them deliberately; that is the operator's call.
 reset: profile
-	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway stop
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway stop $(if $(FORCE),--yes,)
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway ensure
 	@echo "hermes reloaded: config.yaml -> $$(readlink -f $(HERMES_HOME)/config.yaml)"
 

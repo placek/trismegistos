@@ -83,6 +83,13 @@ terminal:
     HOME: /home/pn
     GNUPGHOME: /home/pn/.gnupg
     SSH_AUTH_SOCK: /home/pn/.gnupg/S.gpg-agent.ssh
+    # The container is UTC without this and the host is CET, so `date` came back an hour
+    # off -- the same instant, the wrong wall clock, with nothing to notice it by. That
+    # matters because Hermes' own system prompt tells the agent to answer "what time is
+    # it?" by running `date` rather than guessing, so the one sanctioned path was the
+    # wrong one. Must match `timezone:` further down, which the agent's cron side reads;
+    # the image carries tzdata, so the name resolves rather than silently falling back.
+    TZ: Europe/Warsaw
 
   # The host's network namespace, so `localhost:8700` inside the container is the service
   # the operator started outside it -- a project's own config says localhost and should not
