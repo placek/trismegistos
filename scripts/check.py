@@ -1010,6 +1010,21 @@ def check_private_profiles() -> None:
             fail(f"{profile_id}: tts.provider is {tts.get('provider')!r}, not 'piper' -- "
                  "an absent block means `edge`, which sends the audio off this machine")
 
+        # The voice FILE, which is a separate question from the voice name. Without
+        # `voices_dir` the path is per-profile, so a named profile starts empty and tries to
+        # fetch 63 MB on its first spoken reply -- the desktop's "Piper voice download
+        # failed". Checked on disk, because a configured path that is not there is the same
+        # outcome as no path at all.
+        voice_name = (tts.get("piper") or {}).get("voice")
+        voices_dir = (tts.get("piper") or {}).get("voices_dir")
+        if not voices_dir:
+            fail(f"{profile_id}: tts.piper.voices_dir unset -- it will fetch its own copy")
+        elif not (Path(voices_dir).expanduser() / f"{voice_name}.onnx").is_file():
+            fail(f"{profile_id}: {voice_name}.onnx missing from {voices_dir} -- "
+                 "the first spoken reply will try to download it")
+        else:
+            ok(f"{profile_id}: the voice file is on disk, shared")
+
         # 10. A registered platform is not a started one. The gateway builds an adapter only
         #    for a platform its config enables (gateway/config.py:782), so a profile whose
         #    plugin registers one must say so here too -- otherwise the plugin loads, every

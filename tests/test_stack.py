@@ -1311,3 +1311,9 @@ def test_every_profile_speaks_with_the_same_local_voice(profile_id):
         f"{profile_id}: tts.provider is {tts.get('provider')!r}; an absent block means `edge`, "
         "which is a cloud service")
     assert (tts.get("piper") or {}).get("voice") == default["tts"]["piper"]["voice"]
+    # And ONE directory for the file itself. Without `voices_dir` the path is
+    # <HERMES_HOME>/cache/piper-voices, which is PER PROFILE -- a named profile then starts
+    # with an empty directory and tries to fetch 63 MB on its first spoken reply. That is
+    # what the desktop's "Piper voice download failed for pl_PL-darkman-medium" was.
+    assert (tts.get("piper") or {}).get("voices_dir") == \
+        default["tts"]["piper"]["voices_dir"], f"{profile_id} would fetch its own copy"

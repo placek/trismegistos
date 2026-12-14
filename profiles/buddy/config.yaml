@@ -166,6 +166,12 @@ tts:
     # (synthesis/local.py:27-50), so one shared voice is ONE entry of the three rather than
     # one per profile.
     voice: pl_PL-darkman-medium
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
+    # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
+    # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
+    # profiles would otherwise mean five copies of the same file and five chances to fail.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
 
 voice:
   auto_tts: true
