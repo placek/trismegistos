@@ -66,6 +66,22 @@ def test_record_writes_one_distinguishable_row(world):
     assert row["ts"] > 0
 
 
+def test_record_accepts_an_inline_task(world):
+    """Inline work is checkable work, so it gets a row (ticket 02).
+
+    01 scoped recording to delegated attempts on the premise that inline work had no
+    acceptance check to pass. The working practice is inline-first, so that premise went
+    stale and the ledger captured only the hardest tail -- the worst selection bias there
+    is for calibrating HARD_THRESHOLD, since the routine turns that make up the bulk were
+    never labelled.
+    """
+    res = rec(tool.Escalator(), receiver="inline")
+    assert res["status"] == "recorded"
+    [row] = ledger_rows(world)
+    assert row["receiver"] == "inline"
+    assert row["turn_key"] == outcomes.turn_key("Fix the failing test")
+
+
 def test_record_is_append_only_and_distinguishable(world):
     esc = tool.Escalator()
     rec(esc, verdict="pass", receiver="child", turn="First turn")
@@ -162,6 +178,50 @@ def test_analyze_buckets_and_joins():
     assert a["escalation"]["below"]["joined"] == 1 and a["escalation"]["below"]["rate"] == 1.0
     assert a["escalation"]["unjoined_outcomes"] == 1  # t4/s9
     assert a["escalation"]["uncovered"] == 1          # s3
+
+
+def test_inline_rows_count_for_effort_and_not_for_escalation():
+    """Ticket 02: one ledger, two readings.
+
+    HARD_THRESHOLD is about how hard a turn was, so every checkable task informs it.
+    BEYOND_THRESHOLD is about whether work should have been handed off, so only rows where
+    it WAS handed off can speak to it -- an inline row in those buckets would be evidence
+    for a decision that was never faced.
+
+    A row with no `receiver` still counts on both sides: every row written before this
+    ticket was delegated by construction, since `inline` was not a value the recorder would
+    accept, so dropping them would delete the escalation side's entire history.
+    """
+    rows = [
+        {"turn_key": "t1", "session_id": "s1", "verdict": "pass", "receiver": "inline"},
+        {"turn_key": "t2", "session_id": "s1", "verdict": "fail", "receiver": "child"},
+        {"turn_key": "t3", "session_id": "s2", "verdict": "pass"},   # pre-02 row, no receiver
+    ]
+    effort = [{"turn_key": "t1", "p": 0.9}, {"turn_key": "t2", "p": 0.9}, {"turn_key": "t3", "p": 0.9}]
+    escalation = [{"session_id": "s1", "p_beyond": 0.9}, {"session_id": "s2", "p_beyond": 0.9}]
+    a = report.analyze(rows, effort, escalation, 0.5, 0.5)
+
+    # Effort side counts all three: two passes and a fail above the cut.
+    assert a["effort"]["above"]["joined"] == 3
+    assert a["effort"]["above"]["rate"] == pytest.approx(2 / 3)
+
+    # Escalation side drops the inline row only: the child's fail and the pre-02 pass stay.
+    assert a["escalation"]["above"]["joined"] == 2
+    assert a["escalation"]["above"]["rate"] == 0.5
+
+    # ...and the inline row must not count as coverage of s1 either, or the ledger would
+    # report an escalation decision as labelled when nothing labelled it.
+    assert a["escalation"]["uncovered"] == 0   # s1 via the child row, s2 via the pre-02 row
+
+
+def test_an_inline_only_session_leaves_its_escalation_decision_uncovered():
+    """The coverage gap the narrowing exists to keep visible."""
+    rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass", "receiver": "inline"}]
+    escalation = [{"session_id": "s1", "p_beyond": 0.9}]
+    a = report.analyze(rows, [{"turn_key": "t1", "p": 0.9}], escalation, 0.5, 0.5)
+    assert a["effort"]["above"]["joined"] == 1        # the task was checked
+    assert a["escalation"]["above"]["joined"] == 0    # but nothing was handed off
+    assert a["escalation"]["uncovered"] == 1
 
 
 def test_analyze_is_empty_when_there_is_nothing():

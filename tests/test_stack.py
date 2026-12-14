@@ -445,6 +445,31 @@ def test_every_enabled_platform_plugin_has_its_sdk_extra():
         "a plugin is in both plugins.enabled and plugins.disabled")
 
 
+def test_the_receiver_values_in_prose_match_the_enum():
+    """Three files name this enum and only one of them can be run.
+
+    `record_outcome`'s receiver values live in the escalate plugin, but the two places that
+    actually get them in front of the model are prose: the coding_instructions rule and the
+    verify gate. A value invented there is a tool call the plugin rejects, and nothing in a
+    test suite would notice -- this test exists because a draft of the verify step said
+    `delegated` for what the code calls `claude`.
+    """
+    src = (ROOT / "plugins" / "trismegistos" / "escalate" / "outcomes.py").read_text()
+    receivers = set(re.search(r"^RECEIVERS = \((.*?)\)$", src, re.M).group(1).replace('"', "").split(", "))
+    assert receivers, "could not read RECEIVERS out of the plugin"
+
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    [rule] = [r for r in config["agent"]["coding_instructions"] if "record_outcome(" in r]
+    prose = {"the coding_instructions rule": rule,
+             "the verify gate": (ROOT / "skills" / "verify" / "SKILL.md").read_text()}
+    for where, text in prose.items():
+        named = set(re.search(r"receiver=<([^>]+)>", text).group(1).split("|"))
+        assert named <= receivers, f"{where} names receivers the plugin would reject: {sorted(named - receivers)}"
+        assert named == receivers, (
+            f"{where} omits {sorted(receivers - named)}: a receiver the model is never told "
+            "about is a column of the ledger that never gets written")
+
+
 def test_the_plugin_checks_report_what_was_registered():
     """Both plugin lines must read `tools_registered`, never the expectation beside them.
 

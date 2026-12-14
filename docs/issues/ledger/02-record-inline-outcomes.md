@@ -1,8 +1,34 @@
 # 02: Record outcomes for checkable tasks, not just delegated attempts
 
-Status: ready-for-agent
+Status: done (widened and live; criterion 7 rests on prose, see Progress)
 Type: enhancement
 Blocked by: 01
+
+## Progress
+
+- 2026-12-14: built, as two halves. The receiver set gained `inline` and `report.analyze`
+  now reads the one ledger twice -- every checkable task for `HARD_THRESHOLD`, only the
+  delegated receivers for `BEYOND_THRESHOLD`, in the coverage count as well as the buckets.
+  Then the trigger: the coding_instructions rule, the tool schema and the verify gate all
+  said "delegated attempt", so the widened ledger would have stayed empty of the rows it
+  was widened for. Recording is step 5 of the verify gate, which this ticket proposed and
+  which holds up -- the verdict the gate just read is the only evidence either threshold
+  gets, and it lives for one turn.
+- Two findings worth carrying forward. Rows written under `01` have **no `receiver` field
+  at all**, so a missing receiver reads as delegated: every pre-02 row was one by
+  construction, and defaulting the other way would have deleted the escalation side's whole
+  history. `01`'s own bucketing test, whose fixtures carry no receiver, passes unchanged --
+  that is the evidence for the reading, not a convenience. And `DELEGATED_RECEIVERS` is
+  written out rather than derived from `RECEIVERS`, so a receiver added for the effort side
+  cannot silently widen the escalation side too.
+- **Criterion 7 is prose, not code.** Nothing can tell a checkable task from a
+  conversational turn, so "records no row" is model discipline -- the same weakness `01`
+  accepted when it chose option 1 over the wrapper. Criteria 1 and 6 still rest on fixture
+  rows: no real row has been written yet, by this ticket or by `01`.
+- Unblocks `03`, which is the attribution half. Note what this ticket does **not** buy:
+  every row still carries the greedy effort pick, so volume and bias coverage improve while
+  the effort->outcome function stays unobservable. A widened ledger is not a calibrated
+  threshold.
 
 ## Where it stands now
 
