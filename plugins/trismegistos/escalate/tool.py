@@ -75,20 +75,22 @@ STATUS_SCHEMA = {
     "parameters": {"type": "object", "properties": {}},
 }
 RECORD_SCHEMA = {
-    "description": "Record the outcome of a delegated attempt AFTER you have run its "
-                   "acceptance check yourself. One row per attempt, written when the "
-                   "verdict is known; it joins the Laya probability that preceded the "
-                   "attempt so the effort and escalation thresholds can be read, not "
-                   "guessed. Call it after EVERY delegated attempt's check, child or "
-                   "Claude Code — a delegated attempt with no row is itself a finding.",
+    "description": "Record a checkable task's outcome AFTER you have run its acceptance "
+                   "check yourself — your own inline work as well as a delegated attempt. "
+                   "One row per task, written when the verdict is known; it joins the Laya "
+                   "probability that preceded the turn so the effort and escalation "
+                   "thresholds can be read, not guessed. Checkable means there is an "
+                   "acceptance command to run: a conversational turn records no row. A "
+                   "checkable task with no row is itself a finding.",
     "parameters": {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
                    "description": "The docs/issues/ ticket path the attempt was working."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
-                     "description": "Who did the work: 'child' (a delegate_task child) or "
-                                    "'claude' (an escalated Claude Code run)."},
+                     "description": "Who did the work: 'inline' (you, directly), 'child' (a "
+                                    "delegate_task child) or 'claude' (an escalated Claude "
+                                    "Code run)."},
         "verdict": {"type": "string", "enum": list(outcomes.VERDICTS),
                     "description": "The verdict YOUR OWN run of the acceptance check gave: "
                                    "'pass' or 'fail'. The receiver's report is not evidence."},
@@ -422,7 +424,8 @@ def register(ctx, escalator: Optional[Escalator] = None) -> Escalator:
                       emoji="📊")
     ctx.register_tool(name="record_outcome", toolset="coding", schema=RECORD_SCHEMA,
                       handler=escalator.record,
-                      description="Record a delegated attempt's pass/fail after you ran its "
-                                  "acceptance check; joins the Laya probability that preceded it.",
+                      description="Record a checkable task's pass/fail after you ran its "
+                                  "acceptance check, inline or delegated; joins the Laya "
+                                  "probability that preceded it.",
                       emoji="📒")
     return escalator
