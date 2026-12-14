@@ -903,7 +903,12 @@ def test_the_local_only_profiles_are_the_ones_whose_wrapper_drops_credentials():
     # And the Makefile must strip them from the profile's own .env as well: the wrapper
     # covers a launch through it, the .env covers every other way in.
     assert "profile-strip-credentials" in MAKEFILE
-    assert set(_make_var("LOCAL_ONLY_IDS")) == {"mail", "calendar"}
+    # buddy is local-only too: it hears whatever is said at the desk, and compaction ships
+    # a whole conversation to whatever auxiliary.compression names. It is NOT in
+    # PRIVATE_SKILL_IDS -- it reads no store, and has no `skills` toolset to carry rules
+    # with, because every toolset is prompt weight on a profile whose budget is latency.
+    assert set(_make_var("LOCAL_ONLY_IDS")) == {"mail", "calendar", "buddy"}
+    assert set(_make_var("PRIVATE_SKILL_IDS")) == {"mail", "calendar"}
 
 
 def test_every_declared_profile_has_a_config_in_this_repo():
@@ -957,15 +962,30 @@ def test_the_local_profiles_talk_to_the_low_effort_shim_not_the_judge():
             assert provider["base_url"] == expected, f"{profile_id}: {provider['name']}"
 
 
-def test_the_low_shim_unit_pins_a_level_and_never_explores():
-    unit = (ROOT / "systemd" / "trismegistos-effort-low.service.in").read_text()
-    assert "Environment=EFFORT=low" in unit
+def test_the_fixed_shim_unit_pins_its_level_and_never_explores():
+    """One template, one unit per FIXED_SHIMS entry. Two shims rather than one with a
+    per-request rule, because a wrong mapping inside a single shim would route a profile to
+    the DEFAULT policy silently -- and the template's default when nothing names a level is
+    `xhigh`, the most expensive rather than the least."""
+    unit = (ROOT / "systemd" / "trismegistos-effort-fixed.service.in").read_text()
+    assert "Environment=EFFORT=@EFFORT@" in unit
     # An explored turn runs REAL work at the non-greedy effort, for an experiment that only
     # exists to tune a threshold for CODE work. These turns are not in that sample.
     assert "Environment=EFFORT_EXPLORE=" not in unit
     # It must not depend on the ~5.6 GB torch venv: a fixed effort never builds the judge.
     assert "EFFORT_VENV" not in unit and "WHEEL_LIBS" not in unit
-    assert "trismegistos-effort-low.service" in _make_var("UNITS")
+
+    shims = {entry.split(":")[0]: entry.split(":") for entry in _make_var("FIXED_SHIMS")}
+    assert set(shims) == {"low", "none"}
+    # UNITS is DERIVED from FIXED_SHIMS by $(foreach ...) rather than listed, which is the
+    # invariant worth pinning: a shim added to one list cannot then be missing from the
+    # other. Reading the expanded value would mean running make, and the live unit is
+    # already probed by `make check`.
+    assert "$(foreach s,$(FIXED_SHIMS),trismegistos-effort-" in MAKEFILE
+    assert "FIXED_UNITS" in MAKEFILE and "$(FIXED_UNITS)" in MAKEFILE
+    # Distinct ports, or one shim silently never starts.
+    ports = [spec[2] for spec in shims.values()]
+    assert len(set(ports)) == len(ports), f"two shims on one port: {ports}"
 
 
 def test_the_private_extract_root_is_mounted_into_the_local_profiles_only():
@@ -1121,3 +1141,45 @@ def test_a_local_only_profile_can_recognise_its_own_staleness(profile_id):
     assert "older than a configuration change" in soul, (
         f"{profile_id}: nothing tells the profile how to recognise a stale session")
     assert "new session" in soul
+
+
+def test_buddy_talks_to_the_no_think_shim_and_carries_almost_no_tools():
+    """Latency is this profile's whole specification, and the bigger lever is not thinking.
+
+    buddy's own repo measured tool schemas at 10,918 of 14,882 prompt tokens -- 73% --
+    with each toolset costing about a second of silence on a prompt-cache miss. So the
+    toolset list is the first thing to keep short; `enable_thinking: false` is the second,
+    worth 155 chars of reasoning and 52 completion tokens against 0 and 13.
+
+    Measured end to end on this host with the same prompt: 6.01s through the Laya shim
+    against 2.42s through this one.
+    """
+    config = _profile_config("buddy")
+    none_port = re.search(r"^EFFORT_NONE_PORT \?= (\d+)$", MAKEFILE, re.M)
+    assert none_port, "EFFORT_NONE_PORT is not set in the Makefile"
+    assert config["model"]["base_url"] == f"http://127.0.0.1:{none_port.group(1)}/v1"
+    # Not the Laya shim and not the `low` one: both would still think.
+    assert str(effort_port()) not in config["model"]["base_url"]
+
+    cli = config["platform_toolsets"]["cli"]
+    assert len(cli) <= 4, f"buddy's toolset list grew to {cli}; say what it bought in prefill"
+    # No kanban: this profile talks to somebody standing in front of it. It is not a worker,
+    # has no cards, and should not pay prompt weight for fourteen tools it cannot use.
+    assert "kanban" not in cli and "coding" not in cli
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
+def test_a_named_profile_cannot_be_detached_by_hermes_seeding_its_plugins(profile_id):
+    """Hermes installs every catalog entry marked `default: true` into a fresh home and
+    records the set in config.yaml -- and that write replaces a symlink into this repo with
+    a regular copy, detaching the profile silently. Measured on `buddy`, which came up with
+    hermes-mobile-app-connector, qqbot and weixin enabled and a 4191-byte file where a link
+    had been.
+
+    `fetch_policy()` is consulted before anything is fetched *or* recorded, so the one
+    switch stops the rewrite as well as the install. The default profile has carried it
+    since the same thing happened there; these four needed it too.
+    """
+    security = _profile_config(profile_id).get("security") or {}
+    assert security.get("allow_lazy_installs") is False, (
+        f"{profile_id}: Hermes may seed its plugin selection and detach config.yaml")

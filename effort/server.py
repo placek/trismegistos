@@ -43,6 +43,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Qwen3.8's template knows these three and raises on anything else.
 LEVELS = ("low", "medium", "xhigh")
+# One mode below all of them. `low` is NOT the floor: the template reads two keys out of
+# chat_template_kwargs, and measured against the live model on this host --
+#   reasoning_effort=low   -> 155 chars of reasoning, 52 completion tokens
+#   enable_thinking=false  ->   0 chars,              24 completion tokens
+# -- so a turn whose answer is spoken aloud pays about twice the latency for thinking
+# nobody hears. buddy's llm-proxy found the same numbers first and took the same road.
+# Not a LEVEL, because it is not one: it reaches the template through a different key, and
+# putting it in LEVELS would offer it to the Laya judge, which has no opinion about it.
+NO_THINK = "none"
+MODES = (*LEVELS, NO_THINK)
 UPSTREAM = os.environ.get("LLAMA_URL", "http://127.0.0.1:8088").rstrip("/")
 MODE = os.environ.get("EFFORT", "xhigh").strip().lower()
 PORT = int(os.environ.get("EFFORT_PORT", "8090"))
@@ -58,8 +68,8 @@ HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrad
 # both directions.
 HOP_OUT = HOP | {"content-length", "host"}
 
-if MODE not in LEVELS and MODE != "auto":
-    raise SystemExit(f"EFFORT={MODE!r}: expected auto or one of {', '.join(LEVELS)}")
+if MODE not in MODES and MODE != "auto":
+    raise SystemExit(f"EFFORT={MODE!r}: expected auto or one of {', '.join(MODES)}")
 
 _judge = None
 _judge_lock = threading.Lock()
@@ -153,6 +163,18 @@ def decide(body: dict) -> Decision:
     tkey = turn_key(body.get("messages") or [])
     actual, explored = explore(greedy, tkey)
     return Decision(actual=actual, greedy=greedy, explored=explored, turn_key=tkey, why=why)
+
+
+def template_kwargs(effort: str) -> dict:
+    """What this effort looks like inside ``chat_template_kwargs``.
+
+    Two keys, one choice: a LEVEL is `reasoning_effort`, and `none` is
+    `enable_thinking: false`. Never both -- sending a level alongside it would have the
+    template think at that level, which is the thing `none` exists not to do.
+    """
+    if effort == NO_THINK:
+        return {"enable_thinking": False}
+    return {"reasoning_effort": effort}
 
 
 def effort_for(body: dict) -> tuple[str, str]:
@@ -318,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
         kwargs = body.get("chat_template_kwargs")
         if not isinstance(kwargs, dict):
             kwargs = {}
-        kwargs["reasoning_effort"] = decision.actual
+        kwargs.update(template_kwargs(decision.actual))
         body["chat_template_kwargs"] = kwargs
         self._effort = decision.actual
         # The turn key makes this line joinable to the outcome ledger: without it the

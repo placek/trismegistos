@@ -1,5 +1,5 @@
 [Unit]
-Description=trismegistos: reasoning-effort shim, fixed low (the mail and calendar profiles)
+Description=trismegistos: reasoning-effort shim, fixed @EFFORT@ (@USERS@)
 Documentation=file://@REPO@/effort/README.md
 # The same effort/server.py as the Laya shim, with EFFORT pinned instead of judged. Two
 # processes rather than one with a per-request rule, and the reason is failure mode:
@@ -14,10 +14,16 @@ Wants=trismegistos-llama.service
 [Service]
 Type=simple
 WorkingDirectory=@REPO@
-# Fixed, never judged. Reading an agenda or pulling a figure out of an invoice is not a
-# reasoning problem, and asking Laya per turn would spend a 421M-parameter classifier call
-# to answer a question whose answer is always the same.
-Environment=EFFORT=low
+# Fixed, never judged: these turns have an answer that does not change with the question,
+# so asking Laya per turn would spend a 421M-parameter classifier call to learn it again.
+#
+# `none` is a real mode and not a synonym for `low`. The template reads two keys out of
+# chat_template_kwargs, and measured against the live model on this host:
+#   reasoning_effort=low   -> 155 chars of reasoning, 52 completion tokens
+#   enable_thinking=false  ->   0 chars,              13 completion tokens
+# A turn whose answer is spoken out loud pays for every thinking token in latency, which is
+# why buddy gets `none` and the extraction profiles get `low`.
+Environment=EFFORT=@EFFORT@
 # Deliberately NOT set: EFFORT_EXPLORE. Off-policy exploration exists to make the
 # effort->outcome function observable for CODE work, and these turns are never in that
 # sample -- an explored turn here would just run the operator's mail at a level nobody
