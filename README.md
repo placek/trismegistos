@@ -560,6 +560,7 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
 | `refactor` | behaviour-preserving refactoring in small test-gated steps |
 | `review` | review changes since a fixed point against the repo's standards and the spec |
 | `security` | standing security rules: classifying and storing secrets, rotating after exposure, planning security in a spec, personal data and GDPR |
+| `private-data` | what may leave the mail and calendar profiles, and the reference that carries a result without the data |
 | `threats` | threat-model a diff: injection, secrets, trust boundaries, dependencies |
 | `perf` | performance work: baseline, budget, one change per measurement |
 | `scratch` | where throwaway scripts, extracts and harnesses live, how they are named, and when they die |

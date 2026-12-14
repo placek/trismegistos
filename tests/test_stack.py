@@ -933,3 +933,101 @@ def test_turning_delegation_off_leaves_the_orchestrator_a_way_to_hand_work_over(
     # `coding` has to be named again rather than added to: an explicit pin is what STOPS
     # the focus collapse, so a pin of just `kanban` would lose terminal() and the rest.
     assert "coding" in pinned, "the pin replaces the focus collapse; coding must be in it"
+
+
+def test_the_local_profiles_talk_to_the_low_effort_shim_not_the_judge():
+    """Reading an agenda is not a reasoning problem, and the dial only exists in a shim:
+    Qwen3.8 reads reasoning_effort out of chat_template_kwargs and Hermes has no
+    main-model request override to put it there (only delegation.request_overrides).
+
+    Pointing these profiles straight at llama.cpp is the tempting fix and the wrong one --
+    with no reasoning_effort at all the template defaults to XHIGH, which its own error
+    message states: "Supported types are xhigh (default), medium, and low."
+    """
+    low_port = re.search(r"^EFFORT_LOW_PORT \?= (\d+)$", MAKEFILE, re.M)
+    assert low_port, "EFFORT_LOW_PORT is not set in the Makefile"
+    expected = f"http://127.0.0.1:{low_port.group(1)}/v1"
+    judge_port = effort_port()
+    for profile_id in ("mail", "calendar"):
+        config = _profile_config(profile_id)
+        assert config["model"]["base_url"] == expected, profile_id
+        assert str(judge_port) not in config["model"]["base_url"], \
+            f"{profile_id} is on the Laya shim; it should be on the fixed-low one"
+        for provider in config["custom_providers"]:
+            assert provider["base_url"] == expected, f"{profile_id}: {provider['name']}"
+
+
+def test_the_low_shim_unit_pins_a_level_and_never_explores():
+    unit = (ROOT / "systemd" / "trismegistos-effort-low.service.in").read_text()
+    assert "Environment=EFFORT=low" in unit
+    # An explored turn runs REAL work at the non-greedy effort, for an experiment that only
+    # exists to tune a threshold for CODE work. These turns are not in that sample.
+    assert "Environment=EFFORT_EXPLORE=" not in unit
+    # It must not depend on the ~5.6 GB torch venv: a fixed effort never builds the judge.
+    assert "EFFORT_VENV" not in unit and "WHEEL_LIBS" not in unit
+    assert "trismegistos-effort-low.service" in _make_var("UNITS")
+
+
+def test_the_private_extract_root_is_mounted_into_the_local_profiles_only():
+    """The mechanism behind the reference rule, and the only part of it that does not
+    depend on anybody following a rule: Hermes' file tools follow the terminal backend, so
+    `read_file` resolves inside the container exactly as terminal() does. A profile without
+    the mount cannot read the path even knowing it exactly.
+
+    It must NOT be the scratch root from decision 0002 -- that lives inside
+    /srv/data/projects, which heavy mounts read-write, so an extract there would read as a
+    precaution and be plain text to Claude.
+    """
+    root = re.search(r"^PRIVATE_ROOT\s+\?=\s*(\S+)$", MAKEFILE, re.M)
+    assert root, "PRIVATE_ROOT is not set in the Makefile"
+    leaf = root.group(1).rsplit("/", 1)[-1]
+    assert leaf and "scratch" not in root.group(1)
+
+    def mounts(config):
+        return " ".join((config.get("terminal") or {}).get("docker_volumes") or [])
+
+    for profile_id in ("mail", "calendar"):
+        assert f"/{leaf}:" in mounts(_profile_config(profile_id)), profile_id
+    # The profiles that must not reach it: heavy, and the orchestrator.
+    assert f"/{leaf}:" not in mounts(_profile_config("heavy"))
+    assert f"/{leaf}:" not in mounts(yaml.safe_load((ROOT / "profile" / "config.yaml").read_text()))
+
+
+def test_the_local_profiles_carry_only_the_skills_their_data_needs():
+    skills = _make_var("PRIVATE_SKILLS")
+    assert "private-data" in skills, "the skill written for this posture is not in the set"
+    for name in skills:
+        assert (ROOT / "skills" / name / "SKILL.md").is_file(), name
+    # Small on purpose: a profile reading the operator's mail should not be carrying
+    # instructions about shipping branches. If this grows, say why in the commit.
+    assert len(skills) <= 5, f"the private skill set has grown to {skills}"
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_states_its_purpose_in_the_system_prompt(profile_id):
+    """SOUL.md, not `agent.coding_instructions`, and the distinction is load-bearing.
+
+    Operator instructions are emitted by RuntimeMode.system_prompt_parts, which opens with
+    `if not self.is_coding: return [], [], []` -- so with `coding_context: auto` and a
+    dispatched worker (not an interactive coding session) they would silently not appear at
+    all. SOUL.md is identity slot #1 and loads unconditionally from the profile's own home.
+    """
+    soul = ROOT / "profiles" / profile_id / "SOUL.md"
+    assert soul.is_file(), f"{profile_id} has no system prompt"
+    text = soul.read_text()
+    # It has to say what the profile is FOR, that it cannot write, and where the rule lives.
+    assert "private-data" in text, "the system prompt does not point at the handling rule"
+    assert "read" in text.lower()
+    # And it must name the trap that is invisible from inside: default looks local and is
+    # not, because its compaction runs on OpenRouter.
+    assert "OpenRouter" in text, "the system prompt does not warn that `default` leaks"
+
+
+def test_the_local_profiles_carry_their_purpose_where_it_is_always_read():
+    """The negative half of the rule above: these profiles must NOT rely on
+    `agent.coding_instructions`, which is posture-gated and would vanish for a worker."""
+    for profile_id in ("mail", "calendar"):
+        agent_cfg = _profile_config(profile_id).get("agent") or {}
+        assert not agent_cfg.get("coding_instructions"), (
+            f"{profile_id} puts standing rules in coding_instructions, which "
+            "system_prompt_parts drops whenever the coding posture is inactive")
