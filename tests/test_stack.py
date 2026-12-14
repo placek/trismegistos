@@ -1256,3 +1256,17 @@ def test_buddy_hears_on_the_same_whisper_model_as_the_default_profile():
     # this profile from a keyboard, which nobody asked to hear.
     assert buddy["voice"]["auto_tts"] is True
     assert buddy["voice"]["auto_tts_mode"] == "voice_only"
+
+
+def test_the_robot_platform_is_started_and_not_merely_registered():
+    """Two different things, and the gap between them is silent.
+
+    `plugins.enabled` loads the plugin and the plugin calls `register_platform`; the gateway
+    then builds an adapter only for a platform whose config enables it --
+    `connected = [p for p, c in self.platforms.items() if c.enabled and ...]`
+    (gateway/config.py:782). Miss this and the plugin loads cleanly, every tool resolves, and
+    no socket is ever opened for the device. Nothing in the logs says so.
+    """
+    platforms = ((_profile_config("buddy").get("gateway") or {}).get("platforms") or {})
+    assert (platforms.get("buddy") or {}).get("enabled") is True, (
+        "the buddy platform is registered but never started: no listener for the robot")
