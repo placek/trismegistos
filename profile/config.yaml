@@ -647,10 +647,22 @@ voice:
 desktop:
   repo_scan_exclude_paths:
     - /home/placek/.gnupg
+# Telegram bots have NO presence dot -- that is a user-account feature and the Bot API
+# exposes nothing like it. The closest surface is the bot's short description, the line
+# under its name on the profile and in share links, which is what status_indicator drives.
+# The emoji is the dot; the word is there because this is a description, not a badge.
+#
+# The operator's own text is captured before the first write and kept in
+# $HERMES_HOME/telegram_status_description.json, so this borrows the line without
+# destroying it: turning status_indicator off puts the original back on the next connect.
+# Changing the two texts below is safe -- every text Hermes has written is remembered, so
+# a live "Online" is never mistaken for the original on a later boot.
 platforms:
   telegram:
     extra:
       status_indicator: true
+      status_online: "🟢 Online"
+      status_offline: "🔴 Offline"
 onboarding:
   seen:
     busy_input_prompt: true
