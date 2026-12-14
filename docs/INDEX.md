@@ -26,6 +26,7 @@ task — [adopt the docs layout](issues/adopt-docs-layout.md).
 - [0003 Claude Code as a worker](decisions/0003-claude-code-as-a-worker.md) - accepted - the subscription runs the work, Hermes stays the harness, one skill tree in capability language
 - [0004 The terminal runs on the host](decisions/0004-the-terminal-runs-on-the-host.md) - superseded by 0005 - the docker sandbox showed one tree and hid the rest
 - [0005 The sandbox, with named exceptions](decisions/0005-the-sandbox-with-named-exceptions.md) - accepted - the fault was the mount list, not the boundary: seven exceptions in, the docker socket out
+- [0006 A profile per role, and two boards](decisions/0006-a-profile-per-role-and-two-boards.md) - accepted - orchestrator, heavy, mail and calendar as separate profiles coordinating through the kanban; mail never reaches a remote model
 
 ## Issues
 
@@ -35,3 +36,4 @@ tickets are not indexed here.
 
 - [skill-harness/](issues/skill-harness/spec.md) - feature - wiring the three categories into the running agent
 - [adopt-docs-layout](issues/adopt-docs-layout.md) - task - bring this repo under the `docs` skill in full
+- [kanban/](issues/kanban/01-rejoin-the-ledger-to-cards.md) - enhancement - the outcome ledger joins on `turn_key` and a card has no turn; rejoin it

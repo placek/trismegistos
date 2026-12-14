@@ -820,3 +820,116 @@ def test_lazy_installs_left_on_explicitly_is_reported_too():
     """`false` is the only accepted value: a truthy one is the behaviour, not a typo."""
     [msg] = check(config=edited(**{"security": {"allow_lazy_installs": True}}))
     assert "allow_lazy_installs is not off" in msg
+
+
+# ── The profile topology (decision 0006) ────────────────────────────────────
+# Four profiles, two boards. These rules exist because the confidentiality restriction
+# rests on configuration rather than on code that can refuse: nothing at runtime knows
+# which model is about to receive a tool's output, so the guarantee is only as good as
+# these files agreeing with each other.
+
+MAKEFILE = (ROOT / "Makefile").read_text()
+WRAPPER_TEMPLATE = (ROOT / "bin" / "trismegistos.in").read_text()
+PROFILE_TEMPLATE = (ROOT / "bin" / "profile.in").read_text()
+
+
+def _make_var(name: str) -> list[str]:
+    """A `:=` list variable out of the Makefile, so a test reads the live value."""
+    match = re.search(rf"^{re.escape(name)}\s*:?=\s*(.*)$", MAKEFILE, re.M)
+    assert match, f"{name} is not set in the Makefile"
+    return match.group(1).split()
+
+
+def _profile_config(profile_id: str) -> dict:
+    return yaml.safe_load((ROOT / "profiles" / profile_id / "config.yaml").read_text())
+
+
+def test_the_private_namespace_is_not_linked_into_the_default_profile():
+    """The whole confidentiality restriction is this one exclusion.
+
+    Plugin discovery scans `<home>/plugins` (plugins_discovery.py), so a namespace in
+    PLUGIN_NS is a namespace every session can see. `private` holds the mail and calendar
+    plugins and must reach exactly one named profile each. A wildcard over plugins/*/
+    would pick it up silently, and the failure would be invisible: the tools would simply
+    be there.
+    """
+    assert "private" in _make_var("PRIVATE_NS")
+    assert "private" not in _make_var("PLUGIN_NS")
+    # The filter has to be applied, not merely declared.
+    assert "filter-out $(PRIVATE_NS)" in MAKEFILE
+    assert (ROOT / "plugins" / "private").is_dir(), "the namespace this excludes must exist"
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_cannot_spawn_a_child(profile_id):
+    """A child inherits the parent's toolsets, and DELEGATE_BLOCKED_TOOLS in
+    agent/subagents/toolsets.py is a hardcoded frozenset rather than a config key -- so
+    mail_show cannot be withheld from a child by configuration. No children is the only
+    answer that holds."""
+    assert "delegation" in (_profile_config(profile_id)["agent"]["disabled_toolsets"] or [])
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_runs_every_auxiliary_task_on_the_main_model(profile_id):
+    """The two leaks a tool restriction cannot reach. `compression` ships the whole
+    conversation and `title_generation` a few hundred tokens of it, both unprompted. In
+    the default profile both are pinned to OpenRouter to keep side jobs off the GPU's one
+    slot; in these profiles that pin would be the restriction defeated by a performance
+    tweak."""
+    auxiliary = _profile_config(profile_id)["auxiliary"]
+    for task in ("compression", "title_generation"):
+        assert auxiliary[task]["provider"] == "auto", f"{profile_id}: {task} must inherit"
+        assert not auxiliary[task]["model"], f"{profile_id}: {task} must not pin a model"
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_names_exactly_its_own_plugin(profile_id):
+    """mail gets private/mail and calendar gets private/agenda -- one each, never both.
+    Linking the namespace wholesale would put both manifests in both profiles, which is
+    the easy mistake and reads identically in `make profiles` output."""
+    expected = _make_var(f"PROFILE_PLUGIN_{profile_id}")
+    assert _profile_config(profile_id)["plugins"]["enabled"] == expected
+
+
+def test_the_local_only_profiles_are_the_ones_whose_wrapper_drops_credentials():
+    """An ABSENT key is not no key: Hermes falls back to the process environment, so a
+    profile launched from a shell that exports ANTHROPIC_API_KEY authenticates fine. The
+    wrapper's `unset` is what makes it true at the point it is read -- and it must be
+    inside the block `make profiles` keeps only for local-only profiles."""
+    block = PROFILE_TEMPLATE.split("@LOCAL_ONLY_BEGIN@")[1].split("@LOCAL_ONLY_END@")[0]
+    for key in ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"):
+        assert key in block, f"{key} is not unset in the local-only block"
+    assert "unset" in block
+    # And the Makefile must strip them from the profile's own .env as well: the wrapper
+    # covers a launch through it, the .env covers every other way in.
+    assert "profile-strip-credentials" in MAKEFILE
+    assert set(_make_var("LOCAL_ONLY_IDS")) == {"mail", "calendar"}
+
+
+def test_every_declared_profile_has_a_config_in_this_repo():
+    for profile_id in _make_var("PROFILE_IDS"):
+        assert (ROOT / "profiles" / profile_id / "config.yaml").is_file(), profile_id
+    # ...and nothing in profiles/ is left unwired, which is the direction that rots: a
+    # config added here and not declared is a profile `make profiles` never installs.
+    on_disk = {p.name for p in (ROOT / "profiles").iterdir() if p.is_dir()}
+    assert on_disk == set(_make_var("PROFILE_IDS"))
+
+
+def test_turning_delegation_off_leaves_the_orchestrator_a_way_to_hand_work_over():
+    """With `delegate_task` gone, the kanban tools are the only handoff -- and
+    `agent.coding_context: focus` collapses the toolset to `coding` plus MCP servers
+    (agent/coding_context.py, _posture_toolsets), which does not include them. So the two
+    settings are one decision: disabling the toolset without pinning the replacement
+    leaves a profile that cannot delegate and cannot queue either.
+    """
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    delegation_off = "delegation" in (config["agent"].get("disabled_toolsets") or [])
+    pin = re.search(r"^export HERMES_TUI_TOOLSETS=(\S+)$", WRAPPER_TEMPLATE, re.M)
+    if not delegation_off:
+        return  # delegation is back on; the pin is then optional rather than required
+    assert pin, "delegate_task is off and no toolset pin gives the orchestrator kanban"
+    pinned = pin.group(1).split(",")
+    assert "kanban" in pinned, "no handoff: kanban is not in the pinned toolsets"
+    # `coding` has to be named again rather than added to: an explicit pin is what STOPS
+    # the focus collapse, so a pin of just `kanban` would lose terminal() and the rest.
+    assert "coding" in pinned, "the pin replaces the focus collapse; coding must be in it"

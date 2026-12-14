@@ -735,6 +735,102 @@ def check_approval_context() -> None:
                 os.environ[key] = value
 
 
+# The profiles that read the operator's own data, and the plugin each one is allowed. Must
+# agree with LOCAL_ONLY_IDS / PROFILE_PLUGIN_* in the Makefile (tests/test_stack.py checks
+# that the repo side agrees; this function checks the INSTALL against it).
+LOCAL_ONLY_PROFILES = {"mail": "private/mail", "calendar": "private/agenda"}
+# Keys that would let a local-only profile reach a remote model. Emptied by
+# `make profile-strip-credentials`; present-and-set means the restriction is off.
+REMOTE_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY")
+
+
+def _env_values(path: Path) -> dict:
+    """`.env` as a dict, values unparsed. Not a dotenv parser -- just enough to answer
+    "is this key set", which is the only question here."""
+    values = {}
+    if not path.is_file():
+        return values
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    return values
+
+
+def check_private_profiles() -> None:
+    """The confidentiality restriction, checked against what is INSTALLED rather than what
+    the repo says.
+
+    The restriction is that mail and the calendar are read by the local orchestrator and
+    never by Claude or OpenRouter, and nothing at runtime can enforce it: a tool handler
+    cannot see which model is about to receive its output. So it rests on four facts about
+    the install, and this is where they are checked. Three of them are about what EXISTS
+    (which plugin is discoverable where, which credential is present); the fourth, that a
+    human does not paste a mail into a card on the other board, is not checkable at all
+    and is recorded in decision 0006 rather than here.
+    """
+    print("private profiles (mail, calendar)")
+    home = Path(os.environ["HERMES_HOME"])
+
+    # 1. The default profile must not see them at all. Discovery scans <home>/plugins, so
+    #    a `private` link here would put mail_search in every ordinary session.
+    if (home / "plugins" / "private").exists():
+        fail("plugins/private is linked into the DEFAULT profile: mail tools in every session")
+    else:
+        ok("the default profile cannot discover the private plugins")
+
+    for profile_id, plugin in sorted(LOCAL_ONLY_PROFILES.items()):
+        profile_home = home / "profiles" / profile_id
+        if not profile_home.is_dir():
+            warn(f"profile '{profile_id}' is not created yet (`make profiles` says how)")
+            continue
+
+        # 2. Exactly its own plugin, and not the other one. Linking the namespace instead
+        #    of the plugin would put both manifests in both profiles.
+        installed = {f"private/{p.name}" for p in (profile_home / "plugins" / "private").iterdir()
+                     if p.is_dir() or p.is_symlink()} if (profile_home / "plugins" / "private").is_dir() else set()
+        if installed == {plugin}:
+            ok(f"{profile_id}: {plugin} and nothing else")
+        else:
+            fail(f"{profile_id}: expected only {plugin}, found {sorted(installed) or 'nothing'}")
+
+        # 3. No remote credential. `hermes profile create` copies these out of the parent
+        #    home, so this regresses whenever a profile is recreated rather than drifting
+        #    slowly -- which is why it is a FAIL and not a warning.
+        values = _env_values(profile_home / ".env")
+        live = [key for key in REMOTE_KEYS if values.get(key)]
+        if live:
+            fail(f"{profile_id}: {live} set in {profile_home}/.env -- run `make profiles`")
+        else:
+            ok(f"{profile_id}: no remote credentials")
+
+        # 4. Every auxiliary task on the main (local) model. compression ships the WHOLE
+        #    conversation and title_generation fires unprompted; a pin here would route the
+        #    operator's mail to OpenRouter without any tool being involved.
+        config_path = profile_home / "config.yaml"
+        try:
+            import hermes_yaml
+            config = hermes_yaml.safe_load(config_path.read_text()) or {}
+        except Exception as exc:                                    # noqa: BLE001
+            fail(f"{profile_id}: cannot read {config_path}: {exc}")
+            continue
+        auxiliary = config.get("auxiliary") or {}
+        pinned = [task for task in ("compression", "title_generation")
+                  if (auxiliary.get(task) or {}).get("provider") not in (None, "", "auto")
+                  or (auxiliary.get(task) or {}).get("model")]
+        if pinned:
+            fail(f"{profile_id}: auxiliary {pinned} pinned off the local model")
+        else:
+            ok(f"{profile_id}: every auxiliary task inherits the local model")
+
+        # 5. No children. A child inherits the parent's toolsets and the blocked-tool set
+        #    is a hardcoded frozenset, so the tool cannot be withheld from one.
+        if "delegation" in ((config.get("agent") or {}).get("disabled_toolsets") or []):
+            ok(f"{profile_id}: delegation off, so no child can carry the text out")
+        else:
+            fail(f"{profile_id}: delegation is enabled -- a child could be spawned remote")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true")
@@ -745,6 +841,7 @@ def main() -> int:
     check_approval_context()
     check_tools()
     check_gateway_platforms()
+    check_private_profiles()
     check_claude()
     if not args.offline:
         check_llama()
