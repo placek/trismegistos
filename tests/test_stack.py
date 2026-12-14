@@ -445,6 +445,29 @@ def test_every_enabled_platform_plugin_has_its_sdk_extra():
         "a plugin is in both plugins.enabled and plugins.disabled")
 
 
+def test_the_plugin_checks_report_what_was_registered():
+    """Both plugin lines must read `tools_registered`, never the expectation beside them.
+
+    REQUIRED_PLUGINS is the set a plugin MUST register; it is not the set it DID. The
+    check printed the constant back and derived the coding-toolset membership test from it
+    too, so a tool outside the constant was not merely unlisted -- it went unchecked.
+    `record_outcome` shipped on 2026-12-02 and reached 2026-12-14 having never once been
+    tested for toolset membership, which is the single trap that check exists for.
+    """
+    check = (ROOT / "scripts" / "check.py").read_text()
+    assert "ok(f\"{key}: loaded, tools {sorted(registered)}\")" in check, (
+        "the tools line must print what the plugin registered, not REQUIRED_PLUGINS")
+    assert "registered_by_plugin" in check, (
+        "the coding-toolset test must be derived from the registered tools, not the constant")
+    # Code only. The name survives in this block's own explanatory comment, and a bare
+    # substring test would read that as the defect -- the same trap the electron-libraries
+    # test above documents.
+    toolset_block = check.split('get_toolset("coding")', 1)[1].split("def ", 1)[0]
+    code = "\n".join(ln for ln in toolset_block.splitlines() if not ln.lstrip().startswith("#"))
+    assert "REQUIRED_PLUGINS" not in code, (
+        "deriving `wanted` from REQUIRED_PLUGINS leaves every tool outside it unchecked")
+
+
 def test_platform_liveness_is_read_from_the_gateway_not_from_env():
     """Whether a gateway platform is live is the gateway's verdict, not .env's.
 

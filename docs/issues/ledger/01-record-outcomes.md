@@ -1,6 +1,6 @@
 # 01: Record outcomes, so the two thresholds stop being guesses
 
-Status: in-progress
+Status: done (instrument built and live; no real row written yet -- see Progress)
 Blocked by: none
 
 ## Progress
@@ -19,6 +19,16 @@ Blocked by: none
   (fixture rows, no Hermes). **Outstanding: a live `make report` on the host
   (real $HERMES_HOME, currently empty — verifies the driver's empty path) and
   a new session for the plugin tool to be live.**
+- 2026-12-14: both outstanding items verified on the host, so this closes. `make report`
+  against the real `$HERMES_HOME` prints "No outcome rows recorded yet -- nothing to
+  report." and exits 0 -- acceptance criterion 4 observed, not asserted in a fixture.
+  `record_outcome` is registered in the live plugin manager (`trismegistos/escalate ->
+  ['escalate', 'escalation_mode', 'escalation_status', 'record_outcome']`). It had been
+  live for days; it looked absent only because `make check` printed the tool set it
+  expected instead of the one the plugin registered, which is fixed in the same commit.
+  **Not verified, and not verifiable here: no real delegated attempt has written a row
+  yet, so criteria 1 and 6 still rest on fixture rows. The ledger fills at the rate real
+  work happens, which this ticket's own Notes call the point rather than a gap.**
 
 ## Where it stands now
 

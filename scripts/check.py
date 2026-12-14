@@ -57,6 +57,7 @@ def check_plugins() -> None:
 
     discover_plugins(force=True)
     loaded = get_plugin_manager()._plugins
+    registered_by_plugin: dict[str, set[str]] = {}
     for key, tools in REQUIRED_PLUGINS.items():
         plugin = loaded.get(key) or next((p for p in loaded.values() if getattr(p.manifest, "key", None) == key), None)
         if plugin is None:
@@ -68,11 +69,17 @@ def check_plugins() -> None:
         if not plugin.enabled:
             fail(f"{key}: discovered but not enabled (plugins.enabled in config.yaml)")
             continue
-        missing = tools - set(plugin.tools_registered)
+        registered = set(plugin.tools_registered)
+        registered_by_plugin[key] = registered
+        missing = tools - registered
         if missing:
             fail(f"{key}: loaded but did not register {sorted(missing)}")
         else:
-            ok(f"{key}: loaded, tools {sorted(tools)}")
+            # What it registered, not what REQUIRED_PLUGINS expected: echoing the
+            # expectation makes a newly added tool invisible (record_outcome was live for
+            # days while this line kept printing the original three), and it is the same
+            # mistake as reporting a platform's liveness from the file we wrote.
+            ok(f"{key}: loaded, tools {sorted(registered)}")
 
     for key, hooks in REQUIRED_HOOK_PLUGINS.items():
         plugin = loaded.get(key) or next(
@@ -95,9 +102,13 @@ def check_plugins() -> None:
     from toolsets import get_toolset
 
     coding = set((get_toolset("coding") or {}).get("tools", []))
-    # The union, not one plugin's set: hardcoding graft's left every later plugin's tools
-    # unchecked for exactly the trap this check exists for.
-    wanted = set().union(*(t for k, t in REQUIRED_PLUGINS.items() if k.startswith("trismegistos/")))
+    # Every tool these plugins actually registered, not the REQUIRED_PLUGINS expectation:
+    # a tool absent from that constant was not merely unlisted, it was unchecked, which is
+    # the same mistake one level up as hardcoding graft's set used to be one level down.
+    # record_outcome shipped on 2026-12-02 and reached 2026-12-14 never once tested for
+    # toolset membership -- the one trap this check exists for.
+    sets = [t for k, t in registered_by_plugin.items() if k.startswith("trismegistos/")]
+    wanted = set().union(*sets) if sets else set()
     missing = wanted - coding
     if missing:
         fail(f"coding toolset lacks {sorted(missing)}: under coding_context: focus the agent would not see them")
