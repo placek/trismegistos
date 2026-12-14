@@ -393,27 +393,34 @@ def test_the_projects_root_agrees_everywhere_it_is_written_down():
     assert f"{root}:{root}" in mounts, f"{root} is not bind-mounted at the same path: {mounts}"
 
 
-def test_the_wrapper_hands_over_the_launch_directory_unclamped():
-    """The agent starts where you launched it, and that is now anywhere.
+def test_the_wrapper_clamps_the_launch_directory_under_a_container_backend():
+    """Where a session starts has to follow whichever backend is live.
 
-    The clamp this replaces existed because the sandbox bind-mounted exactly the
-    projects tree: a path outside it did not exist in the container, so the wrapper
-    rewrote it to the root rather than let the session land in /root. On the host
-    backend that rewrite is the bug -- a session launched outside the tree could not
-    see the checkout it was launched from (decision 0004). `pwd -P` stays: a shell
-    keeps the spelling you typed, and the physical path is the one git and a
-    delegate_task child agree on.
+    Under `backend: docker` only the projects tree is bind-mounted, so a launch from
+    outside it hands the container a path it does not have: measured, the agent lands in
+    `/root` and nothing says so (decision 0005). The clamp rewrites such a launch to the
+    root instead. It was correctly dropped while the terminal ran on the host, where it
+    was the thing stopping a session from seeing the checkout it was launched from -- so
+    this test is conditional on the backend rather than absolute.
+
+    `pwd -P` holds either way: a shell keeps the spelling you typed, and only the physical
+    path is mounted.
     """
+    config = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    backend = str(config["terminal"].get("backend") or "local").strip().lower()
     template = (ROOT / "bin" / "trismegistos.in").read_text()
-    assert "pwd -P" in template, "the wrapper must resolve $PWD, not pass the typed spelling"
-    assert 'export TERMINAL_CWD="$(pwd -P' in template, "TERMINAL_CWD must be the launch directory"
-    assert "@PROJECTS@" not in template, (
-        "the cwd clamp is gone, so no @PROJECTS@ placeholder may survive -- the Makefile "
-        "no longer substitutes one, and an unsubstituted placeholder would reach the shell")
     makefile = (ROOT / "Makefile").read_text()
-    assert "s|@PROJECTS@|$(PROJECTS)|g" not in makefile, "the dead substitution must be gone too"
-    assert re.search(r"^PROJECTS\s*\?= ", makefile, re.M), (
-        "PROJECTS itself stays: it is the one declaration the test above reads")
+    assert "pwd -P" in template, "the wrapper must resolve $PWD, not pass the typed spelling"
+
+    if backend == "local":
+        assert "@PROJECTS@" not in template, (
+            "on the host backend the clamp is the bug: a session launched outside the tree "
+            "could not see the checkout it came from")
+        return
+    assert 'case "$workdir" in' in template, "a container backend needs the clamp"
+    assert "@PROJECTS@" in template, "the clamp needs the projects root substituted in"
+    assert "s|@PROJECTS@|$(PROJECTS)|g" in makefile, (
+        "an unsubstituted @PROJECTS@ would reach the shell as a literal")
 
 
 def test_every_enabled_platform_plugin_has_its_sdk_extra():
