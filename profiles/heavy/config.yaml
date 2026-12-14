@@ -1,0 +1,94 @@
+# The `heavy` profile: Claude, for the work the local 27B should not be spending a turn on.
+#
+# This is the receiver half of the kanban handoff. The orchestrator writes a card with
+# `assignee: heavy`, the dispatcher inside the gateway claims it and spawns a worker with
+# THIS profile's HERMES_HOME (hermes_cli/kanban_db_dispatch.py -- `_worker_argv`, and the
+# comment at the HERMES_HOME injection: "so the worker reads the profile-scoped
+# config.yaml"). Nothing here is reached by a `delegate_task` call: that path is off in the
+# default profile now, and the card is what replaced it.
+#
+# It works the `default` board and only that board. The mail and calendar profiles work
+# `personal`, and a dispatched worker resolves its board through the pin the dispatcher
+# injects -- "a worker on one board never sees another" (hermes_cli/kanban_db.py). That is
+# the line keeping mail out of Claude's context, and it is enforced rather than advised.
+model:
+  default: claude-sonnet-5
+  provider: anthropic
+  # Sonnet rather than Opus for the reason the default profile's delegation block gives:
+  # ~40% off both directions for the same 1M context. The caveat travels with it --
+  # Sonnet 5's minimum cacheable prefix is 1024 tokens against Opus 5's 512, so a short
+  # brief that used to cache now silently does not (cache_creation_input_tokens: 0, no
+  # error). A card brief is short. Worth watching before calling the saving the full 40%.
+  context_length: 1000000
+
+agent:
+  # A dispatched worker is not an interactive coding session, so there is nothing for
+  # `focus` to collapse against and the kanban tools have to stay reachable: a worker that
+  # cannot call kanban_comment/kanban_complete cannot report, and the card hangs in
+  # progress until the heartbeat gives up on it.
+  coding_context: auto
+  # Delegation stays ON here, unlike the three local profiles. This is the profile that is
+  # meant to cost money: a card worth sending to Claude is usually worth Claude spreading
+  # it across children. The blast radius is bounded by max_concurrent_children below and
+  # by the board pin above, not by denying it the tool.
+  disabled_toolsets: []
+
+delegation:
+  model: claude-sonnet-5
+  provider: anthropic
+  max_spawn_depth: 2
+  max_concurrent_children: 2
+  max_summary_chars: 16000
+  max_iterations: 60
+  subagent_auto_approve: false
+
+# No pins. In the default profile title_generation and compression go to OpenRouter to
+# keep side jobs off the GPU's single slot; here the main model is already a remote API
+# call with no slot to protect, so "auto" (inherit) is both cheaper to reason about and
+# one less provider in the path.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    provider: auto
+    model: ""
+
+plugins:
+  enabled: []
+  disabled: []
+
+# The same sandbox and the same exceptions as decision 0005: this profile does code work
+# in the projects tree, signs commits with the operator's card, and pushes.
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+    - /home/placek/Downloads:/home/pn/Downloads:ro
+    - /home/placek/Documents:/home/pn/Documents:ro
+    - /home/placek/.config/git/config:/home/pn/.config/git/config:ro
+    - /home/placek/.gnupg/pubring.kbx:/home/pn/.gnupg/pubring.kbx:ro
+    - /home/placek/.gnupg/trustdb.gpg:/home/pn/.gnupg/trustdb.gpg:ro
+    - /run/user/1000/gnupg/S.gpg-agent:/home/pn/.gnupg/S.gpg-agent
+    - /run/user/1000/gnupg/S.gpg-agent.ssh:/home/pn/.gnupg/S.gpg-agent.ssh
+    - /home/placek/.ssh/known_hosts:/home/pn/.ssh/known_hosts:ro
+  docker_env:
+    HOME: /home/pn
+    GNUPGHOME: /home/pn/.gnupg
+    SSH_AUTH_SOCK: /home/pn/.gnupg/S.gpg-agent.ssh
+    TZ: Europe/Warsaw
+  docker_extra_args:
+    - --network=host
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+  docker_network: true
+
+timezone: Europe/Warsaw
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

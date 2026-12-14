@@ -1,0 +1,94 @@
+# The `mail` profile: reads the local notmuch store and extracts data from it.
+#
+# NOTHING here may reach a remote provider. That is not a preference -- mail is the most
+# sensitive data on this machine, and a model that reads it must be one that runs on it.
+# Four things enforce it, and they are listed in descending order of how hard they are to
+# undo by editing a config file:
+#
+#   1. The plugin is symlinked into THIS profile's plugins/ and no other, so the manifest
+#      for mail_search/mail_show is not discoverable from a profile that talks to Claude
+#      or OpenRouter. Verified: HERMES_HOME=<home> lists mnemosyne/trismegistos/web,
+#      HERMES_HOME=<home>/profiles/mail lists its own set.
+#   2. No remote credentials in this profile's .env. `hermes profile create` COPIES
+#      OPENROUTER_API_KEY and ANTHROPIC_API_KEY from the parent home -- measured, 73 and
+#      106 bytes -- so they are stripped on install and `make check` fails if they return.
+#      With no key there is nothing to authenticate a remote call with, whatever a config
+#      says.
+#   3. `delegation` is off (below), so no child can be spawned to carry the text out.
+#   4. Every auxiliary task inherits the main model, which is local (below).
+#
+# What NONE of this stops: a human copying an extracted summary onto the `default` board,
+# where the heavy profile reads it. Code cannot tell a summary of a mail from a mail. See
+# docs/decisions/0006.
+model:
+  default: orchestrator
+  provider: llama-router
+  base_url: http://127.0.0.1:8090/v1
+  context_length: 131072
+
+custom_providers:
+  - name: llama-router
+    base_url: http://127.0.0.1:8090/v1
+    model: orchestrator
+    models:
+      orchestrator: {}
+    models_discovered: true
+
+agent:
+  # No `delegate_task` at all. A child inherits the parent's toolsets, and
+  # DELEGATE_BLOCKED_TOOLS in agent/subagents/toolsets.py is a hardcoded frozenset rather
+  # than a config key -- so mail_show cannot be kept from a child by configuration. The
+  # only reliable answer is that there are no children here. Measured: this takes the
+  # selected tool set from 23 to 22 and removes delegate_task.
+  disabled_toolsets:
+    - delegation
+  # Deliberately NOT `focus`. Focus collapses the toolset to `coding` plus MCP servers
+  # (agent/coding_context.py, _posture_toolsets), and this profile runs as a dispatched
+  # kanban worker rather than an interactive coding session -- it needs the kanban tools
+  # to report back on the card it was dispatched for.
+  coding_context: auto
+
+# `auto` on every task means "inherit the main model", and the main model here is the
+# local router. This is the block that closes the two leaks a tool restriction cannot:
+# compression ships the WHOLE conversation, and title_generation a few hundred tokens of
+# it. Both were pinned to OpenRouter in the default profile; here they must not be.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    enabled: true
+    # The derived title is the first line of the conversation -- a mail subject. Keeping
+    # the upgrade on is fine ONLY because the model doing it is local; it is the clearest
+    # example of why `provider: auto` here is load-bearing rather than tidy.
+    model_upgrade_enabled: true
+    provider: auto
+    model: ""
+
+plugins:
+  enabled:
+    - private/mail
+  disabled: []
+
+# The sandbox, with the same exceptions decision 0005 names. Extraction writes its output
+# somewhere, and that somewhere is the projects tree like everything else.
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+  docker_env:
+    HOME: /home/pn
+    TZ: Europe/Warsaw
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+  docker_network: true
+
+timezone: Europe/Warsaw
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

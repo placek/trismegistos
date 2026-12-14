@@ -1,0 +1,9 @@
+name: trismegistos-mail
+version: 0.1.0
+description: "Reads the local notmuch mail store: mail_search returns thread summaries, mail_show returns one thread's messages with bodies truncated to a configured length. Read-only by construction -- no notmuch subcommand that writes is reachable from any code path here. Settings live in mail.yaml beside config.yaml. Installed into one profile only, so no remote provider is configured where these tools exist."
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - mail_search
+  - mail_show

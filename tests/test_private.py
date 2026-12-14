@@ -1,0 +1,201 @@
+"""The local-only plugins: mail (notmuch) and agenda (gcalcli).
+
+Fixture-level, no Hermes and no real mail store: each test puts a fake `notmuch` /
+`gcalcli` on the path the settings name, so the argv under test is the argv the plugin
+really builds. The point of these tests is what the plugin is ALLOWED to run -- a
+mutating subcommand reaching the store is the failure mode, not a wrong field name.
+"""
+import json
+import stat
+
+import pytest
+
+from mail import notmuch, settings as mail_settings
+
+# Logs its argv and answers like notmuch 0.40. FAKE_NOTMUCH_LOG collects the calls.
+FAKE_NOTMUCH = """#!/usr/bin/env python3
+import json, os, sys
+json.dump(sys.argv[1:], open(os.environ["FAKE_NOTMUCH_LOG"], "a")); open(os.environ["FAKE_NOTMUCH_LOG"], "a").write("\\n")
+if sys.argv[1] == "search":
+    json.dump([
+        {"thread": "0000000000001a2b", "timestamp": 1765000000, "date_relative": "wczoraj",
+         "matched": 2, "total": 3, "authors": "Alice, Bob", "subject": "Faktura 12/2026",
+         "tags": ["inbox", "unread"], "query": ["id:1@x", None]},
+    ], sys.stdout)
+elif sys.argv[1] == "show":
+    body = "Dzien dobry,\\n" + ("x" * 9000)
+    msg = lambda i, s: {"id": "%d@x" % i, "match": True, "timestamp": 1765000000 + i,
+                        "tags": ["inbox"], "filename": ["/home/placek/.mail/cur/%d" % i],
+                        "headers": {"Subject": s, "From": "Alice <a@x>", "To": "me@x",
+                                    "Date": "Fri, 05 Dec 2026 10:00:00 +0100"},
+                        "body": [{"id": 1, "content-type": "text/plain", "content": body}]}
+    # notmuch show nests replies: [[[msg, [[reply, []]]]]]
+    json.dump([[[msg(1, "Faktura 12/2026"), [[msg(2, "Re: Faktura 12/2026"), []]]]]], sys.stdout)
+else:
+    sys.stdout.write("[]")
+"""
+
+
+@pytest.fixture
+def fake_notmuch(tmp_path, monkeypatch):
+    fake = tmp_path / "notmuch"
+    fake.write_text(FAKE_NOTMUCH)
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "notmuch.log"
+    monkeypatch.setenv("FAKE_NOTMUCH_LOG", str(log))
+    cfg = mail_settings._merge(mail_settings.DEFAULTS, {"bin": str(fake)})
+    return {"cfg": cfg, "log": log}
+
+
+def calls(world, key="log"):
+    path = world[key]
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def test_search_returns_the_threads_notmuch_found(fake_notmuch):
+    found = notmuch.search("tag:inbox", 10, fake_notmuch["cfg"])
+
+    assert [t["subject"] for t in found["threads"]] == ["Faktura 12/2026"]
+    assert found["threads"][0]["thread"] == "0000000000001a2b"
+    assert found["threads"][0]["tags"] == ["inbox", "unread"]
+
+
+def test_search_bounds_the_result_count_and_never_trusts_the_asked_limit(fake_notmuch):
+    notmuch.search("tag:inbox", 5, fake_notmuch["cfg"])
+    notmuch.search("tag:inbox", 10_000, fake_notmuch["cfg"])
+
+    asked, clamped = calls(fake_notmuch)
+    assert "--limit=5" in asked
+    # max_limit, not the asked 10000: every returned thread is context the model pays for.
+    assert f"--limit={fake_notmuch['cfg']['max_limit']}" in clamped
+
+
+def test_search_cannot_be_talked_into_a_flag(fake_notmuch):
+    """A query is a query. Without `--` notmuch reads a leading dash as its own option,
+    which is how a search string becomes `--output=files` and walks the maildir."""
+    notmuch.search("--output=files", 5, fake_notmuch["cfg"])
+
+    argv = calls(fake_notmuch)[0]
+    assert "--" in argv and argv.index("--") < argv.index("--output=files")
+
+
+def test_show_flattens_the_thread_and_keeps_the_headers(fake_notmuch):
+    shown = notmuch.show("thread:0000000000001a2b", fake_notmuch["cfg"])
+
+    # notmuch nests replies arbitrarily deep; a model wants the messages in order.
+    assert [m["subject"] for m in shown["messages"]] == ["Faktura 12/2026", "Re: Faktura 12/2026"]
+    assert shown["messages"][0]["from"] == "Alice <a@x>"
+    assert shown["messages"][0]["date"] == "Fri, 05 Dec 2026 10:00:00 +0100"
+
+
+def test_show_truncates_each_body_to_the_configured_bound(fake_notmuch):
+    cap = fake_notmuch["cfg"]["body_chars"]
+
+    shown = notmuch.show("thread:0000000000001a2b", fake_notmuch["cfg"])
+
+    first = shown["messages"][0]
+    assert len(first["body"]) <= cap
+    # Truncation has to be visible: a silently cut body reads as a short mail, and a
+    # model that cannot see the cut will answer as if it had the whole thing.
+    assert first["truncated"] is True
+    assert first["body"].startswith("Dzien dobry,")
+
+
+def test_show_never_leaks_the_maildir_path(fake_notmuch):
+    """`filename` is in notmuch's output and is not the model's business: it names a path
+    under the mail store, which is the one thing a read-only tool must not help locate."""
+    shown = notmuch.show("thread:0000000000001a2b", fake_notmuch["cfg"])
+
+    assert "filename" not in shown["messages"][0]
+    assert ".mail" not in json.dumps(shown)
+
+
+class FakeCtx:
+    """Stands in for Hermes' plugin context: records what register_tool was asked for."""
+    def __init__(self):
+        self.tools = {}
+
+    def register_tool(self, name, **kw):
+        self.tools[name] = kw
+
+
+def test_mail_registers_its_two_read_tools_into_the_coding_toolset():
+    from mail import tool as mail_tool
+
+    ctx = FakeCtx()
+    mail_tool.register(ctx)
+
+    assert sorted(ctx.tools) == ["mail_search", "mail_show"]
+    # Under agent.coding_context: focus Hermes collapses the tool list to the `coding`
+    # toolset, so a tool registered anywhere else silently disappears -- for the
+    # orchestrator too, which is the only model allowed to call these.
+    assert {t["toolset"] for t in ctx.tools.values()} == {"coding"}
+
+
+# gcalcli 4.5.1 `agenda --tsv --details=end`, copied from the real thing rather than
+# guessed: a HEADER row first, then start date, start time, end date, end time, title --
+# and an all-day event leaves both time fields EMPTY. The first version of this fake
+# invented `00:00` for all-day and had no header; both passed, and both were wrong
+# against the installed gcalcli (a header parsed as an event, all_day never true).
+FAKE_GCALCLI = """#!/usr/bin/env python3
+import json, os, sys
+json.dump(sys.argv[1:], open(os.environ["FAKE_GCAL_LOG"], "a")); open(os.environ["FAKE_GCAL_LOG"], "a").write("\\n")
+rows = [
+    "start_date\\tstart_time\\tend_date\\tend_time\\ttitle",
+    "2026-12-15\\t09:00\\t2026-12-15\\t09:30\\tStandup",
+    "2026-12-15\\t14:00\\t2026-12-15\\t15:00\\tPrzeglad PR",
+    "2026-12-16\\t\\t2026-12-17\\t\\tUrlop",
+]
+sys.stdout.write("\\n".join(rows) + "\\n")
+"""
+
+
+@pytest.fixture
+def fake_gcalcli(tmp_path, monkeypatch):
+    from agenda import settings as agenda_settings
+    fake = tmp_path / "gcalcli"
+    fake.write_text(FAKE_GCALCLI)
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "gcal.log"
+    monkeypatch.setenv("FAKE_GCAL_LOG", str(log))
+    cfg = agenda_settings._merge(agenda_settings.DEFAULTS, {"bin": str(fake)})
+    return {"cfg": cfg, "log": log}
+
+
+def test_agenda_parses_the_tsv_into_events(fake_gcalcli):
+    from agenda import gcalcli
+
+    got = gcalcli.agenda(7, fake_gcalcli["cfg"])
+
+    assert [e["title"] for e in got["events"]] == ["Standup", "Przeglad PR", "Urlop"]
+    assert got["events"][0] == {"start": "2026-12-15 09:00", "end": "2026-12-15 09:30",
+                                "title": "Standup", "all_day": False}
+    # The header row is data to gcalcli's own formatter and noise to everyone else.
+    assert "title" not in [e["title"] for e in got["events"]]
+    # An all-day event comes back with both time columns empty. Reported as a plain
+    # "2026-12-16 " a model reads it as midnight and schedules around a day that is gone.
+    assert got["events"][2]["all_day"] is True
+    assert got["events"][2]["start"] == "2026-12-16"
+
+
+def test_agenda_asks_for_a_bounded_window(fake_gcalcli):
+    from agenda import gcalcli
+
+    gcalcli.agenda(3, fake_gcalcli["cfg"])
+    gcalcli.agenda(9999, fake_gcalcli["cfg"])
+
+    asked, clamped = calls(fake_gcalcli)
+    assert "agenda" in asked and "--tsv" in asked and "--nocolor" in asked
+    # The window is two dates on the command line, so the clamp shows up as the span
+    # between them rather than as a number in argv.
+    assert asked[-2:] != clamped[-2:]
+
+
+def test_agenda_registers_one_read_tool_into_the_coding_toolset():
+    from agenda import tool as agenda_tool
+
+    ctx = FakeCtx()
+    agenda_tool.register(ctx)
+
+    assert sorted(ctx.tools) == ["calendar_agenda"]
+    assert ctx.tools["calendar_agenda"]["toolset"] == "coding"

@@ -30,6 +30,7 @@
 #|   make restart         the router and the shim, after `install` regenerated a unit
 #|   make reset           reload Hermes itself: relink the profile, restart the gateway
 #|                        (refuses while a session is mid-turn; FORCE=1 interrupts them)
+#|   make profiles        install the named profiles (heavy, mail, calendar) and their wrappers
 #|   make env-sync        add variables new in profile/env.example to the profile's .env
 #|   make test            consistency rules and unit tests; needs no Hermes
 #|   make check-offline   `check` without the router or the shim running
@@ -154,8 +155,31 @@ DIR_LINKS     := $(HERMES_HOME)/skills
 # resolved path leaves the home, or that is itself a symlink (pm/publication.py), so
 # linking the root blocked every catalog plugin. The namespaces this repo owns get
 # linked in individually instead; catalog installs land beside them.
-PLUGIN_NS     := $(patsubst plugins/%/,%,$(wildcard plugins/*/))
+# `private` is excluded, and that exclusion is the confidentiality restriction. It holds
+# the mail and calendar plugins, which go into ONE named profile each and must not be
+# discoverable from the default profile -- discovery is a wildcard over this directory
+# (plugins_discovery.py scans <home>/plugins), so a namespace listed here is a namespace
+# every session can see. The `profiles` target links them in one at a time instead.
+PRIVATE_NS    := private
+PLUGIN_NS     := $(filter-out $(PRIVATE_NS),$(patsubst plugins/%/,%,$(wildcard plugins/*/)))
 PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
+# Named profiles, one per role; the default profile (this repo's `profile/`) is the
+# orchestrator and is not in this list. Hermes stores them under <home>/profiles/<id>/ and
+# each one IS a HERMES_HOME -- proved rather than assumed: get_hermes_home() pointed at a
+# profile dir returns it, and its plugins/ is that profile's own.
+PROFILE_IDS   := heavy mail calendar
+# The profiles that read the operator's own data. Their wrapper unsets remote credentials
+# and `make check` fails if a remote key reappears in their .env.
+LOCAL_ONLY_IDS := mail calendar
+# Which plugin each local-only profile gets. One plugin, not the namespace: linking
+# plugins/private wholesale would put BOTH manifests in BOTH profiles.
+PROFILE_PLUGIN_mail     := private/mail
+PROFILE_PLUGIN_calendar := private/agenda
+# Which kanban board each profile works. `default` is the code board the orchestrator and
+# heavy share; `personal` is mail + calendar and is a separate SQLite file.
+PROFILE_BOARD_heavy     := default
+PROFILE_BOARD_mail      := personal
+PROFILE_BOARD_calendar  := personal
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 UNITS         := trismegistos-llama.service trismegistos-effort.service
@@ -172,6 +196,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
+	profiles profile-strip-credentials \
         ready model effort-verify effort-logs effort-run report \
         install enable disable restart reset env-sync bump pin-llama uninstall purge-state \
         profile-links \
@@ -334,6 +359,7 @@ restart:
 #
 # NOT the router or the shim: those read llama/presets.ini at start and are $(UNITS), so
 # a preset change wants `make restart` instead. `make check` proves the pair agree.
+# `gateway stop` REFUSES while a session is mid-turn, and that refusal is correct: a
 # reload is never worth interrupting work the agent is doing. It surfaces as a failed
 # make target naming the live sessions, which is the honest outcome -- ignoring it would
 # `ensure` against a gateway that never stopped and report a reload that did not happen.
@@ -444,6 +470,73 @@ plugin-links: | $(HERMES_HOME)
 	@if [ -L $(HERMES_HOME)/plugins ]; then rm $(HERMES_HOME)/plugins; fi
 	@mkdir -p $(HERMES_HOME)/plugins
 	@for ns in $(PLUGIN_NS); do ln -sfn $(REPO)/plugins/$$ns $(HERMES_HOME)/plugins/$$ns; done
+
+# The named profiles: heavy (Claude) plus the two local-only ones. Idempotent, and phony
+# for the same reason plugin-links is -- and for a sharper one: `profiles/` is a real
+# directory in this repo, so without .PHONY make calls the target up to date and runs
+# nothing at all, silently.
+#
+# `hermes profile create` must have run first (it seeds the whole directory: cache, cron,
+# sessions, locks). This target takes over the three things it gets wrong for this stack:
+# the config it writes, the credentials it copies in, and the wrapper it points at the
+# wrong Hermes.
+profiles: $(WRAPPER)
+	@for id in $(PROFILE_IDS); do \
+	    home="$(HERMES_HOME)/profiles/$$id"; \
+	    if [ ! -d "$$home" ]; then \
+	        echo "profile '$$id' does not exist yet. Create it with:" >&2; \
+	        echo "  HERMES_HOME=$(HERMES_HOME) $(PREFIX)/hermes/.venv/bin/hermes profile create $$id --no-skills --no-credentials" >&2; \
+	        exit 1; \
+	    fi; \
+	    ln -sfn $(REPO)/profiles/$$id/config.yaml "$$home/config.yaml"; \
+	    mkdir -p "$$home/plugins"; \
+	    plugin=''; \
+	    [ "$$id" = mail ] && plugin='$(PROFILE_PLUGIN_mail)'; \
+	    [ "$$id" = calendar ] && plugin='$(PROFILE_PLUGIN_calendar)'; \
+	    if [ -n "$$plugin" ]; then \
+	        mkdir -p "$$home/plugins/$(PRIVATE_NS)"; \
+	        ln -sfn $(REPO)/plugins/$$plugin "$$home/plugins/$$plugin"; \
+	    fi; \
+	    case " $(LOCAL_ONLY_IDS) " in \
+	        *" $$id "*) \
+	            $(MAKE) --no-print-directory profile-strip-credentials PROFILE_HOME="$$home"; \
+	            sed -e '/@LOCAL_ONLY_BEGIN@/d' -e '/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
+	        *) sed -e '/@LOCAL_ONLY_BEGIN@/,/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
+	    esac; \
+	    board=default; \
+	    [ "$$id" = heavy ] && board='$(PROFILE_BOARD_heavy)'; \
+	    [ "$$id" = mail ] && board='$(PROFILE_BOARD_mail)'; \
+	    [ "$$id" = calendar ] && board='$(PROFILE_BOARD_calendar)'; \
+	    sed -i -e 's|@KANBAN_BOARD@|'"$$board"'|g' $(BIN_DIR)/$$id.tmp; \
+	    sed -i -e 's|@HERMES_HOME@|'"$$home"'|g' -e 's|@PREFIX@|$(PREFIX)|g' \
+	           -e 's|@PROJECTS@|$(PROJECTS)|g' -e 's|@PROFILE@|'"$$id"'|g' $(BIN_DIR)/$$id.tmp; \
+	    chmod +x $(BIN_DIR)/$$id.tmp; mv $(BIN_DIR)/$$id.tmp $(BIN_DIR)/$$id; \
+	    echo "profile $$id: config linked, plugin $${plugin:-none}, board $$board, wrapper $(BIN_DIR)/$$id"; \
+	done
+
+# `hermes profile create` COPIES OPENROUTER_API_KEY and ANTHROPIC_API_KEY out of the parent
+# home into the new profile's .env -- measured on `mail`: 73 and 106 bytes, with --no-skills
+# passed. For a profile whose entire purpose is that no remote model reads the operator's
+# mail, that is the guarantee broken at birth, so the keys are emptied here rather than
+# trusted to a flag. (`--no-credentials` does work -- `calendar` has neither key -- but it
+# only helps a profile created after somebody remembered to pass it.)
+#
+# Emptied, not deleted, and the distinction is the point: an ABSENT key falls back to the
+# process environment, so deleting the line would leave a profile launched from a shell
+# that exports one authenticating against Claude perfectly well. An empty assignment is
+# what a reader sees as "no key". The wrapper unsets them as well; this is the half that
+# survives being launched some other way.
+profile-strip-credentials:
+	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
+	@env="$(PROFILE_HOME)/.env"; touch "$$env"; chmod 600 "$$env"; \
+	for key in ANTHROPIC_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY; do \
+	    if grep -q "^$$key=." "$$env" 2>/dev/null; then \
+	        sed -i "s|^$$key=.*|$$key=|" "$$env"; \
+	        echo "  stripped $$key from $$env"; \
+	    elif ! grep -q "^$$key=" "$$env" 2>/dev/null; then \
+	        printf '%s=\n' "$$key" >> "$$env"; \
+	    fi; \
+	done
 
 # `hermes update`-style bundled-skill syncing must never write into the repo.
 $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)

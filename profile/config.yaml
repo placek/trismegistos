@@ -136,6 +136,23 @@ display:
     slug: paperclip
 
 agent:
+  # No `delegate_task`. Heavy work leaves this profile as a kanban card with
+  # `assignee: heavy`, which the dispatcher inside the gateway claims and runs under the
+  # heavy profile's own HERMES_HOME -- so the handoff is a card, not a child.
+  #
+  # This is a toolset decision and not a `delegation.*` one, which is worth saying because
+  # the obvious-looking key does something else: `delegation.orchestrator_enabled: false`
+  # means "every child is a leaf, whatever max_spawn_depth says" (config_defaults.py), not
+  # "no children". `delegation` is a toolset, so removing the toolset is what removes the
+  # tool. Measured through Hermes' own selector: the selected set goes 23 -> 22 and
+  # delegate_task is the one that leaves.
+  #
+  # The cost, recorded rather than discovered later: the escalation ledger joins an outcome
+  # row to a turn through `turn_key`, and a card has no turn. Tickets 01-03 measured the
+  # in-turn path; with that path off they measure nothing new. docs/issues/kanban/01 is the
+  # rewire, and until it lands the ledger is instrumentation for a path no longer taken.
+  disabled_toolsets:
+    - delegation
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
   # toolset collapsed to the lean coding set, and non-coding skill categories
   # demoted to names-only. The deny-list in agent/coding_context.py is explicit
@@ -197,6 +214,10 @@ agent:
   # Local models spin. 180s status pings surface a stuck run before a /restart.
   gateway_notify_interval: 180
 
+# INERT while `agent.disabled_toolsets` above contains `delegation`: with the toolset gone
+# there is no delegate_task for any of this to configure. Kept rather than deleted because
+# it is the exact configuration to restore if cards turn out to be the wrong handoff, and
+# because docs/issues/kanban/01 may need the comparison. `make check` does not assert on it.
 delegation:
   # The worker is Claude through Anthropic's API; the local model stays the
   # orchestrator that triages, writes the ticket, and verifies what comes back.
@@ -717,3 +738,5 @@ platforms:
 onboarding:
   seen:
     busy_input_prompt: true
+gateway:
+  multiplex_profiles: true
