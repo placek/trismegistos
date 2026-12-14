@@ -1061,3 +1061,48 @@ def test_a_named_profile_names_the_toolsets_its_session_gets(profile_id):
     assert (config.get("agent") or {}).get("coding_context") == "auto", (
         f"{profile_id}: coding_context changed; re-check whether platform_toolsets.cli is "
         "still the thing supplying the session's toolsets")
+
+
+# Toolsets that can put data somewhere the operator did not choose. Named individually
+# because `coding` is a COMPOSITE: platform_toolsets.cli names [coding, kanban] and that
+# expands to fourteen toolsets, browser and web among them. `agent.disabled_toolsets`
+# strips a name even out of a composite, which is the only lever that reaches inside.
+EGRESS_TOOLSETS = ("browser", "web", "connections", "code_execution", "vision")
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_has_no_way_to_carry_the_data_out_itself(profile_id):
+    """Having no remote credential keeps a remote MODEL out; this keeps the AGENT from
+    taking the data somewhere. They are different holes and the second one was real: the
+    calendar profile went looking for Google Calendar through `manage_connections` and a
+    browser instead of calling `calendar_agenda`, because it had both.
+
+    `vision` and `code_execution` are on the list for a second reason -- both run on a
+    remote provider, so they are the same leak as an auxiliary pin under another name.
+    """
+    disabled = _profile_config(profile_id)["agent"]["disabled_toolsets"] or []
+    missing = [name for name in EGRESS_TOOLSETS if name not in disabled]
+    assert missing == [], f"{profile_id}: {missing} not disabled, so the agent can reach out"
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_runs_an_air_gapped_container(profile_id):
+    """`curl` from terminal() is an egress path that no credential check and no disabled
+    toolset would catch. It costs nothing to close: the plugins run HOST-side, so notmuch
+    and gcalcli are unaffected, and the container exists here only to write an extract to a
+    mounted path. Verified through Hermes' own backend: NO-DNS and EGRESS=000.
+    """
+    terminal = _profile_config(profile_id)["terminal"]
+    assert terminal["docker_network"] is False, f"{profile_id}: the container has a network"
+    # And host networking must never be reintroduced through the back door: docker_extra_args
+    # is appended last and is NOT content-filtered by Hermes.
+    assert "--network=host" not in " ".join(terminal.get("docker_extra_args") or [])
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar"])
+def test_a_local_only_profile_is_told_no_web_route_exists(profile_id):
+    """The failure was a model reaching for a Google login page, and half of that fix is
+    the tools being gone. The other half is saying so: a profile that finds its one tool
+    erroring should report the error, not invent a route around it."""
+    soul = (ROOT / "profiles" / profile_id / "SOUL.md").read_text()
+    assert "no browser" in soul, f"{profile_id}: the system prompt does not rule out a browser"

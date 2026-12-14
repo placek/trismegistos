@@ -49,6 +49,27 @@ agent:
   # selected tool set from 23 to 22 and removes delegate_task.
   disabled_toolsets:
     - delegation
+  # Every toolset that can reach the network, stripped by name. This is NOT redundant with
+  # having no credentials: those keep a remote MODEL out, these keep the agent from putting
+  # the data somewhere itself. It was learned the hard way -- the calendar profile went
+  # looking for Google Calendar through `manage_connections` and a browser instead of
+  # calling calendar_agenda, because it had both.
+  #
+  # Named individually because `coding` is a COMPOSITE: platform_toolsets.cli names
+  # [coding, kanban] and that expands to fourteen toolsets including browser, web,
+  # connections, code_execution and vision. disabled_toolsets strips a name "even out of
+  # composite" (tui_gateway/agent_factory, _load_disabled_toolsets), which is the only lever
+  # that reaches inside the expansion. Measured: 37 tools -> 28, with browser_cdp,
+  # browser_exec, browser_vault, manage_connections, web_search, web_extract and
+  # vision_analyze gone, and calendar_agenda, terminal, read_file and the kanban tools kept.
+  #
+  # vision and code_execution are on the list for a second reason: both run on a remote
+  # provider, so they are the same leak as an auxiliary pin wearing a different name.
+    - browser
+    - web
+    - connections
+    - code_execution
+    - vision
   # Deliberately NOT `focus`. Focus collapses the toolset to `coding` plus MCP servers
   # (agent/coding_context.py, _posture_toolsets), and this profile runs as a dispatched
   # kanban worker rather than an interactive coding session -- it needs the kanban tools
@@ -124,7 +145,12 @@ terminal:
   docker_run_as_host_user: true
   docker_mount_cwd_to_workspace: false
   docker_persist_across_processes: true
-  docker_network: true
+  # No network in the container at all (`--network=none`; Hermes' own word for it is
+  # air-gapped). The plugins run HOST-side, so notmuch and gcalcli are unaffected -- the
+  # container exists here only to write an extract to a mounted path, and it needs nothing
+  # from the network to do that. Without this, `curl` from terminal() is an egress path
+  # that no credential check and no disabled toolset would catch.
+  docker_network: false
 
 timezone: Europe/Warsaw
 _default_plugins_installed:

@@ -26,6 +26,19 @@ is not an oversight: changing a calendar sends invitations and changes what othe
 see, which is an outward-facing act and belongs to the operator. If something should be
 added or moved, say exactly what, and let them do it.
 
+## There is no Google account here, and no browser
+
+`calendar_agenda` is the only way to the calendar from this profile. Not the first way —
+the **only** way. There is no browser, no web search, no connections manager, and the
+container has no network at all; `gcalcli` is already authenticated on the host and the
+tool calls it for you.
+
+So if the agenda looks unavailable, do not go looking for a Google login, a web page, or an
+OAuth flow: those are absent on purpose, and reaching for them is the one failure mode this
+profile has had. Call `calendar_agenda`. If it errors, report the error — that is a real
+finding about the machine, and inventing a route around it would be the opposite of what
+this profile is for.
+
 ## How to do the work
 
 1. **Ask for the window you need.** `calendar_agenda(days)` reads from today forward and is
