@@ -23,12 +23,17 @@ custom_providers:
 # The model + custom_providers blocks above are deliberately left untouched.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# terminal() runs on the host, in this user's own session. The container backend was
-# the original choice and `docs/decisions/0004-the-terminal-runs-on-the-host.md` says
-# why it went: one bind mount is one visible tree, and everything outside
-# /srv/data/projects — $HERMES_HOME, ~/.config, the nix store paths a build needs —
-# simply was not there. The isolation that bought is gone with it: a terminal() call
-# is now this user's shell, with this user's reach.
+# terminal() runs in the trismegistos-sandbox container again. Decision 0004 took it to
+# the host and decision 0005 brings it back: the fault 0004 diagnosed was real but
+# misattributed. One bind mount made the sandbox unusable -- no keys, so no signed commit
+# and no push; nothing from ~/Downloads; no reach to a service the operator had started --
+# and 0004 read that as "the isolation is thin, drop it" when it was "the mount list is
+# too narrow". The exceptions below are what make it usable; 0005 records what each buys.
+#
+# The one exception NOT made, and the reason this is a sandbox at all: /var/run/docker.sock
+# stays out. A container that can run `docker compose up` is root on the host wearing a
+# sandbox's clothes. So the agent VERIFIES services the operator started (hence the host
+# network) and never starts them itself.
 #
 # There is deliberately no `cwd` key: an explicit one here overrides TERMINAL_CWD
 # (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper hands
@@ -36,17 +41,56 @@ custom_providers:
 # reads as unset rather than as the launch directory, so leaving it out is what makes
 # the wrapper's value win.
 terminal:
-  backend: local
+  backend: docker
   temp_dir: ''
-  # Kept, inert, and deliberately not deleted: `backend: docker` above is the whole of
-  # the way back, and the `headless` skill has no other home — its Chromium lives in
-  # this image and nothing on the host runs it. `make install` still builds the image
-  # and `make check` still reports it, as the thing that is ready rather than the thing
-  # that is in use. Keep the mount and the two plugins' workdir_roots in step
-  # (`make test`) so a flip back is one key, not a hunt.
   docker_image: trismegistos-sandbox:local
+
+  # Every path the agent may see. Projects stay mounted at the SAME path as the host, so
+  # a workdir the agent names is a workdir a delegate_task child resolves identically.
+  #
+  # The home-relative entries land in /home/pn, NOT /home/placek, and that is not a typo.
+  # uid 1000 inside this image is `pn`, and OpenSSH resolves `~` through getpwuid() rather
+  # than $HOME -- so ssh reads /home/pn/.ssh/known_hosts whatever HOME says. Mounting the
+  # operator's home path instead left `ssh-keygen -F github.com` finding nothing while the
+  # file sat there readable, and push failed on a host key the file actually contained.
+  # One home for every tool is the fix; /home/pn is the image's, so the image is the one
+  # place that could invalidate it.
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # Read-only on purpose: the agent reads what you put there, and cannot write back.
+    - /home/placek/Downloads:/home/pn/Downloads:ro
+    - /home/placek/Documents:/home/pn/Documents:ro
+    # Identity, so a commit is yours: name, email, user.signingkey, commit.gpgsign.
+    # Git's global config is XDG here, not ~/.gitconfig.
+    - /home/placek/.config/git/config:/home/pn/.config/git/config:ro
+    # The PUBLIC half of the keyring, and the agent sockets that do the signing. The
+    # secret keys are on an OpenPGP card (`ssb>` against serial D2760001...19784308, and
+    # `sec#` -- the primary is not on this machine at all), so forwarding these grants
+    # USE and nothing else: the key physically cannot leave the token, which is what makes
+    # agent forwarding safe here and would not make it safe with a software key.
+    - /home/placek/.gnupg/pubring.kbx:/home/pn/.gnupg/pubring.kbx:ro
+    - /home/placek/.gnupg/trustdb.gpg:/home/pn/.gnupg/trustdb.gpg:ro
+    - /run/user/1000/gnupg/S.gpg-agent:/home/pn/.gnupg/S.gpg-agent
+    # Same card, [A] subkey, via gpg-agent's enable-ssh-support: this IS the ssh agent.
+    - /run/user/1000/gnupg/S.gpg-agent.ssh:/home/pn/.gnupg/S.gpg-agent.ssh
+    # Without it `git push` fails host verification; ~/.ssh is otherwise unmounted, so no
+    # private key is reachable even by name.
+    - /home/placek/.ssh/known_hosts:/home/pn/.ssh/known_hosts:ro
+
+  # gpg honours GNUPGHOME, git honours HOME, ssh honours neither (see above) -- naming all
+  # three keeps the three tools pointed at one home instead of three.
+  docker_env:
+    HOME: /home/pn
+    GNUPGHOME: /home/pn/.gnupg
+    SSH_AUTH_SOCK: /home/pn/.gnupg/S.gpg-agent.ssh
+
+  # The host's network namespace, so `localhost:8700` inside the container is the service
+  # the operator started outside it -- a project's own config says localhost and should not
+  # have to be edited to be testable. The cost is explicit: this is reach to every service
+  # on this host, the router and the shim included, not just the one being verified.
+  docker_extra_args:
+    - --network=host
+
   # Files the agent writes stay owned by you, not root.
   docker_run_as_host_user: true
   docker_mount_cwd_to_workspace: false

@@ -1,12 +1,19 @@
 ---
 title: The terminal runs on the host
 type: decision
-status: accepted
-updated: 2026-12-11
+status: superseded by 0005-the-sandbox-with-named-exceptions.md
+updated: 2026-12-14
 tags: [sandbox, terminal, skills]
 ---
 
 # 0004 The terminal runs on the host
+
+> **Superseded by [0005](0005-the-sandbox-with-named-exceptions.md).** The three problems
+> below are real and were measured; the conclusion drawn from them was not. Each one was a
+> missing mount, not a reason to drop the boundary: keys the container could not reach,
+> a home it could not read, a service it could not call. 0005 names seven exceptions,
+> refuses the eighth (`docker.sock`), and the sandbox came back usable. Read this file for
+> what was wrong with the narrow mount list -- not for the verdict.
 
 `terminal.backend` is `local`: every `terminal()` call runs in this user's own session,
 with this user's reach. The `trismegistos-sandbox:local` image and the `docker_*` keys
