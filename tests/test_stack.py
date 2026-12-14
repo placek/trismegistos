@@ -1288,3 +1288,26 @@ def test_the_robot_platform_is_started_and_not_merely_registered():
     platforms = ((_profile_config("buddy").get("gateway") or {}).get("platforms") or {})
     assert (platforms.get("buddy") or {}).get("enabled") is True, (
         "the buddy platform is registered but never started: no listener for the robot")
+
+
+@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy"])
+def test_every_profile_speaks_with_the_same_local_voice(profile_id):
+    """Two defaults closed in one rule.
+
+    Hermes' default TTS provider is `edge` -- Microsoft's CLOUD voice -- and a profile with
+    no `tts:` block of its own silently gets it. For the local-only profiles that is the same
+    class of hole as the egress toolsets: a default that sends audio off this machine,
+    waiting for somebody to switch one thing on.
+
+    And one voice, not five: piper keeps loaded voices in a process-wide LRU of three keyed
+    by voice file (synthesis/local.py:27-50), and one multiplexed gateway serves every
+    profile -- so a shared voice is one entry however many profiles speak. It also means a
+    reply sounds the same whoever answered, which matters when the operator cannot see which
+    profile is talking.
+    """
+    default = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
+    tts = _profile_config(profile_id).get("tts") or {}
+    assert tts.get("provider") == "piper", (
+        f"{profile_id}: tts.provider is {tts.get('provider')!r}; an absent block means `edge`, "
+        "which is a cloud service")
+    assert (tts.get("piper") or {}).get("voice") == default["tts"]["piper"]["voice"]
