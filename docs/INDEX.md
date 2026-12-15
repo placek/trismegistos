@@ -1,44 +1,56 @@
 ---
-title: Documentation index
 type: index
 status: current
 updated: 2026-12-15
-tags: [index]
 ---
-Start here. One line per doc, grouped by folder.
 
-This tree is young: it holds the decisions and the work plan for the skill
-system, and nothing else yet. Adopting the full layout the `docs` skill
-prescribes (`state/`, `log/`, `findings/`, `runbooks/`) is itself a planned
-task — [adopt the docs layout](issues/adopt-docs-layout.md).
+# Docs index
 
-## How to find things
+| file | type | status |
+|---|---|---|
+| [state/overview.md](state/overview.md) | state | current |
+| [state/architecture.md](state/architecture.md) | state | current |
+| [state/status.md](state/status.md) | state | current |
+| [state/known-limits.md](state/known-limits.md) | state | current |
+| [decisions/0001-skill-categories-in-the-harness.md](decisions/0001-skill-categories-in-the-harness.md) | decision | accepted |
+| [decisions/0002-the-scratch-workspace.md](decisions/0002-the-scratch-workspace.md) | decision | accepted |
+| [decisions/0003-claude-code-as-a-worker.md](decisions/0003-claude-code-as-a-worker.md) | decision | accepted |
+| [decisions/0004-the-terminal-runs-on-the-host.md](decisions/0004-the-terminal-runs-on-the-host.md) | decision | superseded |
+| [decisions/0005-the-sandbox-with-named-exceptions.md](decisions/0005-the-sandbox-with-named-exceptions.md) | decision | accepted |
+| [decisions/0006-a-profile-per-role-and-two-boards.md](decisions/0006-a-profile-per-role-and-two-boards.md) | decision | accepted |
+| [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
+| [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
+| [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
-- Why we chose X -> `decisions/`
-- What we learned about a dependency -> `findings/`
-- What is planned, in progress or rejected -> `issues/`
-- Search: `grep -ril "keyword" docs/`
-- Which commit introduced a doc: `git log --diff-filter=A -- <path>`
+## Runbooks
 
-## Decisions
-
-- [0001 Skill categories in the harness](decisions/0001-skill-categories-in-the-harness.md) - accepted - the three shapes, how each one starts, and where the rules live
-- [0002 The scratch workspace](decisions/0002-the-scratch-workspace.md) - accepted - one session-scoped root for everything temporary, swept one generation
-- [0003 Claude Code as a worker](decisions/0003-claude-code-as-a-worker.md) - accepted - the subscription runs the work, Hermes stays the harness, one skill tree in capability language
-- [0004 The terminal runs on the host](decisions/0004-the-terminal-runs-on-the-host.md) - superseded by 0005 - the docker sandbox showed one tree and hid the rest
-- [0005 The sandbox, with named exceptions](decisions/0005-the-sandbox-with-named-exceptions.md) - accepted - the fault was the mount list, not the boundary: seven exceptions in, the docker socket out
-- [0006 A profile per role, and two boards](decisions/0006-a-profile-per-role-and-two-boards.md) - accepted - orchestrator, heavy, mail and calendar as separate profiles coordinating through the kanban; mail never reaches a remote model
-
-## Findings
-
-- [Sterowanie Hermes Desktop ze skryptu](findings/hermes-desktop-control-surfaces.md) - current - trzy rozlaczne powierzchnie (RPC bramki, deep link, klawiatura) i `hermesctl`, ktory na nich stoi
+| file | topic |
+|---|---|
+| [runbooks/install.md](runbooks/install.md) | requirements, `make install`, migrating from `home.nix` |
+| [runbooks/effort-shim.md](runbooks/effort-shim.md) | the shim's knobs and how to calibrate them |
+| [runbooks/sandbox.md](runbooks/sandbox.md) | the container, its mounts, its traps |
+| [runbooks/operations.md](runbooks/operations.md) | where to launch, getting a change made, graft, live-checkout edits |
+| [runbooks/make-targets.md](runbooks/make-targets.md) | everyday targets and pinning updates |
+| [runbooks/troubleshooting.md](runbooks/troubleshooting.md) | known symptoms and fixes |
 
 ## Issues
 
-Work items live in `docs/issues/`, governed by the `issues` skill: plain
-`Status:` lines rather than front matter, so `grep` finds work. Individual
-tickets are not indexed here.
+Work items live in [issues/](issues/) (layout and states: the `issues`
+skill). Individual tickets are not indexed here; the top-level work items:
 
-- [skill-harness/](issues/skill-harness/spec.md) - feature - wiring the three categories into the running agent
-- [adopt-docs-layout](issues/adopt-docs-layout.md) - task - bring this repo under the `docs` skill in full
-- [kanban/](issues/kanban/01-rejoin-the-ledger-to-cards.md) - enhancement - the outcome ledger joins on `turn_key` and a card has no turn; rejoin it
+| work item | what it is |
+|---|---|
+| [issues/skill-harness/](issues/skill-harness/) | the skill discipline harness (done) |
+| [issues/adopt-docs-layout.md](issues/adopt-docs-layout.md) | adopt the full docs layout |
+| [issues/kanban/](issues/kanban/) | rejoin the ledger to kanban cards |
+| [issues/graft/](issues/graft/) | the graft code-graph plugin (implemented) |
+| [issues/escalation/](issues/escalation/) | the escalation instrument |
+| [issues/ledger/](issues/ledger/) | the outcome ledger |
+| [issues/retire-custom-providers.md](issues/retire-custom-providers.md) | retire the custom provider entries |
+| [issues/telegram-sethome-channel.md](issues/telegram-sethome-channel.md) | set the Telegram channel to `sethome` |
+
+## Archive
+
+Pre-migration docs live in [_archive/](_archive/) with their original
+paths. They are preserved unchanged; nothing in the live tree links to
+stale targets inside them — links found there are reported, not fixed.

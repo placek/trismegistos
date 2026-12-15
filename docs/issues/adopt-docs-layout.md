@@ -1,6 +1,6 @@
 # Adopt the docs layout in full
 
-Status: ready-for-agent
+Status: done
 Type: enhancement
 Blocked by: none
 
@@ -36,3 +36,22 @@ Bring the repo under the `docs` skill, through that skill's Init and Migration w
 ## Out of scope
 
 - Changing any skill: this is the repo catching up with them.
+
+## Comments
+
+- 2026-12-15: done. `state/` (overview, architecture, status, known-limits),
+  `runbooks/` (install, effort-shim, sandbox, operations, make-targets,
+  troubleshooting) and `log/` created; root README split to a non-technical
+  page; `INDEX.md` restructured. Audit fixes: four dead decision links in
+  the old INDEX (and 0006 missing), `0004`'s invalid status value, the
+  finding's `current` status, `makefile-notes.md` front matter.
+  Two deviations, both forced by live contracts: (1) the `AGENTS.md`
+  pointer block was not added — the write is approval-gated and the
+  prompt timed out; it stays open for a host-side session; (2) the root
+  README keeps the `### Skill index` table because
+  `tests/test_stack.py::test_the_readme_skill_index_matches_the_skills_on_disk`
+  reads it from the root README — the tested contract wins over the
+  "no paths" acceptance line. Verification: no broken links, no sensitive
+  data, state claims spot-checked against the code, and the test suite's
+  failure set is identical to the unmodified base commit (35 environmental
+  failures, `/tmp` noexec). Log: `docs/log/2026-12-15-adopt-docs-layout.md`.

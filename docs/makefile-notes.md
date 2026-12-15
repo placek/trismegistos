@@ -1,3 +1,11 @@
+---
+title: Makefile notes
+type: finding
+status: confirmed
+updated: 2026-12-15
+tags: [makefile, nix, systemd, traps]
+---
+
 # Makefile notes
 Why the rules in `Makefile` are shaped the way they are. Each section is named after
 the target or variable it explains, and the Makefile carries a one-line pointer back.

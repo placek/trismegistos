@@ -1,7 +1,8 @@
 ---
 title: The terminal runs on the host
 type: decision
-status: superseded by 0005-the-sandbox-with-named-exceptions.md
+status: superseded
+superseded_by: 0005-the-sandbox-with-named-exceptions.md
 updated: 2026-12-14
 tags: [sandbox, terminal, skills]
 ---
