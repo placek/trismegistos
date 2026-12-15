@@ -757,3 +757,4 @@ onboarding:
     busy_input_prompt: true
 gateway:
   multiplex_profiles: true
+  service_install_choice: install

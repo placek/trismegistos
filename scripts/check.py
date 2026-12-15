@@ -912,6 +912,53 @@ EGRESS_MARKERS = ("browser_", "web_search", "web_extract", "manage_connections",
 AVATAR_EXTS = ("png", "jpg", "webp")
 
 
+def check_gateway_service() -> None:
+    """Is the gateway a background service, or something an app window is holding up?
+
+    buddy needs the first: the robot talks to a socket the gateway owns, and a brain that
+    only exists while a desktop menu entry is running is not one a robot can rely on.
+
+    NRestarts is checked because of how this failed when it was installed: `gateway run`
+    found a standalone gateway already serving the profile, printed "nothing to start" and
+    exited 0, and `Restart=always` turned that into a loop at six seconds a cycle. The unit
+    reads `active` throughout -- only the counter says otherwise.
+    """
+    print("gateway service")
+    unit = None
+    units = Path.home() / ".config" / "systemd" / "user"
+    if units.is_dir():
+        unit = next((u.name for u in units.glob("hermes-gateway-*.service")), None)
+    if unit is None:
+        warn("not installed as a service -- it only runs while something starts it "
+             "(`make gateway`)")
+        return
+
+    def _systemctl(*args: str) -> str:
+        try:
+            return subprocess.run(["systemctl", "--user", *args], capture_output=True,
+                                  text=True, timeout=20).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    state, enabled = _systemctl("is-active", unit), _systemctl("is-enabled", unit)
+    restarts = _systemctl("show", unit, "-p", "NRestarts", "--value") or "0"
+    if state != "active":
+        fail(f"{unit} is {state or 'unknown'}, not active")
+    elif enabled != "enabled":
+        fail(f"{unit} is active but {enabled or 'not enabled'} -- it will not come back")
+    elif restarts.isdigit() and int(restarts) > 3:
+        fail(f"{unit} has restarted {restarts} times -- a `gateway run` that finds another "
+             "gateway already serving this profile exits 0 and systemd respawns it")
+    else:
+        ok(f"{unit}: active, enabled, {restarts} restarts")
+    # Linger is what makes it survive a logout, which is the whole point for the robot.
+    linger = subprocess.run(["loginctl", "show-user", os.environ.get("USER", ""), "-p", "Linger"],
+                            capture_output=True, text=True).stdout.strip()
+    (ok if linger.endswith("yes") else warn)(
+        "linger enabled (survives logout)" if linger.endswith("yes")
+        else "linger is off -- the service stops when you log out")
+
+
 def check_avatars() -> None:
     """Every avatar this repo ships is installed, and still points back here.
 
@@ -1159,6 +1206,7 @@ def main() -> int:
     check_approval_context()
     check_tools()
     check_gateway_platforms()
+    check_gateway_service()
     check_avatars()
     check_private_profiles()
     check_private_host_tools()

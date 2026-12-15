@@ -31,6 +31,7 @@
 #|   make reset           reload Hermes itself: relink the profile, restart the gateway
 #|                        (refuses while a session is mid-turn; FORCE=1 interrupts them)
 #|   make profiles        install the named profiles (heavy, mail, calendar) and their wrappers
+#|   make gateway         run the gateway as a background service, not from the app
 #|   make env-sync        add variables new in profile/env.example to the profile's .env
 #|   make test            consistency rules and unit tests; needs no Hermes
 #|   make check-offline   `check` without the router or the shim running
@@ -256,7 +257,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-	profiles profile-strip-credentials profile-skills \
+	profiles profile-strip-credentials profile-skills gateway \
         ready model effort-verify effort-logs effort-run report \
         install enable disable restart reset env-sync bump pin-llama uninstall purge-state \
         profile-links \
@@ -674,6 +675,27 @@ profile-strip-credentials:
 	        printf '%s=\n' "$$key" >> "$$env"; \
 	    fi; \
 	done
+
+# The gateway as a background service, so it is up without the desktop app being open.
+# That is what buddy needs: the robot talks to a socket the gateway owns, and a brain that
+# only exists while a menu entry is running is not a brain a robot can rely on.
+#
+# Hermes writes this unit, unlike the other four in this repo, and the reason is the
+# [Service] block rather than laziness. It carries a restart CONTRACT that is Hermes' own:
+# RestartForceExitStatus / RestartPreventExitStatus / SuccessExitStatus distinguish "restart
+# me" from "stop, this is fatal", plus HERMES_SUPERVISED_CHILD, ExecReload through SIGUSR1,
+# and a watchdog when one is configured. A hand-rolled unit that got those wrong would
+# either loop on a fatal error or treat a requested restart as a crash -- silently, both.
+#
+# User-level and never --system: this whole stack is `systemctl --user`, HERMES_HOME lives
+# under this account, and a system unit would lose the gpg-agent sockets that sign commits.
+#
+# Idempotent by default. `make gateway FORCE=1` reinstalls over an existing definition,
+# which is also what repoints a unit pinning some other HERMES_HOME.
+gateway:
+	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway install \
+	    $(if $(FORCE),--force,--if-missing) --start-on-login --start-now
+	@HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway service-status
 
 # `hermes update`-style bundled-skill syncing must never write into the repo.
 $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)
