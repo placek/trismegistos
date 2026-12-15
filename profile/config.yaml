@@ -758,3 +758,5 @@ onboarding:
 gateway:
   multiplex_profiles: true
   service_install_choice: install
+approvals:
+  mode: "smart"
