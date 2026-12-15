@@ -1,7 +1,10 @@
 name: trismegistos-stackchan
 version: 0.1.0
 kind: platform
-description: "Registers `buddy` as a Hermes gateway platform: the Stack-chan on the desk. A clip the device uploads arrives as MessageType.VOICE and Hermes transcribes it deterministically on the way in; the reply is synthesised by auto-TTS and handed back for the device to collect. Carries the half of buddy's bridge that is not speech -- the one-turn window and the command queue a polling device needs -- and nothing else. Settings live in stackchan.yaml beside config.yaml."
+description: "Registers `buddy` as a Hermes gateway platform: the Stack-chan on the desk. A clip the device uploads arrives as MessageType.VOICE and Hermes transcribes it deterministically on the way in; the reply is synthesised by auto-TTS and handed back for the device to collect. Carries the half of buddy's bridge that is not speech -- the one-turn window and the command queue a polling device needs -- plus the body as three tools: a line said out loud, what the device reports, and power interpreted rather than relayed. Settings live in stackchan.yaml beside config.yaml."
 author: placek
 license: MIT
-provides_tools: []
+provides_tools:
+  - stackchan_say
+  - stackchan_status
+  - stackchan_battery

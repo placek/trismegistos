@@ -896,7 +896,8 @@ def _session_tools(profile_home: Path) -> dict | None:
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
 PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",),
-                 "buddy": ("mail_search", "calendar_agenda", "diurnus_today", "diurnus_note")}
+                 "buddy": ("mail_search", "calendar_agenda", "diurnus_today", "diurnus_note",
+                           "stackchan_say", "stackchan_status", "stackchan_battery")}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking

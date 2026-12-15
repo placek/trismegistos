@@ -10,19 +10,30 @@ tool to forget), the agent answers, and auto-TTS synthesises the reply before it
 check anywhere in the auto-TTS gates: the base class synthesises first and then falls through to
 ``_send_media_fallback_notice``, which posts TEXT. An adapter without this override pays for the
 synthesis and the robot stays silent.
+
+Two more overrides, both earning their keep against measured behaviour rather than taste:
+
+* ``_synthesize_auto_tts`` asks for a ``.wav``. The base builds ``.ogg`` for the four Opus
+  platforms and ``.mp3`` for everyone else (``base.py:202-218``), so this platform was being
+  handed an MP3 and serving it as ``audio/wav`` -- which an ESP32 cannot decode. Piper writes a
+  WAV and ffmpeg converts it (``speech/synthesis/delivery.py:232-244``); requesting ``.wav``
+  makes ``_finalize_wav_output`` return early, so the robot gets piper's own bytes at piper's
+  own rate and the stack pays for no conversion at all.
+* ``send_voice`` reads the BYTES before returning. The file it is handed is deleted in a
+  ``finally`` the moment it returns (``base.py:4300-4307``), so a path kept here is a path to
+  nothing by the time the device asks.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from gateway.config import Platform, PlatformConfig
 from gateway.platforms.base import BasePlatformAdapter, SendResult, cache_audio_from_bytes_async
 from gateway.platforms.event import MessageEvent, MessageType
 
-from . import device, http_api, settings, speech_text
+from . import audio, body, device, http_api, settings, speech_text
 
 logger = logging.getLogger(__name__)
 
@@ -48,12 +59,16 @@ class StackchanAdapter(BasePlatformAdapter):
     def __init__(self, platform_config: PlatformConfig) -> None:
         super().__init__(config=platform_config, platform=Platform(PLATFORM))
         self._cfg = settings.load()
-        self._window = device.TurnWindow()
+        self._window = device.TurnWindow(turn_ttl_s=float(self._cfg["turn_ttl_s"]),
+                                         reply_ttl_s=float(self._cfg["reply_ttl_s"]))
         self._queue = device.CommandQueue(limit=int(self._cfg["queue_limit"]))
         self._telemetry: Dict[str, Any] = {}
+        self._clips = device.ClipStore()
         self._api: Optional[http_api.DeviceAPI] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._reply_at = 0.0
+        #: Whether this turn already handed over audio, so ``send`` knows it is the tail of a
+        #: spoken turn rather than a text-only one. Both run on every voice turn.
+        self._spoke = False
 
     # -- lifecycle ----------------------------------------------------------
 
@@ -65,7 +80,8 @@ class StackchanAdapter(BasePlatformAdapter):
         self._api = http_api.DeviceAPI(
             self._cfg, on_turn=self._on_turn, on_reply=self._on_reply,
             on_commands=self._queue.drain, on_telemetry=self._telemetry.update,
-            on_interrupt=self._window.interrupt)
+            on_interrupt=self._window.interrupt, on_wait=self._queue.wait,
+            is_busy=lambda: self._window.busy, on_clip=self._clips.take)
         try:
             self._api.start()
         except OSError as exc:
@@ -73,13 +89,35 @@ class StackchanAdapter(BasePlatformAdapter):
                          self._cfg["bind"], self._cfg["port"], exc)
             self._api = None
             return False
+        # The body toolset reaches the device through here; registration happened at plugin
+        # load, when there was no adapter to hand it.
+        body.attach(self)
         self._mark_connected()
         return True
 
     async def disconnect(self) -> None:
+        body.detach()
         if self._api is not None:
             self._api.stop()
             self._api = None
+
+    # -- what the body toolset needs, and nothing more -----------------------
+
+    @property
+    def telemetry(self) -> Dict[str, Any]:
+        """Whatever the bridge last posted to /telemetry. Interpreted on that side, where the
+        liveness signal is; see `body.Body.battery`."""
+        return self._telemetry
+
+    def offer_clip(self, wav: bytes, rate: int, channels: int = 1) -> str:
+        """Park audio for the device to fetch, outside the turn window. Returns its id."""
+        return self._clips.put(wav, rate, channels)
+
+    def queue_clip(self, clip_id: str) -> None:
+        self._queue.put({"type": "speak", "url": f"/clip/{clip_id}"})
+
+    def queue_face(self, emotion: str) -> None:
+        self._queue.put_first({"type": "face", "emotion": emotion})
 
     # -- inbound ------------------------------------------------------------
 
@@ -92,6 +130,7 @@ class StackchanAdapter(BasePlatformAdapter):
         """
         if not self._window.begin():
             return False
+        self._spoke = False
         loop = self._loop
         if loop is None:                                   # pragma: no cover - connect() sets it
             self._window.finish()
@@ -117,22 +156,46 @@ class StackchanAdapter(BasePlatformAdapter):
             logger.error("[buddy] the turn fell over: %s", exc, exc_info=True)
             self._window.finish()
 
-    def _on_reply(self) -> Optional[str]:
-        """The finished audio, once, and only while it is still worth hearing."""
-        path = self._window.take_reply()
-        if path and (time.monotonic() - self._reply_at) > float(self._cfg["reply_ttl_s"]):
-            logger.info("[buddy] dropped a reply the robot never collected")
-            return None
-        return path
+    def _on_reply(self) -> Optional[device.Reply]:
+        """The finished audio, once. Freshness is the window's business, not the socket's."""
+        return self._window.take_reply()
 
     # -- outbound -----------------------------------------------------------
+
+    async def _synthesize_auto_tts(self, text_content: str,
+                                   source: Optional[Any] = None) -> Tuple[list, Optional[str]]:
+        """Auto-TTS, into a ``.wav`` rather than the base class's ``.mp3``.
+
+        The base passes ``build_auto_tts_output_path``, which knows about Opus platforms and
+        nothing else; the injected ``output_path_for`` is the seam. Asking for WAV is what keeps
+        piper's bytes unconverted -- see this module's docstring.
+        """
+        from gateway.platforms.base_auto_tts import synthesize_auto_tts
+        return await synthesize_auto_tts(self, text_content, source, audio.wav_output_path)
 
     async def send_voice(self, chat_id: str, audio_path: str, caption: Optional[str] = None,
                          reply_to: Optional[str] = None,
                          metadata: Optional[Dict[str, Any]] = None, **kwargs: Any) -> SendResult:
-        """Hand the synthesised answer to the device. THE override that makes voice work."""
-        self._reply_at = time.monotonic()
-        self._window.offer_reply(str(audio_path))
+        """Hand the synthesised answer to the device. THE override that makes voice work.
+
+        Reads the file HERE. It is removed as soon as this returns, so the window takes bytes.
+        """
+        try:
+            with open(audio_path, "rb") as fh:
+                raw = fh.read()
+        except OSError as exc:
+            logger.error("[buddy] could not read the synthesised reply: %s", exc)
+            self._window.finish()
+            return SendResult(success=False, error=str(exc))
+
+        wav, rate, channels = await asyncio.to_thread(audio.as_wav, raw)
+        if not wav:
+            logger.error("[buddy] the synthesised reply was not audio this robot can play")
+            self._window.finish()
+            return SendResult(success=False, error="unplayable audio")
+
+        self._spoke = True
+        self._window.offer_reply(wav, rate, channels)
         self._window.finish()
         self._queue.put({"type": "speak"})
         return SendResult(success=True)
@@ -141,11 +204,22 @@ class StackchanAdapter(BasePlatformAdapter):
                    metadata: Optional[Dict[str, Any]] = None) -> SendResult:
         """Text, which for this platform means "something that is not the spoken answer".
 
-        Two real cases: the silence token, and a reply that auto-TTS declined. Either way the
-        window has to be released -- a turn that ends in text and never calls send_voice would
-        otherwise leave the robot deaf until the next restart.
+        It runs on EVERY voice turn, right after ``send_voice`` (``base.py:4323-4326``), because
+        ``voice_reply_consumed`` takes the turn out of ``voice_only``. So the first thing it
+        does is recognise that tail: the expression it carries is the only place the emotion
+        appears -- ``caption`` is None for every platform but Telegram -- and it goes to the
+        FRONT of the queue, so the face is on before the mouth moves.
+
+        The two real text-only cases are left: the silence token, and a reply auto-TTS declined.
+        Either way the window has to be released, or a turn that ends in text and never calls
+        ``send_voice`` leaves the robot deaf.
         """
         text, emotion = speech_text.split_expression(content or "")
+        if self._spoke:
+            self._spoke = False
+            if emotion:
+                self._queue.put_first({"type": "face", "emotion": emotion})
+            return SendResult(success=True)
         if emotion:
             self._queue.put({"type": "face", "emotion": emotion})
         self._window.finish()

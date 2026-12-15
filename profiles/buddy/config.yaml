@@ -57,11 +57,18 @@ agent:
 #   clarify   -- somebody is standing there and can answer a question.
 # Everything else was left out on the token argument above, not on principle. If one is
 # added back, say in the commit what it bought and what it cost in prefill.
+#
+# The robot's own three -- stackchan_say, stackchan_status, stackchan_battery -- register INTO
+# `coding` rather than as a fourth toolset, so they cost no extra prefill round and no extra
+# second of silence. Measured: 1,130 characters of schema between them, ~320 tokens, against
+# the 1,902 that `cronjob` alone cost. What they buy is in plugins/private/stackchan/body.py.
 platform_toolsets:
   # `cli` is a person at a keyboard testing this profile; `buddy` is the robot. A custom
   # platform name is a first-class key here (tools/toolsets.py:977); left unset it would
   # resolve to the synthetic `hermes-buddy` composite, which is core tools plus whatever the
-  # plugin registered under the platform name -- and this plugin registers no tools at all.
+  # plugin registered under the platform name. The stackchan plugin registers three tools and
+  # registers them into `coding`, so that composite would still not be the list below -- and
+  # `coding` is what the body toolset is reached through either way.
   cli:
     - coding
     - memory

@@ -4,6 +4,8 @@ Fixture-level, no Hermes and no robot. The subject is the half of buddy's bridge
 NOT voice synthesis -- text sanitation, the turn window, the command queue -- because that
 half has no other home once Hermes owns STT and TTS.
 """
+import time
+
 import pytest
 
 from stackchan import speech_text
@@ -78,6 +80,38 @@ class TestCommandQueue:
 
         assert [c["emotion"] for c in q.drain()] == ["2", "3"]
 
+    def test_a_face_jumps_the_queue_so_the_expression_is_on_before_the_mouth_moves(self):
+        """auto-TTS hands over the audio before the reply text that carries the emotion, so a
+        plain `put` would land the face in the same drain but one step too late."""
+        from stackchan import device
+        q = device.CommandQueue(limit=8)
+        q.put({"type": "speak"})
+        q.put_first({"type": "face", "emotion": "happy"})
+
+        assert q.drain() == [{"type": "face", "emotion": "happy"}, {"type": "speak"}]
+
+    def test_waiting_returns_at_once_when_something_is_already_queued(self):
+        from stackchan import device
+        q = device.CommandQueue()
+        q.put({"type": "speak"})
+
+        started = time.monotonic()
+        q.wait(5.0)
+
+        assert time.monotonic() - started < 1.0, "a poll blocked on a queue that had an answer"
+
+    def test_waiting_gives_up_on_an_empty_queue(self):
+        """An empty list is a valid answer to a poll; the wait just bounds how long the device
+        holds the connection open for one."""
+        from stackchan import device
+        q = device.CommandQueue()
+
+        started = time.monotonic()
+        q.wait(0.05)
+
+        assert time.monotonic() - started >= 0.05
+        assert q.drain() == []
+
 
 class TestTurnWindow:
     """One robot, one conversation. A second clip arriving while the agent is still
@@ -98,7 +132,7 @@ class TestTurnWindow:
         from stackchan import device
         w = device.TurnWindow()
         w.begin()
-        w.offer_reply("/tmp/reply.wav")
+        w.offer_reply(b"RIFF....WAVEfake", 22050)
 
         w.interrupt()
 
@@ -110,11 +144,147 @@ class TestTurnWindow:
         from stackchan import device
         w = device.TurnWindow()
         w.begin()
-        w.offer_reply("/tmp/reply.wav")
+        w.offer_reply(b"RIFF....WAVEfake", 22050)
         w.finish()
 
-        assert w.take_reply() == "/tmp/reply.wav"
+        assert w.take_reply() == device.Reply(b"RIFF....WAVEfake", 22050, 1)
         assert w.take_reply() is None
+
+    def test_the_reply_is_held_as_bytes_so_hermes_deleting_the_file_cannot_empty_it(self, tmp_path):
+        """The regression this whole module turns on. Auto-TTS hands over a path and Hermes
+        removes that file in a `finally` the moment `send_voice` returns (base.py:4300-4307),
+        so a window holding the path had nothing left to serve and every spoken turn ended in
+        silence. Holding bytes is what makes the answer outlive its file."""
+        from stackchan import device
+        written = tmp_path / "tts_reply_deadbeef.wav"
+        written.write_bytes(b"RIFF....WAVEfake")
+        w = device.TurnWindow()
+        w.begin()
+        w.offer_reply(written.read_bytes(), 22050)
+        w.finish()
+
+        written.unlink()                                  # exactly what Hermes does next
+
+        assert w.take_reply().audio == b"RIFF....WAVEfake"
+
+    def test_a_turn_that_never_answered_stops_blocking_the_next_one(self):
+        """A turn ending without `send` or `send_voice` used to hold the window forever: every
+        later clip got 409 and the robot was deaf until the gateway restarted."""
+        from stackchan import device
+        w = device.TurnWindow(turn_ttl_s=0.05)
+
+        assert w.begin() is True
+        assert w.begin() is False, "the wedge-breaker fired while the turn was still young"
+        time.sleep(0.06)
+        assert w.begin() is True, "an abandoned window was never taken over"
+
+    def test_a_reply_nobody_collected_in_time_is_dropped_rather_than_spoken_late(self):
+        from stackchan import device
+        w = device.TurnWindow(reply_ttl_s=0.05)
+        w.begin()
+        w.offer_reply(b"RIFF....WAVEfake", 22050)
+        w.finish()
+
+        time.sleep(0.06)
+
+        assert w.take_reply() is None
+
+
+class TestClipStore:
+    """Audio the agent interjected, which is not the answer to anything and must not displace
+    one that is still being collected."""
+
+    def test_a_clip_is_handed_over_once(self):
+        from stackchan import device
+        store = device.ClipStore()
+
+        clip_id = store.put(b"RIFF....WAVEfake", 22050)
+
+        assert store.take(clip_id) == device.Reply(b"RIFF....WAVEfake", 22050, 1)
+        assert store.take(clip_id) is None, "a retried fetch replayed the interjection"
+
+    def test_the_oldest_clip_is_dropped_when_full(self):
+        from stackchan import device
+        store = device.ClipStore(limit=2)
+        ids = [store.put(bytes([i]), 22050) for i in range(4)]
+
+        assert [store.take(i) is None for i in ids] == [True, True, False, False]
+
+
+class TestBodyToolset:
+    """Three tools on a profile that deliberately carries three toolsets, so each is asked
+    what it buys. None of them may raise at a bare session with no robot attached."""
+
+    def test_every_tool_answers_when_no_robot_is_attached(self):
+        """A terminal session against this profile has the tools and no device. SOUL.md
+        describes a display, two servos and a speaker either way."""
+        import json
+
+        from stackchan import body
+        body.detach()
+        tool = body.Body()
+
+        assert json.loads(tool.say({"text": "cześć"}))["spoken"] is False
+        assert json.loads(tool.status({}))["connected"] is False
+        assert json.loads(tool.battery({}))["state"] == "unknown"
+
+    def test_the_silence_token_is_honoured_rather_than_spoken(self):
+        """The agent is allowed to be asked to speak and answer that it would rather not."""
+        import json
+
+        from stackchan import body
+        tool = body.Body()
+
+        said = json.loads(tool.say({"text": "cisza"}))
+
+        assert said["spoken"] is False
+        assert "nic do powiedzenia" in said["reason"]
+
+    def test_battery_is_reported_as_the_bridge_interpreted_it(self, monkeypatch):
+        """Not re-derived here. The bridge sees `X-Buddy-Battery` on every call the device
+        makes and knows whether it is still answering; two readings of one gauge drift."""
+        import json
+
+        from stackchan import body
+
+        class Robot:
+            telemetry = {"battery": {"state": "usb_no_battery", "low": False, "percent": 0}}
+
+        monkeypatch.setattr(body, "_adapter", Robot())
+
+        assert json.loads(body.Body().battery({}))["state"] == "usb_no_battery"
+
+    def test_saying_a_line_parks_a_clip_and_puts_the_face_in_front_of_it(self, monkeypatch):
+        import json
+
+        from stackchan import body, device
+
+        class Robot:
+            telemetry: dict = {}
+
+            def __init__(self):
+                self.clips, self.queue = device.ClipStore(), device.CommandQueue()
+
+            def offer_clip(self, wav, rate, channels=1):
+                return self.clips.put(wav, rate, channels)
+
+            def queue_clip(self, clip_id):
+                self.queue.put({"type": "speak", "url": f"/clip/{clip_id}"})
+
+            def queue_face(self, emotion):
+                self.queue.put_first({"type": "face", "emotion": emotion})
+
+        robot = Robot()
+        monkeypatch.setattr(body, "_adapter", robot)
+        monkeypatch.setattr(body, "_synthesize", lambda _text: (b"RIFF....WAVEfake", 22050, 1))
+
+        said = json.loads(body.Body().say({"text": "[happy] Zaraz wracam."}))
+
+        assert said == {"spoken": True, "text": "Zaraz wracam.", "expression": "happy"}
+        queued = robot.queue.drain()
+        assert [c["type"] for c in queued] == ["face", "speak"], \
+            "the expression landed after the mouth moved"
+        assert robot.clips.take(queued[1]["url"].rsplit("/", 1)[-1]) is not None
 
 
 class TestDeviceAPI:
@@ -129,15 +299,13 @@ class TestDeviceAPI:
         from stackchan import device, http_api, settings
 
         state = {"turns": [], "telemetry": {}, "interrupts": 0}
-        window, queue = device.TurnWindow(), device.CommandQueue()
-        reply = tmp_path / "reply.wav"
-        reply.write_bytes(b"RIFF....WAVEfake")
+        window, queue, clips = device.TurnWindow(), device.CommandQueue(), device.ClipStore()
 
         def on_turn(audio: bytes) -> bool:
             if not window.begin():
                 return False
             state["turns"].append(audio)
-            window.offer_reply(str(reply))
+            window.offer_reply(b"RIFF....WAVEfake", 22050)
             window.finish()
             return True
 
@@ -148,7 +316,8 @@ class TestDeviceAPI:
         cfg = settings._merge(settings.DEFAULTS, {"bind": "127.0.0.1", "port": 0, "token": "t0k"})
         srv = http_api.DeviceAPI(cfg, on_turn=on_turn, on_reply=window.take_reply,
                                  on_commands=queue.drain, on_telemetry=state["telemetry"].update,
-                                 on_interrupt=on_interrupt)
+                                 on_interrupt=on_interrupt, on_wait=queue.wait,
+                                 is_busy=lambda: window.busy, on_clip=clips.take)
         srv.start()
         port = srv._server.server_address[1]
 
@@ -164,7 +333,8 @@ class TestDeviceAPI:
             except urllib.error.HTTPError as e:
                 return e.code, e.read(), dict(e.headers)
 
-        yield {"call": call, "state": state, "queue": queue, "json": _json, "reply": reply}
+        yield {"call": call, "state": state, "queue": queue, "json": _json, "window": window,
+               "clips": clips}
         srv.stop()
 
     def test_a_clip_is_accepted_and_its_reply_collected_once(self, api):
@@ -175,6 +345,10 @@ class TestDeviceAPI:
         status, body, headers = api["call"]("GET", "/reply")
         assert status == 200 and body == b"RIFF....WAVEfake"
         assert headers["Content-Type"] == "audio/wav"
+        # The rate rides a header as well as the body: buddy's bridge re-chunks this into raw
+        # PCM for the device, and that stream has no header left to carry it.
+        assert headers["X-Buddy-Rate"] == "22050"
+        assert headers["X-Buddy-Channels"] == "1"
         # Once. The device retries a failed read, and hearing the answer twice is worse
         # than not hearing it.
         assert api["call"]("GET", "/reply")[0] == 204
@@ -203,9 +377,51 @@ class TestDeviceAPI:
         assert api["call"]("POST", "/interrupt", b"{}")[0] == 200
         assert api["state"]["interrupts"] == 1
 
-    def test_a_vanished_reply_file_is_204_not_a_crash(self, api):
-        """The audio cache is swept; a device that polls late must get silence, not a 500."""
+    def test_a_204_says_whether_an_answer_is_still_coming(self, api):
+        """Otherwise a client polling for audio cannot tell "not yet" from "the agent chose to
+        say nothing", and waits out a timeout for an answer that will never arrive."""
+        api["window"].begin()
+        assert api["call"]("GET", "/reply")[2]["X-Buddy-Turn"] == "running"
+
+        api["window"].finish()
+        assert api["call"]("GET", "/reply")[2]["X-Buddy-Turn"] == "idle"
+
+    def test_polling_before_the_answer_exists_is_204_not_a_crash(self, api):
+        """A device that polls early -- or after an interrupt dropped the answer -- must get
+        silence, not a 500."""
+        assert api["call"]("GET", "/reply")[0] == 204
+
         api["call"]("POST", "/turn", b"RIFF....WAVEclip", ctype="audio/wav")
-        api["reply"].unlink()
+        api["window"].interrupt()
 
         assert api["call"]("GET", "/reply")[0] == 204
+
+    def test_an_interjected_clip_is_fetched_by_id_and_only_once(self, api):
+        """`stackchan_say` parks audio here and queues a pointer; the bridge collects it and
+        re-serves it from an address the device can actually reach."""
+        clip_id = api["clips"].put(b"RIFF....WAVEsaid", 22050)
+
+        status, body, headers = api["call"]("GET", f"/clip/{clip_id}")
+
+        assert (status, body) == (200, b"RIFF....WAVEsaid")
+        assert headers["X-Buddy-Rate"] == "22050"
+        assert api["call"]("GET", f"/clip/{clip_id}")[0] == 404
+
+    def test_an_oversize_upload_is_refused_without_desyncing_the_connection(self, api):
+        """413 and hang up. Answering without reading the body would leave those bytes in
+        front of the next request, and the device would get an answer to the wrong call."""
+        from stackchan import settings
+        too_big = b"RIFF" + b"\0" * settings.DEFAULTS["max_upload_bytes"]
+
+        assert api["call"]("POST", "/turn", too_big, ctype="audio/wav")[0] == 413
+        assert api["state"]["turns"] == []
+
+    def test_a_poll_waits_for_a_command_rather_than_spinning(self, api):
+        """The firmware's poll is a 25-second blocking GET on its own FreeRTOS task
+        (POLL_WAIT_S, config.h:314). Answering instantly spun it at full speed."""
+        started = time.monotonic()
+        status, body, _ = api["call"]("GET", "/commands?wait=0.3")
+        waited = time.monotonic() - started
+
+        assert status == 200 and api["json"].loads(body)["commands"] == []
+        assert waited >= 0.3, "the poll came back at once on an empty queue"

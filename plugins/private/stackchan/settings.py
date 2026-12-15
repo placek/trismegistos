@@ -13,10 +13,21 @@ from typing import Any, Dict
 
 DEFAULTS: Dict[str, Any] = {
     "enabled": True,
-    # The device is on the LAN, so this binds beyond localhost -- the one place in this stack
-    # that does. buddy's bridge made the same exception for the same reason (BRIDGE_BIND).
-    "bind": "0.0.0.0",
-    "port": 8700,
+    # Loopback, because the device does not dial this socket. buddy's bridge sits in front of
+    # it and is the only client: the firmware's address is compiled in (config.h:14-15 -- no
+    # NVS, no mDNS, so every change is a reflash), which is why the bridge keeps 8700 and the
+    # turn queue lives there rather than here. Put `bind: 0.0.0.0` in stackchan.yaml to face
+    # the LAN again.
+    "bind": "127.0.0.1",
+    # NOT 8700: the bridge owns that, and a platform reaching for it logged
+    # "[Errno 98] Address already in use" on every reconnect backoff for days, silently --
+    # the plugin loaded, the tools were all there, and nothing was listening.
+    #
+    # 8701 is the port buddy's containerised Hermes used to answer on, which the move frees
+    # and which is the right one to inherit: this IS that brain's front door now. Not 8703 --
+    # buddy's compose still declares a `local-llm` llama-server there behind a profile, and a
+    # collision that only appears when somebody runs `make up-local-llm` is the worst kind.
+    "port": 8701,
     # Shared secret in `X-Buddy-Token`. Empty disables the check, which is what buddy shipped;
     # on a LAN with an ESP32 that cannot do TLS it is a doorbell, not a lock.
     "token": "",
@@ -26,6 +37,12 @@ DEFAULTS: Dict[str, Any] = {
     # Seconds the device may take to collect a finished reply before it is dropped. Past this
     # the answer is stale enough that speaking it would be confusing rather than late.
     "reply_ttl_s": 120,
+    # How long a turn may hold the window before the next clip takes it over. This is a
+    # wedge-breaker, not a deadline: nothing cancels the turn, and a turn that answers at 200 s
+    # still answers. It exists because a turn ending without `send` or `send_voice` left the
+    # window busy forever, and the robot deaf until the gateway restarted. 180 s matches the
+    # request timeout buddy's bridge used for the same conversation.
+    "turn_ttl_s": 180,
     # Longest clip the device may upload. 16 kHz mono 16-bit is 32 kB/s, so this is ~60s.
     "max_upload_bytes": 2_000_000,
 }
