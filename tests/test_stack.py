@@ -1353,3 +1353,22 @@ def test_a_shipped_avatar_is_linked_rather_than_left_in_the_repo():
     assert "$(HERMES_HOME)/assets" in MAKEFILE, "nothing links the default profile's avatar"
     # And the named profiles get the same treatment from the `profiles` recipe.
     assert '"$$home/assets"' in MAKEFILE
+
+
+def test_reset_installs_the_named_profiles_too():
+    """`profile` links only the DEFAULT profile, whose home is the home ROOT.
+
+    A reload that skipped the named ones would still carry content edits -- those arrive
+    through symlinks that already exist -- but would miss any NEW file: an avatar, a
+    SOUL.md, another plugin link. The gap is invisible, because nothing fails; the roster
+    just keeps painting a generated blob and the profile keeps its old shape.
+
+    And `profiles` has to tolerate a profile that does not exist, or a machine without the
+    named ones could not reload at all.
+    """
+    assert re.search(r"^reset: .*\bprofiles\b", MAKEFILE, re.M), \
+        "make reset does not install the named profiles"
+    recipe = MAKEFILE[MAKEFILE.index("\nprofiles: "):]
+    recipe = recipe[:recipe.index("\nprofile-skills:")]
+    assert "continue;" in recipe and "exit 1" not in recipe.split("is not created yet")[0][-200:], \
+        "a missing profile must be skipped, not fatal -- reset depends on this target"

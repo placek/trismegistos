@@ -424,7 +424,12 @@ restart:
 # make target naming the live sessions, which is the honest outcome -- ignoring it would
 # `ensure` against a gateway that never stopped and report a reload that did not happen.
 # `make reset FORCE=1` interrupts them deliberately; that is the operator's call.
-reset: profile
+# `profiles` as well as `profile`: the latter links only the DEFAULT profile, whose home is
+# the home root. A reload that skipped the named ones would carry content edits anyway --
+# they arrive through symlinks that already exist -- but would miss any NEW file: an avatar,
+# a SOUL.md, another plugin. That gap is invisible, because nothing fails; the roster just
+# keeps painting a blob and the profile keeps its old shape.
+reset: profile profiles
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway stop $(if $(FORCE),--yes,)
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway ensure
 	@echo "hermes reloaded: config.yaml -> $$(readlink -f $(HERMES_HOME)/config.yaml)"
@@ -561,9 +566,9 @@ profiles: $(WRAPPER)
 	@for id in $(PROFILE_IDS); do \
 	    home="$(HERMES_HOME)/profiles/$$id"; \
 	    if [ ! -d "$$home" ]; then \
-	        echo "profile '$$id' does not exist yet. Create it with:" >&2; \
+	        echo "profile '$$id' is not created yet -- skipping. Create it with:" >&2; \
 	        echo "  HERMES_HOME=$(HERMES_HOME) $(PREFIX)/hermes/.venv/bin/hermes profile create $$id --no-skills --no-credentials" >&2; \
-	        exit 1; \
+	        continue; \
 	    fi; \
 	    ln -sfn $(REPO)/profiles/$$id/config.yaml "$$home/config.yaml"; \
 	    for ext in png jpg webp; do \
