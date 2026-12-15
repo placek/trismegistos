@@ -449,3 +449,29 @@ A second copy of the stack beside the first is a different failure from a broken
 `make check` cannot see it: a stale wrapper pointing at a deleted interpreter, an orphan
 unit failing every five minutes, a duplicated menu entry. Every class it looks for was
 found by hand on this machine during the rebuild, not imagined.
+
+## gateway-env
+
+`gateway-env`
+
+A systemd drop-in carrying the environment `bin/trismegistos.in` gives an interactive
+session. Moving the gateway to a service lost all of it, and the first symptom was Hermes
+refusing every terminal call with "Docker CLI not found": the unit's baked PATH is the
+generic FHS one, and on NixOS docker lives in `/run/current-system/sw/bin`, which is not
+on it. graft, defuddle and the profile's `.env` were missing for the same reason.
+
+A drop-in rather than `systemctl edit`, so it is written from this repo and survives
+`hermes gateway install` rewriting the unit. `EnvironmentFile=-` because the `.env` is
+plain `KEY=value` lines, which is exactly what systemd reads, and the `-` keeps a missing
+file from failing the start.
+
+PATH is composed rather than appended: systemd has no append, so the drop-in reads the
+unit's own baked PATH back out and puts graft and the system bins in front of it.
+
+## system-bins
+
+`SYSTEM_BINS`
+
+Where this host keeps docker, discovered rather than hardcoded: `/run/current-system/sw/bin`
+on NixOS, `/usr/bin` nearly everywhere else. It exists because the gateway unit's PATH is
+written by Hermes and cannot be assumed to contain it.

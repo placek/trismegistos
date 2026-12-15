@@ -133,6 +133,8 @@ MNEMOSYNE     := $(HERMES_HOME)/plugins/mnemosyne/plugin.yaml
 DESKTOP_APP   := $(PREFIX)/hermes/apps/desktop/release/linux-unpacked/Hermes
 DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
 GRAFT_DIR     := $(PREFIX)/tools/graft
+# see docs/makefile-notes.md#system-bins
+SYSTEM_BINS   ?= $(shell dirname $$(command -v docker 2>/dev/null) 2>/dev/null)
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
 LLAMA_IMAGE    = $(shell cat llama/image.lock)
 SANDBOX_IMAGE := trismegistos-sandbox:local
@@ -201,7 +203,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-	profiles profile-strip-credentials profile-skills enable-gateway voices doctor \
+	profiles profile-strip-credentials profile-skills enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report \
         install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
@@ -568,10 +570,25 @@ profile-strip-credentials:
 	done
 
 # see docs/makefile-notes.md#gateway
-enable-gateway:
+enable-gateway: gateway-env
+	@HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway service-status
+
+# see docs/makefile-notes.md#gateway-env
+gateway-env:
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway install \
 	    $(if $(FORCE),--force,--if-missing) --start-on-login --start-now
-	@HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway service-status
+	@unit=$$(cd $(UNIT_DIR) && ls hermes-gateway-*.service | head -1); \
+	    dir=$(UNIT_DIR)/$$unit.d; mkdir -p $$dir; \
+	    base=$$(sed -n 's/^Environment="PATH=\(.*\)"$$/\1/p' $(UNIT_DIR)/$$unit); \
+	    { echo "# Written by \`make enable-gateway\`. See docs/makefile-notes.md#gateway-env."; \
+	      echo "[Service]"; \
+	      echo "Environment=PATH=$(GRAFT_DIR)/node_modules/.bin:$(SYSTEM_BINS):$$base"; \
+	      echo "Environment=HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN)"; \
+	      echo "Environment=DO_NOT_TRACK=1"; \
+	      echo "EnvironmentFile=-$(HERMES_HOME)/.env"; } > $$dir/10-trismegistos.conf; \
+	    systemctl --user daemon-reload; systemctl --user restart $$unit; \
+	    echo "gateway drop-in: $$dir/10-trismegistos.conf"
+
 
 # `hermes update`-style bundled-skill syncing must never write into the repo.
 $(HERMES_HOME)/.no-bundled-skills: | $(HERMES_HOME)

@@ -1423,3 +1423,30 @@ def test_status_and_logs_cover_everything_this_stack_runs():
     logs = logs[:logs.index("\n\n")]
     assert "$(UNITS)" in logs and "hermes-gateway-*.service" in logs, (
         "logs misses a unit this stack runs")
+
+
+def test_the_gateway_service_gets_the_wrappers_environment():
+    """A service does not inherit a login shell, and this repo's wrapper IS the environment.
+
+    `bin/trismegistos.in` puts graft on PATH, names defuddle, and sources the profile's
+    .env. Moving the gateway to a systemd unit lost all three, and the first symptom was
+    Hermes refusing every terminal call with "Docker CLI not found" -- the unit's baked
+    PATH is the generic FHS one, and docker is in /run/current-system/sw/bin here. The
+    service was active, enabled and serving telegram throughout.
+
+    A drop-in rather than `systemctl edit`, so it is written from this repo and survives
+    `hermes gateway install` rewriting the unit underneath it.
+    """
+    recipe = MAKEFILE[MAKEFILE.index("\ngateway-env:"):]
+    recipe = recipe[:recipe.index("\n\n")]
+    # `$$unit.d`, because the unit name already carries `.service`; a literal
+    # ".service.d" never appears in the recipe even though the directory is exactly that.
+    assert "$$unit.d" in recipe, "the environment is not written as a drop-in"
+    assert "$(SYSTEM_BINS)" in recipe, "nothing puts docker's directory on the PATH"
+    assert "$(GRAFT_DIR)" in recipe, "graft is missing from the service PATH"
+    assert "EnvironmentFile=-$(HERMES_HOME)/.env" in recipe, "the profile's .env never arrives"
+    # PATH is composed, not appended: systemd cannot append, so the baked value has to be
+    # read back out of the unit and put behind ours.
+    assert "Environment=PATH=" in recipe and "$$base" in recipe
+    assert re.search(r"^SYSTEM_BINS\s+\?=.*command -v docker", MAKEFILE, re.M), \
+        "SYSTEM_BINS should be discovered, not hardcoded to one distribution's layout"

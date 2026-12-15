@@ -959,6 +959,44 @@ def check_gateway_service() -> None:
         else "linger is off -- the service stops when you log out")
 
 
+def check_gateway_environment() -> None:
+    """Can the RUNNING gateway reach the tools a turn needs?
+
+    Moving it to a systemd service lost the environment `bin/trismegistos.in` gives an
+    interactive session, and the first symptom was Hermes refusing every terminal call with
+    "Docker CLI not found": the unit's baked PATH is the generic FHS one, and docker lives
+    in /run/current-system/sw/bin on this host. Nothing reported it -- the service was
+    active, enabled and serving telegram the whole time.
+    """
+    print("gateway environment")
+    unit_dir = Path.home() / ".config" / "systemd" / "user"
+    unit = next((u.stem for u in unit_dir.glob("hermes-gateway-*.service")), None) if unit_dir.is_dir() else None
+    if unit is None:
+        warn("no gateway service; its environment is whatever started it")
+        return
+    try:
+        pid = subprocess.run(["systemctl", "--user", "show", unit, "-p", "MainPID", "--value"],
+                             capture_output=True, text=True, timeout=20).stdout.strip()
+        env = Path(f"/proc/{pid}/environ").read_bytes().decode(errors="replace").split("\0")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        warn(f"{unit} is not running; cannot read its environment")
+        return
+    values = dict(e.split("=", 1) for e in env if "=" in e)
+    path = values.get("PATH", "")
+    for tool in ("docker", "graft"):
+        found = next((d for d in path.split(":") if d and (Path(d) / tool).exists()), None)
+        (ok if found else fail)(
+            f"{tool} on the gateway's PATH ({found})" if found else
+            f"{tool} is NOT on the gateway's PATH -- every turn that needs it fails "
+            "(`make enable-gateway` writes the drop-in)")
+    # The profile's .env has to reach it too, or a platform silently never connects.
+    if any(k.endswith("_API_KEY") or k.endswith("_BOT_TOKEN") for k in values):
+        ok("the profile's .env reached the service")
+    else:
+        fail("no key from the profile's .env in the service environment -- "
+             "EnvironmentFile missing (`make enable-gateway`)")
+
+
 def check_avatars() -> None:
     """Every avatar this repo ships is installed, and still points back here.
 
@@ -1207,6 +1245,7 @@ def main() -> int:
     check_tools()
     check_gateway_platforms()
     check_gateway_service()
+    check_gateway_environment()
     check_avatars()
     check_private_profiles()
     check_private_host_tools()
