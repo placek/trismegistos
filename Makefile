@@ -510,6 +510,18 @@ $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 # a detached profile, relinked nothing and the check kept failing.
 profile-links: | $(HERMES_HOME)
 	for f in $(PROFILE_FILES); do ln -sfn $(REPO)/profile/$$f $(HERMES_HOME)/$$f; done
+	@# The avatar the desktop roster paints, read from <home>/assets/avatar.<png|jpg|webp>
+	@# (gateway/session_group_controls.py, _has_avatar). The DEFAULT profile's home is the
+	@# home ROOT, not profiles/default -- which is why this is here and not in `profiles`.
+	@# Linked rather than copied, so it is versioned with the profile it belongs to and
+	@# survives a `hermes profile create` that rebuilds everything around it.
+	@for ext in png jpg webp; do \
+	    if [ -f $(REPO)/profile/avatar.$$ext ]; then \
+	        mkdir -p $(HERMES_HOME)/assets; \
+	        ln -sfn $(REPO)/profile/avatar.$$ext $(HERMES_HOME)/assets/avatar.$$ext; \
+	        echo "avatar: $(HERMES_HOME)/assets/avatar.$$ext"; \
+	    fi; \
+	done
 
 # The root itself is the link for the default profile, which wants every skill in the repo.
 # The comment this replaces said discovery "will not descend into a symlink INSIDE a skills
@@ -554,6 +566,12 @@ profiles: $(WRAPPER)
 	        exit 1; \
 	    fi; \
 	    ln -sfn $(REPO)/profiles/$$id/config.yaml "$$home/config.yaml"; \
+	    for ext in png jpg webp; do \
+	        if [ -f $(REPO)/profiles/$$id/avatar.$$ext ]; then \
+	            mkdir -p "$$home/assets"; \
+	            ln -sfn $(REPO)/profiles/$$id/avatar.$$ext "$$home/assets/avatar.$$ext"; \
+	        fi; \
+	    done; \
 	    soul=$(REPO)/profiles/$$id/SOUL.md; \
 	    [ "$$id" = buddy ] && soul='$(PROFILE_SOUL_buddy)'; \
 	    if [ -f "$$soul" ]; then ln -sfn "$$soul" "$$home/SOUL.md"; \

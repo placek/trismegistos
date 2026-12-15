@@ -906,6 +906,43 @@ EGRESS_MARKERS = ("browser_", "web_search", "web_extract", "manage_connections",
                   "vision_analyze", "code_execution")
 
 
+#: What the desktop roster paints, read from ``<home>/assets/avatar.<ext>``
+#: (gateway/session_group_controls.py, _has_avatar). The DEFAULT profile's home is the home
+#: ROOT, which is why it is not under profiles/.
+AVATAR_EXTS = ("png", "jpg", "webp")
+
+
+def check_avatars() -> None:
+    """Every avatar this repo ships is installed, and still points back here.
+
+    Linked rather than copied so it is versioned with the profile — which means it has the
+    same failure mode as config.yaml: `hermes profile create` rebuilds the directory around
+    it and a detached or missing file shows up as a generated blob in the roster, with
+    nothing to say why.
+    """
+    print("profile avatars")
+    repo = Path(__file__).resolve().parents[1]
+    home = Path(os.environ["HERMES_HOME"])
+    shipped = [("default", repo / "profile", home)]
+    shipped += [(d.name, d, home / "profiles" / d.name)
+                for d in sorted((repo / "profiles").iterdir()) if d.is_dir()]
+    found = False
+    for name, source, target in shipped:
+        for ext in AVATAR_EXTS:
+            if not (source / f"avatar.{ext}").is_file():
+                continue
+            found = True
+            installed = target / "assets" / f"avatar.{ext}"
+            if not installed.exists():
+                fail(f"{name}: avatar.{ext} is in the repo but not installed -- `make profile`")
+            elif not installed.is_symlink():
+                fail(f"{name}: assets/avatar.{ext} is a real file, detached from this repo")
+            else:
+                ok(f"{name}: avatar.{ext} installed, linked to this repo")
+    if not found:
+        ok("no avatars shipped (the roster paints generated ones)")
+
+
 def check_private_profiles() -> None:
     """The confidentiality restriction, checked against what is INSTALLED rather than what
     the repo says.
@@ -1122,6 +1159,7 @@ def main() -> int:
     check_approval_context()
     check_tools()
     check_gateway_platforms()
+    check_avatars()
     check_private_profiles()
     check_private_host_tools()
     if not args.offline:
