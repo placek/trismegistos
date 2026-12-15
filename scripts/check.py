@@ -770,6 +770,53 @@ def _env_values(path: Path) -> dict:
     return values
 
 
+# The host binaries the private plugins shell out to. Registered is not the same as
+# working: the calendar profile resolved `calendar_agenda` perfectly and then got a gcalcli
+# traceback, because the gateway's PYTHONPATH made it import python 3.14's pydantic_core.
+_HOST_TOOL_PROBE = """
+import json, sys
+sys.path.insert(0, {plugins!r})
+from agenda import gcalcli, settings as a_cfg
+from mail import notmuch, settings as m_cfg
+out = {{}}
+try:
+    out["calendar"] = len(gcalcli.agenda(1, a_cfg.DEFAULTS)["events"])
+except Exception as exc:
+    out["calendar_error"] = f"{{type(exc).__name__}}: {{exc}}"[:200]
+try:
+    out["mail"] = len(notmuch.search("date:7d..", 3, m_cfg.DEFAULTS)["threads"])
+except Exception as exc:
+    out["mail_error"] = f"{{type(exc).__name__}}: {{exc}}"[:200]
+json.dump(out, sys.stdout)
+"""
+
+
+def check_private_host_tools() -> None:
+    """Do notmuch and gcalcli actually answer? Run them the way the plugins do.
+
+    These are the capabilities the mail, calendar and buddy profiles exist to provide, and
+    everything else in this file proves only that the TOOLS are reachable. A tool that
+    resolves and then raises is indistinguishable from a working one until somebody asks.
+    """
+    print("private host tools (notmuch, gcalcli)")
+    repo = Path(__file__).resolve().parents[1]
+    probe = _HOST_TOOL_PROBE.format(plugins=str(repo / "plugins" / "private"))
+    try:
+        proc = subprocess.run([sys.executable, "-c", probe],
+                              capture_output=True, text=True, timeout=180)
+        result = json.loads(proc.stdout) if proc.returncode == 0 else {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        result = {}
+    if not result:
+        warn("could not run the host tools (is pyyaml available to this python?)")
+        return
+    for name, label in (("calendar", "gcalcli"), ("mail", "notmuch")):
+        if f"{name}_error" in result:
+            fail(f"{label} failed: {result[f'{name}_error']}")
+        else:
+            ok(f"{label} answers ({result[name]} rows)")
+
+
 def check_low_effort_shim() -> None:
     """The fixed-low shim the mail and calendar profiles talk to.
 
@@ -1076,6 +1123,7 @@ def main() -> int:
     check_tools()
     check_gateway_platforms()
     check_private_profiles()
+    check_private_host_tools()
     if not args.offline:
         check_low_effort_shim()
     check_claude()

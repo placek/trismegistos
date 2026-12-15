@@ -199,3 +199,51 @@ def test_agenda_registers_one_read_tool_into_the_coding_toolset():
 
     assert sorted(ctx.tools) == ["calendar_agenda"]
     assert ctx.tools["calendar_agenda"]["toolset"] == "coding"
+
+
+# A python-shaped PATH is not the tool's PATH -------------------------------------------
+# The gateway runs with PYTHONPATH pointing at Hermes' tree and a pm venv for python 3.14.
+# gcalcli is a Nix script for 3.13, so it inherited that and died at import:
+#   ImportError: cannot import name 'ArgsKwargs' from 'pydantic_core._pydantic_core'
+# Reproduced and then fixed by stripping the variable, which is what the Makefile already
+# does for every venv invocation ("PYTHONPATH outranks a venv's site-packages").
+
+ENV_PROBE = """#!/usr/bin/env python3
+import json, os, sys
+json.dump({k: os.environ.get(k) for k in ("PYTHONPATH", "PYTHONHOME")},
+          open(os.environ["ENV_PROBE_OUT"], "w"))
+sys.stdout.write("[]")
+"""
+
+
+@pytest.fixture
+def env_probe(tmp_path, monkeypatch):
+    probe = tmp_path / "probe"
+    probe.write_text(ENV_PROBE)
+    probe.chmod(probe.stat().st_mode | stat.S_IEXEC)
+    out = tmp_path / "env.json"
+    monkeypatch.setenv("ENV_PROBE_OUT", str(out))
+    monkeypatch.setenv("PYTHONPATH", "/nix/store/some-3.14-venv/site-packages")
+    monkeypatch.setenv("PYTHONHOME", "/nix/store/some-python")
+    return {"bin": str(probe), "out": out}
+
+
+def test_gcalcli_does_not_inherit_the_gateways_python_path(env_probe):
+    """It is a Nix script for its own interpreter; Hermes' PYTHONPATH makes it import the
+    wrong pydantic_core and die before it reads a single event."""
+    from agenda import gcalcli, settings as agenda_settings
+    cfg = agenda_settings._merge(agenda_settings.DEFAULTS, {"bin": env_probe["bin"]})
+
+    gcalcli.agenda(7, cfg)
+
+    assert json.loads(env_probe["out"].read_text()) == {"PYTHONPATH": None, "PYTHONHOME": None}
+
+
+def test_notmuch_does_not_inherit_it_either(env_probe):
+    """notmuch is a compiled binary and survives it today. Stripped anyway: the next tool
+    this package shells out to will not be, and one rule is cheaper than remembering."""
+    cfg = mail_settings._merge(mail_settings.DEFAULTS, {"bin": env_probe["bin"]})
+
+    notmuch.search("date:7d..", 3, cfg)
+
+    assert json.loads(env_probe["out"].read_text()) == {"PYTHONPATH": None, "PYTHONHOME": None}

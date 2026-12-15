@@ -6,14 +6,28 @@ somebody's calendar is an outward-facing act and does not belong behind a read t
 """
 from __future__ import annotations
 
+import os
 import subprocess
 from datetime import date, timedelta
 from typing import Any, Dict, List
 
+#: Variables that make a tool import the wrong interpreter's packages. The gateway runs with
+#: PYTHONPATH pointing at Hermes' own tree and a pm venv for python 3.14; gcalcli is a Nix
+#: script for 3.13, inherited that, and died before reading a single event:
+#:   ImportError: cannot import name 'ArgsKwargs' from 'pydantic_core._pydantic_core'
+#: The Makefile already strips PYTHONPATH for every venv invocation, for the same reason in
+#: the other direction -- "PYTHONPATH outranks a venv's site-packages".
+_PYTHON_ENV_VARS = ("PYTHONPATH", "PYTHONHOME")
+
+
+def _clean_env() -> dict:
+    """This process' environment, minus the variables that belong to THIS interpreter."""
+    return {k: v for k, v in os.environ.items() if k not in _PYTHON_ENV_VARS}
+
 
 def _run(cfg: Dict[str, Any], argv: List[str]) -> str:
     proc = subprocess.run([cfg["bin"], *argv], capture_output=True, text=True,
-                          timeout=cfg["timeout_s"])
+                          timeout=cfg["timeout_s"], env=_clean_env())
     if proc.returncode != 0:
         raise RuntimeError(f"gcalcli failed ({proc.returncode}): {proc.stderr.strip()[:400]}")
     return proc.stdout
