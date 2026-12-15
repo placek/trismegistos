@@ -709,12 +709,16 @@ tts:
     # into $HERMES_HOME/cache/piper-voices/. The others: gosia-medium, mc_speech-medium,
     # bass-high, mls_6892-low.
     #
+    # The only `high` of the five Polish voices, which is why it is 109 MB where the
+    # mediums are 60 and its synthesis is 0.33s against 0.14s for 5s of speech. Irrelevant
+    # at two or three sentences; taken for how it sounds, not for the numbers.
+    #
     # The SAME voice in every profile, deliberately. Piper keeps loaded voices in a
     # process-wide LRU of three keyed by voice file (synthesis/local.py:27-50), and one
     # multiplexed gateway serves them all -- so one voice is one entry however many profiles
     # speak, and two voices are two. Sharing also means a reply sounds the same whoever
     # answered, which matters when the operator cannot see which profile is talking.
-    voice: pl_PL-darkman-medium
+    voice: pl_PL-bass-high
     # ONE directory for every profile, and this key is why the desktop said "Piper voice
     # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
     # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB

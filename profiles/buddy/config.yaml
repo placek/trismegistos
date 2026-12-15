@@ -170,12 +170,14 @@ stt:
 tts:
   provider: piper
   piper:
-    # Male, because SOUL.md says so in as many words: "masz męski głos i mówisz o sobie jak
-    # mężczyzna" -- and now the voice every other profile uses too, so the whole stack speaks
-    # with one. Piper's loaded-voice cache is process-wide and keyed by voice file
+    # SOUL.md requires a male voice in as many words: "masz męski głos i mówisz o sobie jak
+    # mężczyzna". `bass` is a male register by name and was chosen by ear, not by the label --
+    # if it ever sounds wrong for the robot this is the line to change, and the rest of the
+    # stack can keep it. It is the voice every other profile uses too, so the whole stack
+    # speaks with one. Piper's loaded-voice cache is process-wide and keyed by voice file
     # (synthesis/local.py:27-50), so one shared voice is ONE entry of the three rather than
     # one per profile.
-    voice: pl_PL-darkman-medium
+    voice: pl_PL-bass-high
     # ONE directory for every profile, and this key is why the desktop said "Piper voice
     # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
     # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
