@@ -151,7 +151,17 @@ class StackchanAdapter(BasePlatformAdapter):
                 source=self.build_source(CHAT_ID, chat_name="Stack-chan", chat_type="dm"),
                 media_urls=[str(path)],
                 media_types=["audio/wav"])
+            logger.info("[buddy] handing %d bytes of speech to Hermes", len(audio))
             await self.handle_message(event)
+            # `handle_message` reports its disposition on the event rather than by raising: it
+            # has several silent early returns (no handler installed, an unresolved identity, a
+            # session key that does not match an internal route). Not reading it is how a clip
+            # Hermes declined left this window BUSY until the wedge-breaker, with nothing in any
+            # log to say so -- every later clip answered 409 and the robot looked deaf.
+            if not getattr(event, "_gateway_accepted", False):
+                logger.error("[buddy] Hermes did not accept the clip -- no turn will run, and "
+                             "no reply will arrive. The window is being released.")
+                self._window.finish()
         except Exception as exc:                           # noqa: BLE001 - never wedge the window
             logger.error("[buddy] the turn fell over: %s", exc, exc_info=True)
             self._window.finish()
@@ -194,6 +204,7 @@ class StackchanAdapter(BasePlatformAdapter):
             self._window.finish()
             return SendResult(success=False, error="unplayable audio")
 
+        logger.info("[buddy] reply ready: %d bytes of WAV at %d Hz", len(wav), rate)
         self._spoke = True
         self._window.offer_reply(wav, rate, channels)
         self._window.finish()
