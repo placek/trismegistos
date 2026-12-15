@@ -1,0 +1,78 @@
+---
+type: state
+status: current
+updated: 2026-12-15
+---
+
+# Architecture
+
+How a turn of work moves through the stack, and where each part lives.
+
+## How work flows
+
+```
+you: a loose idea
+  |
+  v
+the agent (27B, local) -- grills the idea into a spec, cuts tickets
+  |
+  +--> small, surgical edits ----------------------------+
+  |                                                      |
+  +--> anything bigger: one delegate_task child at a     |
+       time, a ticket, a clean context, this same model  |
+  |                                                      |
+  +--> the child fails its check: the Laya classifier    |
+       (421M, typed-decisions) reads the failure, asks   |
+       how far past a child the work is, and the answer  |
+       reaches the user as a gate. A yes spends Claude   |
+       Code on the user's subscription. Never decided    |
+       by the agent, never by a prediction.              |
+  |                                                      |
+  v                                                      v
+verified work --> a docs/ entry (log, finding, spec) --> a commit
+```
+
+Every rung is the same model except the escalation run, and every rung's
+"done" is a claim until the acceptance command has been run and read.
+
+## The effort shim
+
+The profile's `base_url` names the shim (8090), not llama.cpp (8088). The shim
+forwards every request to the model and, per request, asks Laya to score the
+turn; the score sets the reasoning effort (medium or xhigh). The per-request
+`P(hard)` is logged to the journal, not a file. Thresholds are environment
+knobs (calibrated manually from the journal); Laya itself is static — it does
+not learn. Tuning: [../runbooks/effort-shim.md](../runbooks/effort-shim.md).
+
+## Graft
+
+`graft` builds a code graph over the checkout the agent works in and exposes
+`graft map`, `ask`, `callers` and `skeleton` as tools. A new project gets
+wired by calling `graft_wire` before exploring the repo; the wiring commits
+only its own files and refuses to mix with uncommitted work. Committed
+2026-12-11 as `8851885` (MTP enabled for the router; see the Make targets
+runbook for the pinning procedure).
+
+## Layout
+
+| path | what it is |
+|---|---|
+| `Makefile` | the stack: router, shim, units, install, checks |
+| `llama/` | the router: `presets.ini` (model settings), `start.sh` (startup env) |
+| `effort/` | the shim: `server.py` (the OpenAI-compatible proxy), `laya_judge.py` (the classifier), `venv/` (its own venv) |
+| `profile/` | the agent's profile: `config.yaml`, `SOUL.md`, `skills/`, `plugins/` |
+| `skills/` | hand-authored skills (the agent's own live under `.curated/`) |
+| `plugins/` | `graft` and `escalate` |
+| `systemd/` | unit templates (`.in` files) for router and shim |
+| `docs/` | decisions, log, findings, state, runbooks, issues |
+| `tests/` | stack-consistency rules and plugin tests |
+| `scripts/` | `stack.py` (the consistency rules) and friends |
+
+## The sandbox
+
+The agent's terminal runs in a docker container, not on the host. Three named
+exceptions are mounted in (a writable `/tmp`, the per-user runtime dir, and
+the systemd private dir); everything else the agent needs goes through the
+host. The decisions behind each exception:
+[../decisions/0005-the-sandbox-with-named-exceptions.md](../decisions/0005-the-sandbox-with-named-exceptions.md);
+operational notes: [../runbooks/sandbox.md](../runbooks/sandbox.md).

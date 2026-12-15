@@ -1,7 +1,7 @@
 ---
 title: Sterowanie Hermes Desktop ze skryptu
 type: finding
-status: current
+status: confirmed
 updated: 2026-12-15
 tags: [desktop, gateway, rpc, automation, voice, approvals]
 ---
