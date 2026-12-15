@@ -1336,3 +1336,20 @@ def test_every_profile_speaks_with_the_same_local_voice(profile_id):
     # what the desktop's "Piper voice download failed for pl_PL-darkman-medium" was.
     assert (tts.get("piper") or {}).get("voices_dir") == \
         default["tts"]["piper"]["voices_dir"], f"{profile_id} would fetch its own copy"
+
+
+def test_a_shipped_avatar_is_linked_rather_than_left_in_the_repo():
+    """The desktop roster reads `<home>/assets/avatar.<png|jpg|webp>`
+    (gateway/session_group_controls.py, _has_avatar). Shipping the file is only half of it:
+    without the link step it sits in the repo and the roster keeps painting a generated blob.
+
+    The DEFAULT profile's home is the home ROOT, not `profiles/default`, so its link is made
+    by `profile-links` and not by the `profiles` target. Getting that wrong is silent.
+    """
+    shipped = [p for p in (ROOT / "profile").glob("avatar.*")]
+    if not shipped:
+        pytest.skip("no avatar shipped for the default profile")
+    assert shipped[0].suffix.lstrip(".") in ("png", "jpg", "webp")
+    assert "$(HERMES_HOME)/assets" in MAKEFILE, "nothing links the default profile's avatar"
+    # And the named profiles get the same treatment from the `profiles` recipe.
+    assert '"$$home/assets"' in MAKEFILE
