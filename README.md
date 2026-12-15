@@ -166,14 +166,14 @@ CPU: the GPU is full, and a dense 27B leaves no CPU experts to compete with.
 ```sh
 git clone git@github.com:placek/trismegistos.git && cd trismegistos
 direnv allow        # or: nix-shell
-make ready          # before anything starts: flags, display, VRAM, model files
+make check-host          # before anything starts: flags, display, VRAM, model files
 make install        # Hermes venv, profile links, sandbox image, the model, both units
-make enable         # start the router and the shim now and at login (loginctl enable-linger for boot)
+make enable-model         # start the router and the shim now and at login (loginctl enable-linger for boot)
 make check          # plugins loaded, tools visible, preset served, the effort dial real
 make tui            # or just: trismegistos
 ```
 
-`make ready` first is worth the minute: an unsupported llama.cpp flag is a
+`make check-host` first is worth the minute: an unsupported llama.cpp flag is a
 server that never starts, and `make install` downloads 24 GB of weights.
 
 `make check`'s last step is the one to read. It sends a deliberately invalid
@@ -485,8 +485,8 @@ now-tracked directory the moment it goes 30 days unused.
 ### Update Hermes, graft or the llama.cpp image
 
 ```sh
-make bump                # Hermes to origin/main; kept only if `make check` passes, else rolled back
-make bump REV=<sha>      # a specific commit; commit hermes.rev afterwards
+make pin-hermes                # Hermes to origin/main; kept only if `make check` passes, else rolled back
+make pin-hermes REV=<sha>      # a specific commit; commit hermes.rev afterwards
 make pin-llama           # re-resolve the llama.cpp image tag to a new digest; commit llama/image.lock
 ```
 
@@ -496,7 +496,7 @@ then `make check`, which fails if either copy differs from the pin. Hermes (sand
 Claude Code (host) share each project's `graft/` cache, so they should run the same
 version.
 
-Use `make bump`, not `hermes update`: the checkout is detached at the pinned
+Use `make pin-hermes`, not `hermes update`: the checkout is detached at the pinned
 commit, and `bump` re-runs the plugin checks against the new build before
 keeping it. After a bump, re-check the two facts this profile relies on: that
 `delegate_task` children still take a `provider`/`base_url` override, and that
@@ -520,13 +520,13 @@ rules.
 ### Make targets
 
 ```
-make ready          can this box run it? llama.cpp flags, display, VRAM, model files
+make check-host          can this box run it? llama.cpp flags, display, VRAM, model files
 make install        build/link everything (idempotent); after editing presets.ini it restarts the router
 make model          download both Qwen3.8 GGUFs (part of install)
 make graft          install the pinned graft on the host (part of install)
 make effort         build the shim's venv and its unit (part of install)
-make enable|disable start/stop the router and the shim now and at login
-make restart        after `make install` regenerated a unit (new GPU_ARGS, MODELS, image)
+make enable-model|disable-model start/stop the router and the shim now and at login
+make restart-model        after `make install` regenerated a unit (new GPU_ARGS, MODELS, image)
 make status         both services, served presets, whether the shim is answering
 make logs           follow the router and the shim
 make effort-run     run the shim in the foreground (EFFORT=xhigh|medium|low|auto)
@@ -538,7 +538,7 @@ make tui            open the agent (same as `trismegistos`)
 make desktop        the Electron desktop app (alias for `trismegistos desktop`)
 make menu           re-write the desktop menu item (part of `install`)
 make test           unit tests, no Hermes needed
-make bump [REV=…]   move Hermes, kept only if `make check` passes
+make pin-hermes [REV=…]   move Hermes, kept only if `make check` passes
 make pin-llama      pin a new llama.cpp image digest
 make uninstall      remove the units, wrapper, menu item, links and the Hermes install; PURGE=1 also deletes the state
 ```
@@ -593,15 +593,15 @@ orchestrator — and who owns which concern: [`skills/README.md`](./skills/READM
 | every request fails with `Unexpected reasoning effort` | something set a level outside `low`/`medium`/`xhigh` — llama.cpp accepts `minimal`/`high`/`max` and Qwen's template raises on them |
 | `make effort` refuses with `TRISMEGISTOS_WHEEL_LIBS is unset` | run it inside the nix shell (`direnv allow`): the unit bakes that path in so torch can find `libstdc++` without a shell |
 | the shim starts but Laya never loads | `effort/.venv` is half-built; `rm -rf effort/.venv && make effort` rebuilds it from the stamp |
-| `make effort-logs` shows no `draft acceptance` lines | MTP is not running: check `spec-type = draft-mtp` survived in the preset and that `make ready` still lists the flag |
+| `make effort-logs` shows no `draft acceptance` lines | MTP is not running: check `spec-type = draft-mtp` survived in the preset and that `make check-host` still lists the flag |
 | a one-shot run fails with `_eval_type() got an unexpected keyword argument 'prefer_fwd_module'` | the Hermes venv is on Python 3.14.0rc2; remove `~/.local/share/trismegistos/hermes/.venv` and `.trismegistos-rev` there, then `PYTHON=3.14.<n> make hermes` with a release version |
-| the router log shows the orchestrator failing to allocate its KV cache, or `make check` says it failed to load | too little VRAM for the context at load time: close what holds VRAM and `make restart`; otherwise lower `ctx-size` and `model.context_length` together (at least 64000), or set both cache types to `q4_0` |
+| the router log shows the orchestrator failing to allocate its KV cache, or `make check` says it failed to load | too little VRAM for the context at load time: close what holds VRAM and `make restart-model`; otherwise lower `ctx-size` and `model.context_length` together (at least 64000), or set both cache types to `q4_0` |
 | `make check` says the router ignored a preset key | a typo, an option this llama.cpp image lacks, or an alias of the option's long name; the router only logs a warning and runs without it |
 | `make check` says the orchestrator's slot context differs from `context_length` | the preset and `config.yaml` disagree, or `parallel` split the context; `make test` names which |
 | a delegated task fails instantly, or answers like the local model | `ANTHROPIC_API_KEY` is absent from `$HERMES_HOME/.env`, so the child's first turn fails and `fallback_providers` resolves it to the orchestrator — which looks like a weak child rather than a missing key. `make check` does not catch it: the key is profile state, not repo state |
 | Claude Code is skipped although its limit has reset | the lockout came from the fallback or a misread reset; see [handle a Claude Code limit](#handle-a-claude-code-limit) |
 | `trismegistos desktop` dies with `libnspr4.so: cannot open shared object file` | the wrapper was generated outside the nix shell, so it baked no library path: `direnv allow && make wrapper`. electron-builder packages a prebuilt, generic-FHS Electron and NixOS has none of its 26 GTK/NSS/X11 libraries on any default path — nix-ld resolves the *interpreter*, which is why the error names a library and not the loader. The wrapper hands them over for the `desktop` subcommand only |
-| the desktop app opens on **"Set up Hermes Desktop"**, offering to install to `$HERMES_HOME/hermes-agent` | it could not find a backend, because the pinned install is under `$(PREFIX)` and Desktop looks in the profile home. **Do not pick "Install Hermes locally"** — that builds a second, unpinned Hermes with its own venv, outside `hermes.rev`, `make bump` and the pm-recorded plugin dependencies. The wrapper now exports `HERMES_DESKTOP_HERMES_ROOT`, which `resolveHermesBackend` honours before any bootstrap; re-run `make wrapper` if you still see the screen |
+| the desktop app opens on **"Set up Hermes Desktop"**, offering to install to `$HERMES_HOME/hermes-agent` | it could not find a backend, because the pinned install is under `$(PREFIX)` and Desktop looks in the profile home. **Do not pick "Install Hermes locally"** — that builds a second, unpinned Hermes with its own venv, outside `hermes.rev`, `make pin-hermes` and the pm-recorded plugin dependencies. The wrapper now exports `HERMES_DESKTOP_HERMES_ROOT`, which `resolveHermesBackend` honours before any bootstrap; re-run `make wrapper` if you still see the screen |
 | the **menu entry** for Hermes Desktop does nothing | expected, and not fixable in place: `hermes desktop` installs `com.nousresearch.hermes.desktop` (plus a hidden `hermes.desktop` alias for old taskbar pins) with `Exec=` pointing at the pm venv's `hermes`, which bypasses the wrapper — no libraries, no `HERMES_HOME`, no `.env` — and it **rewrites both files on every launch**, so an `Exec=` edited into them does not survive. Use the **Trismegistos** item instead: `make menu` writes a third entry, which Hermes never touches, with `Exec=~/.local/bin/trismegistos desktop` |
 | the **Trismegistos** menu item is missing, or its icon is generic | `make menu` (it is part of `make install`, so this only happens if the file was deleted or `BIN_DIR`/`MENU_DIR` moved). The icon is the themed name `hermes`, which resolves through the copy `hermes desktop` puts in `~/.local/share/icons/hicolor`; if that tree was cleared the item still launches, just with a placeholder |
 | the desktop app starts, then logs `Could not dlopen native EGL: libEGL.so.1` | the same cause one layer down: ANGLE dlopens EGL at runtime, so it never appears in `ldd`. `libglvnd` covers it, and the wrapper includes it |

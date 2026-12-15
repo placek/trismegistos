@@ -2,7 +2,7 @@
 """`make check`: prove the installed stack is wired, against the exact Hermes build in use.
 
 Run with the Hermes venv's Python and HERMES_HOME set (the Makefile does both). Exits
-non-zero on the first class of failure, so `make bump` can roll back a Hermes update that
+non-zero on the first class of failure, so `make pin-hermes` can roll back a Hermes update that
 broke a plugin instead of finding out from a silent log line mid-task.
 
   --offline   skip the checks that need the running llama.cpp router
@@ -448,15 +448,15 @@ def check_gateway_platforms() -> None:
         elif live is not None:
             warn(f"{key}: `{extra}` installed, but the running gateway did not start this "
                  f"platform -- {token_var} is its enable switch, so it is most likely unset "
-                 "where Hermes looks for it. `make env-sync` puts it in the profile's .env; "
-                 "`make reset` starts the platform once it has a value")
+                 "where Hermes looks for it. `make profile-env` puts it in the profile's .env; "
+                 "`make reload-hermes` starts the platform once it has a value")
         else:
             # No gateway to ask. The .env probe is weaker than the gateway's verdict and
             # must not be reported as one: a token held elsewhere reads as absent here.
             seen = "set" if os.environ.get(token_var, "").strip() else "not set"
             warn(f"{key}: `{extra}` installed; no gateway running, so whether this platform "
                  f"would connect is unknown ({token_var} {seen} in the profile's .env, which "
-                 "is not the only place Hermes reads credentials). `make reset`, then re-check")
+                 "is not the only place Hermes reads credentials). `make reload-hermes`, then re-check")
         # Only while the platform is still being wired up, which is when the allowlist
         # is worth a word: its failure mode is silence, not an error.
         if not os.environ.get(allow_var, "").strip():
@@ -981,7 +981,7 @@ def check_avatars() -> None:
             found = True
             installed = target / "assets" / f"avatar.{ext}"
             if not installed.exists():
-                fail(f"{name}: avatar.{ext} is in the repo but not installed -- `make profile`")
+                fail(f"{name}: avatar.{ext} is in the repo but not installed -- `make profiles`")
             elif not installed.is_symlink():
                 fail(f"{name}: assets/avatar.{ext} is a real file, detached from this repo")
             else:

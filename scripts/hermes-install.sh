@@ -45,9 +45,9 @@ log "syncing venv (python $python)"
 # comes back correct for Hermes and quietly missing every plugin dependency, and the
 # plugin then fails to load without saying why. `hermes pm repair` rebuilds the
 # recorded set without changing its graph. Upstream re-applies deps after its own
-# `hermes update`, which this repo deliberately does not use (README: use `make bump`).
+# `hermes update`, which this repo deliberately does not use (README: use `make pin-hermes`).
 #
-# Not fatal: `make check` is the gate that proves each plugin loads, and `make bump`
+# Not fatal: `make check` is the gate that proves each plugin loads, and `make pin-hermes`
 # rolls back on a failed check — whereas aborting here would also abort that rollback.
 # HERMES_HOME must be the profile home; repairing against the default ~/.hermes would
 # record this install's dependency state in the wrong place.

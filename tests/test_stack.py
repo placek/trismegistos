@@ -1355,8 +1355,8 @@ def test_a_shipped_avatar_is_linked_rather_than_left_in_the_repo():
     assert '"$$home/assets"' in MAKEFILE
 
 
-def test_reset_installs_the_named_profiles_too():
-    """`profile` links only the DEFAULT profile, whose home is the home ROOT.
+def test_reloading_hermes_installs_every_profile():
+    """`default-profile` links only the DEFAULT profile, whose home is the home ROOT.
 
     A reload that skipped the named ones would still carry content edits -- those arrive
     through symlinks that already exist -- but would miss any NEW file: an avatar, a
@@ -1366,9 +1366,38 @@ def test_reset_installs_the_named_profiles_too():
     And `profiles` has to tolerate a profile that does not exist, or a machine without the
     named ones could not reload at all.
     """
-    assert re.search(r"^reset: .*\bprofiles\b", MAKEFILE, re.M), \
-        "make reset does not install the named profiles"
+    assert re.search(r"^reload-hermes: .*\bprofiles\b", MAKEFILE, re.M), \
+        "make reload-hermes does not install the named profiles"
     recipe = MAKEFILE[MAKEFILE.index("\nprofiles: "):]
     recipe = recipe[:recipe.index("\nprofile-skills:")]
     assert "continue;" in recipe and "exit 1" not in recipe.split("is not created yet")[0][-200:], \
         "a missing profile must be skipped, not fatal -- reset depends on this target"
+
+
+def test_install_leaves_a_machine_that_runs():
+    """`make install` has to be the whole first run, not the first third of it.
+
+    It used to end with "next: make enable-model && make check" -- three more commands
+    before anything worked, and no way to know that from the name. The rebuild that
+    emptied this machine is what showed it: install finished, and the stack was still
+    down with no voice file, no profiles and no gateway.
+    """
+    recipe = MAKEFILE[MAKEFILE.index("\ninstall:"):]
+    recipe = recipe[:recipe.index("\n\n")]
+    for needed in ("voices", "profiles", "enable-model", "enable-gateway"):
+        assert needed in recipe, f"make install does not reach {needed}"
+
+
+def test_every_public_target_says_whether_it_changes_anything():
+    """A name is not enough: `make profiles` reads like it prints something and in fact
+    rewrites five profiles and four wrappers. The help is grouped by EFFECT for that
+    reason, and the groups have to stay non-empty or the grouping is decoration."""
+    help_text = "\n".join(l for l in MAKEFILE.splitlines() if l.startswith("#|"))
+    for heading in ("These CHANGE the machine", "These only LOOK, and change nothing"):
+        assert heading in help_text, heading
+    changes = help_text.split("These CHANGE the machine")[1].split("These only LOOK")[0]
+    looks = help_text.split("These only LOOK")[1].split("These start something")[0]
+    assert "make uninstall" in changes and "make profiles" in changes
+    assert "make check" in looks and "make test" in looks
+    # `doctor` is the one to reach for first, so it must be above both groups.
+    assert help_text.index("make doctor") < help_text.index("These CHANGE the machine")

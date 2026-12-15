@@ -9,36 +9,49 @@
 # would actually type: the targets further down that only exist as pieces of
 # `install` are deliberately not listed.
 
-#| trismegistos — Qwen3.8-27B with a Laya-chosen reasoning-effort dial.
+#| trismegistos — Qwen3.8-27B with a reasoning-effort dial, and the profiles around it.
 #|
-#| Every day
-#|   make tui             open the agent (same as: trismegistos)
-#|   make status          are both services up, and is the model served?
-#|   make logs            follow the router and the shim
-#|   make check           prove the whole stack is wired, end to end
+#| ── First run, and after pulling ──────────────────────────────────────────────────────
+#|   make install       everything needed to start: the Hermes checkout, the model, the
+#|                      sandbox image, the voice, every profile, the services and the
+#|                      gateway. Idempotent -- redoes only what changed
+#|   make doctor        every check there is: the host, the unit tests, the live stack,
+#|                      and leftovers from older installs. Start here when something is off
 #|
-#| The model and the effort dial          (what is measured: effort/README.md)
-#|   make ready           can this box run it? flags, display, VRAM, model files
-#|   make effort-verify   measure what effort/README.md claims
-#|   make effort-logs     context, KV size, MTP acceptance, effort decisions
-#|   make effort-run      drive the shim by hand (EFFORT=auto|low|medium|xhigh)
-#|   make report          join the outcome ledger to the predictions, per threshold
+#| ── These CHANGE the machine ──────────────────────────────────────────────────────────
+#|   make profiles      writes EVERY profile -- default, heavy, mail, calendar, buddy:
+#|                      links each config, SOUL.md, avatar and plugins, strips remote
+#|                      keys from the local-only ones, rewrites ~/.local/bin/<name>
+#|   make reload-hermes `profiles`, then restarts the gateway so it rereads them. Refuses
+#|                      while a session is mid-turn; FORCE=1 interrupts them
+#|   make enable-model  starts the router and the shims now, and at login
+#|   make restart-model restarts them (after `install` regenerated a unit)
+#|   make disable-model stops them and removes them from login
+#|   make enable-gateway  installs the gateway as a systemd service and starts it, so it
+#|                      runs without the desktop app. FORCE=1 reinstalls over an existing
+#|   make profile-env   appends variables new in profile/env.example to the profile's .env
+#|   make voices        fetches the piper voice the profiles name, if it is missing
+#|   make pin-hermes    moves Hermes to another revision (REV=…), kept only if `check` passes
+#|   make pin-llama     rewrites llama/image.lock with a new llama.cpp digest
+#|   make uninstall     deletes what `install` wrote outside the repo. PURGE=1 also deletes
+#|                      $(STATE): every session, memory and board
 #|
-#| Setting up and changing it
-#|   make install         build and link everything; safe to re-run
-#|   make enable          start both services now and at login
-#|   make restart         the router and the shim, after `install` regenerated a unit
-#|   make reset           reload Hermes itself: relink the profile, restart the gateway
-#|                        (refuses while a session is mid-turn; FORCE=1 interrupts them)
-#|   make profiles        install the named profiles (heavy, mail, calendar) and their wrappers
-#|   make gateway         run the gateway as a background service, not from the app
-#|   make env-sync        add variables new in profile/env.example to the profile's .env
-#|   make test            consistency rules and unit tests; needs no Hermes
-#|   make check-offline   `check` without the router or the shim running
-#|   make bump [REV=…]    move Hermes, kept only if `check` passes
-#|   make pin-llama       pin a new llama.cpp image digest
-#|   make uninstall       remove what `install` put outside the repo (PURGE=1: state too)
+#| ── These only LOOK, and change nothing ───────────────────────────────────────────────
+#|   make check         prove the live stack is wired, end to end
+#|   make check-offline the same, without the router or the shims up
+#|   make check-host    can this box run it? flags, display, VRAM, model files
+#|   make test          consistency rules and unit tests; needs no Hermes at all
+#|   make status        are the services up, and is the model served?
+#|   make report        join the outcome ledger to the predictions, per threshold
+#|   make logs          follow the router and the shims (Ctrl-C to stop)
+#|   make effort-logs   context, KV size, MTP acceptance, effort decisions
+#|   make effort-verify measure what effort/README.md claims
 #|
+#| ── These start something interactive ─────────────────────────────────────────────────
+#|   make tui           open the agent (same as: trismegistos)
+#|   make effort-run    drive a shim by hand (EFFORT=auto|none|low|medium|xhigh)
+#|
+#| Why a rule is shaped the way it is: docs/makefile-notes.md
 #| Useful variables: MODELS PORT EFFORT EFFORT_EXPLORE EFFORT_PORT PREFIX STATE GPU_ARGS
 
 SHELL := bash
@@ -54,12 +67,7 @@ BIN_DIR     ?= $(HOME)/.local/bin
 UNIT_DIR    ?= $(HOME)/.config/systemd/user
 MENU_DIR    ?= $(HOME)/.local/share/applications
 MODELS      ?= /srv/data/models
-# The projects tree, and the one writable directory the sandbox container can see. Must
-# agree with terminal.docker_volumes in config.yaml and with workdir_roots in both plugins
-# (make test checks). ~/Projects is a symlink to it; the real path is what gets mounted and
-# what git and a delegate_task child agree on, so the real path is what the wrapper hands
-# the container. Decision 0005 adds a read-only slice of the operator's home beside it --
-# this stays the only tree the agent can write.
+# see docs/makefile-notes.md#projects
 PROJECTS    ?= /srv/data/projects
 # Laya's checkpoints are the only thing in this cache; the GGUFs go straight to
 # $(MODELS) with `hf download --local-dir`. On the big partition beside them, and
@@ -89,70 +97,30 @@ QWEN_PLAIN  ?= Swift-1.5-Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf
 EFFORT      ?= auto
 EFFORT_PORT ?= 8090
 EFFORT_VENV := effort/.venv
-# A SECOND shim, same effort/server.py with EFFORT pinned to low, for the mail and
-# calendar profiles. Reading an agenda is not a reasoning problem, so asking Laya per turn
-# spends a 421M classifier call on a question whose answer never changes.
-#
-# Two processes rather than one shim with a per-request rule, and the question was asked
-# properly before answering it: the shim CAN distinguish, by the model name, because
-# custom_providers is per-profile config and the name is in every request body. It would
-# cost a rename step (llama.cpp answers `model 'orchestrator-low' not found`, measured) and
-# a relaxation of the rule that every model a local provider lists is a real preset
-# (scripts/stack.py). It was rejected on failure mode: a wrong mapping would route these
-# profiles to the default policy SILENTLY, and the template's own default when nothing
-# names a level is xhigh -- the most expensive, not the least. A second unit fails loudly
-# instead, and costs nothing, because a fixed-effort shim needs no venv at all.
+# see docs/makefile-notes.md#effort-low-port
 EFFORT_LOW_PORT ?= 8091
 # And one below it. `low` is not the floor: the template reads enable_thinking out of the
 # same chat_template_kwargs, and measured against the live model, low leaves 155 chars of
 # reasoning and 52 completion tokens where no-think leaves 0 and 13. A profile that speaks
 # its answers aloud pays the difference in latency.
 EFFORT_NONE_PORT ?= 8092
-# Off-policy exploration, baked into the effort unit (ledger ticket 03). 0 = off, which
-# is the default because an explored turn runs REAL work at the non-greedy effort: a hard
-# task can fail because of the experiment rather than the model. `make install
-# EFFORT_EXPLORE=0.1` turns it on and restarts the shim; read the off-policy column in
-# `make report`, never the on-policy rate, to judge what it bought.
+# see docs/makefile-notes.md#effort-explore
 EFFORT_EXPLORE ?= 0
 LAYA_VERSION ?= 0.4.12
 # The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs, so
 # a failed install would leave a target make considers up to date and silently skip
 # the install next time -- which is how a venv with torch but no typing-extensions
-# got built. The version is in the name, so a bump reinstalls.
+# got built. The version is in the name, so a pin-hermes reinstalls.
 EFFORT_STAMP := $(EFFORT_VENV)/.laya-$(LAYA_VERSION)
 
 # -- Pinned versions -------------------------------------------------------------------
 LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
-# Extras of the pm-managed venv, which is the one a session imports from. Separate from
-# HERMES_EXTRAS below: that one syncs $(PREFIX)/hermes/.venv, and a running session never
-# reads it.
-#   anthropic    -- the SDK delegated work runs on (delegation.provider in config.yaml).
-#   trace-upload -- pm pairs it with anthropic; refusing it refuses both.
-#   voice        -- the chained voice chat's STT half: faster-whisper + av, and the
-#                   sounddevice/numpy pair the `audio-io` extra anchors. `stt-whisper`
-#                   alone would carry the model but not the mic, and with
-#                   security.allow_lazy_installs off speech/voice/mode.py's
-#                   ensure_import("audio-io") is refused rather than fetched.
-#   piper        -- the TTS half (tts.provider: piper). Hermes pins piper-tts here, so
-#                   this is also what `pm.available("piper")` and the `hermes tools`
-#                   post-setup hook mean by the provider being installed; tts_tool's
-#                   _import_piper has no lazy-install feature of its own.
-#   telegram      -- python-telegram-bot, for platforms/telegram in plugins.enabled. The
-#                   adapter's check_telegram_requirements() does try
-#                   pm.ensure_import("telegram") itself, but that path is closed here:
-#                   security.allow_lazy_installs is off, so a gateway without this extra
-#                   reports the platform unavailable rather than installing the SDK.
-#                   `messaging` would bring Discord and Slack too; this is the narrow one.
+# see docs/makefile-notes.md#pm-extras
 PM_EXTRAS        ?= anthropic piper telegram trace-upload voice
-# uv extras of the Hermes venv, synced at install and bump.
-#   ddgs      -- keyless search backend (web/ddgs in config.yaml).
-#   anthropic -- the SDK the delegated worker runs on (delegation.provider in
-#                config.yaml). Declared here rather than fetched on demand: with
-#                security.allow_lazy_installs off, the adapter's own ensure_import("anthropic")
-#                is refused and the first delegated turn dies on an ImportError.
+# see docs/makefile-notes.md#hermes-extras
 HERMES_EXTRAS    ?= ddgs anthropic
 DEFUDDLE_VERSION ?= 0.19.4
-# One pin for the host install and the sandbox image; bump both by changing it here.
+# One pin for the host install and the sandbox image; pin-hermes both by changing it here.
 GRAFT_VERSION    ?= 0.30.1
 REV              ?= main
 
@@ -171,15 +139,7 @@ SANDBOX_IMAGE := trismegistos-sandbox:local
 PROFILE_FILES := config.yaml SOUL.md
 PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
 DIR_LINKS     := $(HERMES_HOME)/skills
-# plugins/ is NOT a whole-dir link: `hermes plugins install` refuses a target whose
-# resolved path leaves the home, or that is itself a symlink (pm/publication.py), so
-# linking the root blocked every catalog plugin. The namespaces this repo owns get
-# linked in individually instead; catalog installs land beside them.
-# `private` is excluded, and that exclusion is the confidentiality restriction. It holds
-# the mail and calendar plugins, which go into ONE named profile each and must not be
-# discoverable from the default profile -- discovery is a wildcard over this directory
-# (plugins_discovery.py scans <home>/plugins), so a namespace listed here is a namespace
-# every session can see. The `profiles` target links them in one at a time instead.
+# see docs/makefile-notes.md#private-ns
 PRIVATE_NS    := private
 PLUGIN_NS     := $(filter-out $(PRIVATE_NS),$(patsubst plugins/%/,%,$(wildcard plugins/*/)))
 PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
@@ -206,29 +166,13 @@ PROFILE_PLUGIN_calendar := private/agenda
 # platform. A LIST, where the others are one each: there is no synchronous cross-profile call
 # in Hermes, so "ask the mail profile" is not a thing a two-second voice turn can do.
 PROFILE_PLUGIN_buddy    := private/mail private/agenda private/diurnus private/stackchan
-# Which kanban board each profile works. `default` is the code board the orchestrator and
-# heavy share; `personal` is mail + calendar and is a separate SQLite file.
-# buddy's personality is buddy's, not a fork of it. One file, in the project it belongs to:
-# a copy here would be a second Polish voice to keep in step, and the two would drift on the
-# first correction. `make check` fails if the path stops resolving, so a moved repo is loud
-# rather than a profile with no personality.
-#
-# NOTE: that file describes a body -- a display, two servos, a speaker. True when this
-# profile serves the robot through buddy's bridge; not true in a bare TUI session. If this
-# is ever used as a desk companion rather than the robot's brain, that is the line to change.
+# see docs/makefile-notes.md#profile-soul-buddy
 PROFILE_SOUL_buddy := /srv/data/projects/placek/buddy/hermes/SOUL.md
 PROFILE_BOARD_heavy     := default
 PROFILE_BOARD_mail      := personal
 PROFILE_BOARD_calendar  := personal
 PROFILE_BOARD_buddy     := personal
-# The skills a local-only profile may see. Not "all of them minus the irrelevant": these
-# three and nothing else, because a profile that reads the operator's mail should not be
-# carrying instructions about shipping branches. `private-data` is the one that exists for
-# this posture; `scratch` is where a throwaway file goes; `verify` is evidence before
-# claims, which matters most where the claim is about somebody's correspondence.
-#
-# `hermes profile create` seeds `autonomous-ai-agents` even under --no-skills, which is
-# neither needed nor relevant here, so the set below is applied as a replacement.
+# see docs/makefile-notes.md#private-skills
 PRIVATE_SKILLS := private-data scratch verify
 # Extracts that must be readable by the local profiles and unreadable by heavy. Mounted
 # into their containers and into no other; NOT the scratch root, which lives inside the
@@ -257,10 +201,10 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-	profiles profile-strip-credentials profile-skills gateway \
-        ready model effort-verify effort-logs effort-run report \
-        install enable disable restart reset env-sync bump pin-llama uninstall purge-state \
-        profile-links \
+	profiles profile-strip-credentials profile-skills enable-gateway voices doctor \
+        check-host model effort-verify effort-logs effort-run report \
+        install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
+        profile-links default-profile \
         hermes profile runtime memory defuddle graft sandbox llama effort wrapper desktop-build menu
 
 help:
@@ -286,6 +230,17 @@ logs:
 	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -u trismegistos-effort-low.service -f
 
 # The profile .env is sourced so the check sees what the running agent sees.
+# see docs/makefile-notes.md#doctor
+doctor:
+	@echo "── the host ──────────────────────────────────────────────────────────────────"
+	-@$(MAKE) --no-print-directory check-host
+	@echo; echo "── the repository (no Hermes needed) ─────────────────────────────────────────"
+	-@$(MAKE) --no-print-directory test
+	@echo; echo "── the live stack ────────────────────────────────────────────────────────────"
+	-@$(MAKE) --no-print-directory check
+	@echo; echo "── leftovers from older installs ─────────────────────────────────────────────"
+	@$(HERMES_PY) scripts/leftovers.py
+
 check:
 	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
 	    $(CHECK_ENV) $(HERMES_PY) scripts/check.py
@@ -297,15 +252,10 @@ test:
 	uv run --no-project --quiet --with pytest --with pyyaml pytest -q tests
 
 
-# ======================================================================================
-# The model and the effort dial
-#
-# What each claim behind this setup is worth, and which are measured rather than
-# assumed, is in effort/README.md.
-# ======================================================================================
+# see docs/makefile-notes.md#check-host
 
 # Everything that can stop the preset loading, before a single token is generated.
-ready:
+check-host:
 	@effort/verify.sh flags
 	@echo
 	@echo "=== can this box load the preset ==="
@@ -327,7 +277,7 @@ effort-verify:
 
 # "KV self size" is deliberately absent: this llama.cpp build never prints it, even at
 # verbosity 3 (confirmed by loading the model CPU-only and reading the whole log), so
-# the KV figure comes from the nvidia-smi delta instead. See `make ready`.
+# the KV figure comes from the nvidia-smi delta instead. See `make check-host`.
 effort-logs:
 	@journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service \
 	    --since "-1h" --no-pager \
@@ -353,30 +303,11 @@ report:
 	@HERMES_HOME=$(HERMES_HOME) python3 scripts/report.py
 
 
-# The Electron desktop app, as an alternative front end to `make tui`, and like `tui`
-# only an alias: `trismegistos desktop` is the real entry point and carries the fix
-# itself, because that is the command anyone actually types. The wrapper hands the
-# prebuilt Electron the libraries NixOS does not give it; see bin/trismegistos.in and
-# shell.nix for why they are needed at all.
-#
-# The desktop entry `hermes desktop` installs still will NOT work: its Exec names the
-# pm venv's hermes directly, so it bypasses the wrapper and gets neither those
-# libraries nor HERMES_HOME and .env. Point its Exec at $(WRAPPER) if you want the
-# menu item.
+# see docs/makefile-notes.md#desktop
 desktop: $(WRAPPER)
 	@exec $(WRAPPER) desktop
 
-# The packaged Electron app the menu item launches. `make menu` installed a launcher for
-# it from the first commit; nothing ever built it, which worked only because the build
-# predated this profile. Its node_modules and artifacts live in the pinned checkout, so
-# PURGE=1 took them -- and a launch cannot rebuild them, because with
-# security.allow_lazy_installs off the node-dependency step refuses ("Workspace
-# dependencies are stale or missing and lazy installs are disabled; run an explicit
-# build/update"). A menu click then did nothing at all, with no window and no error.
-#
-# --build-only is that explicit request, and builds without opening a window. Through
-# $(WRAPPER), not hermes directly: the wrapper's `desktop` branch carries the GTK/NSS
-# library path a prebuilt Electron cannot find on NixOS. 31 s from clean node_modules.
+# see docs/makefile-notes.md#desktop-build
 desktop-build: $(DESKTOP_APP)
 
 $(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
@@ -388,54 +319,28 @@ $(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes profile runtime memory defuddle graft sandbox llama model effort wrapper desktop-build menu
-	@echo "installed. next: make enable && make check"
+install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort wrapper desktop-build menu
+	$(MAKE) profiles
+	$(MAKE) enable-model
+	$(MAKE) enable-gateway
+	@echo "installed and running. next: make doctor"
 
-enable:
+enable-model:
 	systemctl --user enable --now $(UNITS)
 
-disable:
+disable-model:
 	systemctl --user disable --now $(UNITS)
 
-restart:
+restart-model:
 	systemctl --user restart $(UNITS)
 
-# Reload what Hermes reads. `profile/config.yaml` and `SOUL.md` are symlinks into this
-# repo, so an edit is on disk the moment it is saved -- and a running agent never sees
-# it: the gateway loads the profile once at startup, which is why that file's own
-# comments say "take effect next session". The same restart is what picks up a venv
-# generation `make runtime` repaired ("Restart Hermes to use the repaired dependency
-# environment"), and what a newly filled TELEGRAM_BOT_TOKEN needs before the platform
-# starts.
-#
-# Through `profile` first, so a config.yaml that Hermes detached by rewriting it (see
-# AGENTS.md) is relinked before the gateway reads it -- otherwise a reset reloads the
-# detached copy and nothing in this repo has any effect. That also runs `env-sync`.
-#
-# `gateway stop` and `gateway ensure` are both idempotent and both exit 0 with nothing
-# to do, so this is safe where no gateway is running. `ensure` starts a DETACHED runtime
-# and reports ready only once it is (exit codes: `gateway ensure --help`). It is the
-# supported form here because this profile's gateway is not a systemd service, so
-# `gateway start`/`restart` would find nothing to act on.
-#
-# NOT the router or the shim: those read llama/presets.ini at start and are $(UNITS), so
-# a preset change wants `make restart` instead. `make check` proves the pair agree.
-# `gateway stop` REFUSES while a session is mid-turn, and that refusal is correct: a
-# reload is never worth interrupting work the agent is doing. It surfaces as a failed
-# make target naming the live sessions, which is the honest outcome -- ignoring it would
-# `ensure` against a gateway that never stopped and report a reload that did not happen.
-# `make reset FORCE=1` interrupts them deliberately; that is the operator's call.
-# `profiles` as well as `profile`: the latter links only the DEFAULT profile, whose home is
-# the home root. A reload that skipped the named ones would carry content edits anyway --
-# they arrive through symlinks that already exist -- but would miss any NEW file: an avatar,
-# a SOUL.md, another plugin. That gap is invisible, because nothing fails; the roster just
-# keeps painting a blob and the profile keeps its old shape.
-reset: profile profiles
+# see docs/makefile-notes.md#reload-hermes
+reload-hermes: profiles
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway stop $(if $(FORCE),--yes,)
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway ensure
 	@echo "hermes reloaded: config.yaml -> $$(readlink -f $(HERMES_HOME)/config.yaml)"
 
-bump:
+pin-hermes:
 	HERMES_HOME=$(HERMES_HOME) scripts/hermes-bump.sh $(REV) $(PREFIX) $(REPO) $(HERMES_EXTRAS)
 	cp hermes.rev $(HERMES_STAMP)
 
@@ -448,8 +353,19 @@ pin-llama:
 # Removes what `install` placed outside the repo. State (the Hermes home with sessions
 # and memories) survives unless PURGE=1.
 uninstall:
-	-systemctl --user disable --now $(UNITS)
-	rm -f $(LLAMA_UNIT) $(EFFORT_UNIT) $(EFFORT_LOW_UNIT) $(WRAPPER) $(MENU) $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS)
+	-systemctl --user disable --now $(UNITS) $$(cd $(UNIT_DIR) 2>/dev/null && ls hermes-gateway-*.service 2>/dev/null)
+	@# Everything DERIVED, never listed by hand. The hand-written list drifted: when the
+	@# no-think shim and the named-profile wrappers were added, this line was not, so an
+	@# uninstall left trismegistos-effort-none.service and four wrappers behind -- and the
+	@# leftovers were only found by looking for them.
+	rm -f $(addprefix $(UNIT_DIR)/,$(UNITS)) $(UNIT_DIR)/hermes-gateway-*.service
+	rm -f $(WRAPPER) $(addprefix $(BIN_DIR)/,$(PROFILE_IDS)) $(MENU)
+	rm -f $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS) $(HERMES_HOME)/assets/avatar.*
+	@# Hermes writes its own menu entries beside ours; they point into $(PREFIX), which is
+	@# about to go, so they would be dead launchers in the applications menu.
+	rm -f $(MENU_DIR)/hermes.desktop $(MENU_DIR)/com.nousresearch.hermes.desktop
+	@# And the three wrappers Hermes self-installs, for the same reason.
+	rm -f $(BIN_DIR)/hermes $(BIN_DIR)/hermes-acp $(BIN_DIR)/hermes-agent
 	@# $(HERMES_HOME)/plugins itself is left alone: catalog-installed plugins are
 	@# state, and PURGE=1 removes $(STATE) wholesale anyway.
 	systemctl --user daemon-reload
@@ -468,12 +384,7 @@ uninstall:
 	        echo "$(HERMES_HOME)/state.db, and until it exits every new session refuses"; \
 	        echo "to open. Stop it with:  kill $$pids"; }
 
-# The sandbox container is root inside, so $(STATE)/home/sandboxes/ fills with files
-# this user cannot unlink. `rm -rf $(STATE)` then fails there -- but only after it has
-# deleted most of the state, leaving an install neither whole nor gone, and an exit 1
-# that looks like the purge did nothing. So that subtree goes first, removed by the
-# same tool that wrote it. Tolerated if docker or the image is missing: the `rm` below
-# still reports what it cannot remove.
+# see docs/makefile-notes.md#purge-state
 purge-state:
 ifndef PURGE
 	$(error purge-state deletes $(STATE) whole; it is a step of `make uninstall PURGE=1`)
@@ -483,14 +394,19 @@ endif
 	rm -rf $(STATE)
 
 
-# ======================================================================================
-# Pieces of `install`
-#
-# Each of these is one component, named so `install` reads as a list and so a single
-# piece can be rebuilt after changing its source. They are not in `make help` on
-# purpose: `install` is idempotent and only redoes what changed, so reach for it
-# first and for one of these only when you know which piece you mean.
-# ======================================================================================
+# see docs/makefile-notes.md#hermes
+
+# see docs/makefile-notes.md#voices
+voices:
+	@voice=$$(python3 -c "import yaml;c=yaml.safe_load(open('profile/config.yaml'));print(c['tts']['piper']['voice'])"); \
+	dir=$$(python3 -c "import yaml;c=yaml.safe_load(open('profile/config.yaml'));print(c['tts']['piper']['voices_dir'])"); \
+	if [ -f "$$dir/$$voice.onnx" ]; then echo "piper voice $$voice: already there"; else \
+	    echo "fetching piper voice $$voice into $$dir"; \
+	    mkdir -p "$$dir"; \
+	    uv run --no-project --quiet --with piper-tts==1.8.0 \
+	        python -m piper.download_voices "$$voice" --download-dir "$$dir"; \
+	fi
+
 
 # Hermes: pinned checkout + uv venv.
 hermes: $(HERMES_STAMP)
@@ -504,16 +420,12 @@ $(HERMES_STAMP): hermes.rev scripts/hermes-install.sh Makefile
 
 # The Hermes home: every source file a symlink back into this repo, so editing the
 # checkout changes the live agent (AGENTS.md says what takes effect when).
-profile: profile-links $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills env-sync
+default-profile: profile-links $(DIR_LINKS) plugin-links $(HERMES_HOME)/.no-bundled-skills profile-env
 
 $(HERMES_HOME) $(STATE)/llama-cache $(BIN_DIR) $(UNIT_DIR) $(MENU_DIR):
 	mkdir -p $@
 
-# One idempotent recipe rather than a target per link, for the reason plugin-links
-# gives below -- and for a sharper one. The mtime rule this replaces treated a DETACHED
-# config.yaml as up to date whenever Hermes' own copy was newer than this repo's, which
-# is exactly when a detach happens. So `make install`, the remedy `make check` names for
-# a detached profile, relinked nothing and the check kept failing.
+# see docs/makefile-notes.md#profile-links
 profile-links: | $(HERMES_HOME)
 	for f in $(PROFILE_FILES); do ln -sfn $(REPO)/profile/$$f $(HERMES_HOME)/$$f; done
 	@# The avatar the desktop roster paints, read from <home>/assets/avatar.<png|jpg|webp>
@@ -529,41 +441,19 @@ profile-links: | $(HERMES_HOME)
 	    fi; \
 	done
 
-# The root itself is the link for the default profile, which wants every skill in the repo.
-# The comment this replaces said discovery "will not descend into a symlink INSIDE a skills
-# root" and that is no longer true: agent/skill_utils.iter_skill_index_files walks with
-# os.walk(followlinks=True) and prunes link loops explicitly. Measured -- a root holding
-# symlinks to two repo skills plus one real directory discovered all three. That is what
-# lets `profiles` below give a named profile a hand-picked subset instead of all 37.
-# Refuse to clobber a real directory.
+# see docs/makefile-notes.md#dir-links
 $(DIR_LINKS): | $(HERMES_HOME)
 	@if [ -e $@ ] && [ ! -L $@ ]; then echo "$@ is a real directory; move it away first" >&2; exit 1; fi
 	ln -sfn $(REPO)/$(notdir $@) $@
 
-# Plugins invert that: the root is real and Hermes owns it, because a catalog install
-# writes into it and pm/publication.py rejects a target that resolves outside the home
-# or one that is itself a symlink. Safe because plugin discovery is iterdir()
-# (plugins/plugin_loader.py), which DOES follow a symlinked subdirectory — so this
-# repo's namespaces stay live-editable, unlike skills above.
-#
-# One idempotent recipe rather than a target per link, and phony on purpose: while an
-# older install's root link is still in place, $(HERMES_HOME)/plugins/<ns> already
-# resolves, so file targets look up to date and the migration never runs.
+# see docs/makefile-notes.md#plugin-links
 plugin-links: | $(HERMES_HOME)
 	@if [ -L $(HERMES_HOME)/plugins ]; then rm $(HERMES_HOME)/plugins; fi
 	@mkdir -p $(HERMES_HOME)/plugins
 	@for ns in $(PLUGIN_NS); do ln -sfn $(REPO)/plugins/$$ns $(HERMES_HOME)/plugins/$$ns; done
 
-# The named profiles: heavy (Claude) plus the two local-only ones. Idempotent, and phony
-# for the same reason plugin-links is -- and for a sharper one: `profiles/` is a real
-# directory in this repo, so without .PHONY make calls the target up to date and runs
-# nothing at all, silently.
-#
-# `hermes profile create` must have run first (it seeds the whole directory: cache, cron,
-# sessions, locks). This target takes over the three things it gets wrong for this stack:
-# the config it writes, the credentials it copies in, and the wrapper it points at the
-# wrong Hermes.
-profiles: $(WRAPPER)
+# see docs/makefile-notes.md#profiles
+profiles: default-profile $(WRAPPER)
 	@for id in $(PROFILE_IDS); do \
 	    home="$(HERMES_HOME)/profiles/$$id"; \
 	    if [ ! -d "$$home" ]; then \
@@ -625,26 +515,7 @@ profiles: $(WRAPPER)
 	    echo "profile $$id: config linked, plugins [$${plugins:-none}], board $$board, wrapper $(BIN_DIR)/$$id"; \
 	done
 
-# `hermes profile create` COPIES OPENROUTER_API_KEY and ANTHROPIC_API_KEY out of the parent
-# home into the new profile's .env -- measured on `mail`: 73 and 106 bytes, with --no-skills
-# passed. For a profile whose entire purpose is that no remote model reads the operator's
-# mail, that is the guarantee broken at birth, so the keys are emptied here rather than
-# trusted to a flag. (`--no-credentials` does work -- `calendar` has neither key -- but it
-# only helps a profile created after somebody remembered to pass it.)
-#
-# Emptied, not deleted, and the distinction is the point: an ABSENT key falls back to the
-# process environment, so deleting the line would leave a profile launched from a shell
-# that exports one authenticating against Claude perfectly well. An empty assignment is
-# what a reader sees as "no key". The wrapper unsets them as well; this is the half that
-# survives being launched some other way.
-# A hand-picked skills root for one profile: real directory, symlinks to the repo skills
-# in PRIVATE_SKILLS, and nothing else. Anything already there that is not in the set is
-# removed, which is how `autonomous-ai-agents` leaves -- `hermes profile create` seeds it
-# even under --no-skills.
-#
-# Symlinked ENTRIES rather than a symlinked root, which the default profile uses: the root
-# cannot be a link here because the set is a subset, and the entries can be links because
-# discovery walks with followlinks=True (see the comment above $(DIR_LINKS)).
+# see docs/makefile-notes.md#profile-skills
 profile-skills:
 	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
 	@root="$(PROFILE_HOME)/skills"; \
@@ -676,23 +547,8 @@ profile-strip-credentials:
 	    fi; \
 	done
 
-# The gateway as a background service, so it is up without the desktop app being open.
-# That is what buddy needs: the robot talks to a socket the gateway owns, and a brain that
-# only exists while a menu entry is running is not a brain a robot can rely on.
-#
-# Hermes writes this unit, unlike the other four in this repo, and the reason is the
-# [Service] block rather than laziness. It carries a restart CONTRACT that is Hermes' own:
-# RestartForceExitStatus / RestartPreventExitStatus / SuccessExitStatus distinguish "restart
-# me" from "stop, this is fatal", plus HERMES_SUPERVISED_CHILD, ExecReload through SIGUSR1,
-# and a watchdog when one is configured. A hand-rolled unit that got those wrong would
-# either loop on a fatal error or treat a requested restart as a crash -- silently, both.
-#
-# User-level and never --system: this whole stack is `systemctl --user`, HERMES_HOME lives
-# under this account, and a system unit would lose the gpg-agent sockets that sign commits.
-#
-# Idempotent by default. `make gateway FORCE=1` reinstalls over an existing definition,
-# which is also what repoints a unit pinning some other HERMES_HOME.
-gateway:
+# see docs/makefile-notes.md#gateway
+enable-gateway:
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway install \
 	    $(if $(FORCE),--force,--if-missing) --start-on-login --start-now
 	@HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) gateway service-status
@@ -706,14 +562,8 @@ $(HERMES_HOME)/.env: | $(HERMES_HOME)
 	install -m 600 profile/env.example $@
 	@echo "fill in $@ (optional: TAVILY_API_KEY, FIRECRAWL_API_KEY)"
 
-# "Never overwritten" is right about values and wrong about keys: a variable added to
-# profile/env.example after the copy was made would never reach the profile, and the
-# feature that needs it just stays quietly off. So append the names this template has
-# and the copy does not, with empty values -- existing lines are never read, reordered
-# or rewritten, so a filled-in secret cannot be touched. Idempotent, and ordered after
-# the file target rather than beside it, because make may build prerequisites in any
-# order and this one has to find a file already there.
-env-sync: $(HERMES_HOME)/.env
+# see docs/makefile-notes.md#profile-env
+profile-env: $(HERMES_HOME)/.env
 	@added=''; \
 	for key in $$(sed -n 's/^\([A-Z_][A-Z0-9_]*\)=.*/\1/p' profile/env.example); do \
 	    grep -q "^$$key=" $< || { printf '%s=\n' "$$key" >> $<; added="$$added $$key"; }; \
@@ -727,40 +577,12 @@ $(DEFUDDLE_BIN):
 	npm install --silent --no-audit --no-fund --prefix $(PREFIX)/tools/defuddle defuddle@$(DEFUDDLE_VERSION)
 	test -x $@
 
-# Graft on the host: graft_wire runs it, and a project's MCP server runs it too.
-# What pm holds for the runtime: its own tool closure, and the venv extras a session
-# imports on demand. Both live in $(HERMES_HOME), so `uninstall PURGE=1` takes them and
-# only this step brings them back -- and with security.allow_lazy_installs off nothing
-# fetches them mid-run: the first delegated turn dies on an ImportError instead.
-#
-# --tools-only first, because pm refuses to sync its venv until node, npm, pnpm, ffmpeg
-# and ripgrep are in its own store; the nix copies on PATH do not count.
-#
-# Two optional defaults are declined, and `--without` records the decline so later
-# installs and updates carry it. cua-driver is a generic FHS binary that cannot load
-# libX11 here, so every install otherwise ends on its failure. chromium is 413 MB for
-# Hermes' own browser tools, whose plugins this profile disables -- and the browser the
-# `headless` skill drives lives in the sandbox image instead, on purpose.
-#
-# Not stamped: pm's state is the record, and both commands are no-ops once satisfied.
+# see docs/makefile-notes.md#runtime
 runtime: hermes
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) pm install --tools-only --without cua-driver --without chromium
 	HERMES_HOME=$(HERMES_HOME) $(HERMES_BIN) pm install $(addprefix --extra ,$(PM_EXTRAS))
 
-# The memory provider. mnemosyne is a catalog plugin that lives in the Hermes home, so
-# `uninstall PURGE=1` takes it with the rest of the state and this is the step that
-# brings it back. config.yaml names it in `plugins.enabled` and `memory.provider`
-# either way -- a home whose tree is missing just loads no memory at all.
-#
-# --no-enable because that selection is already in the file: `--enable` rewrites
-# config.yaml, and config.yaml is a symlink into this repo, so the rewrite detaches the
-# profile and `make check` fails on it. --yes-deps answers the Python dependency
-# consent question, which an unattended install is otherwise refused at.
-#
-# Not blocked by security.allow_lazy_installs being off: that switch is read by the
-# automatic paths (hermes_cli/default_plugins.py, catalog_platforms.py), not by an
-# install someone asked for. Ordered after `profile` so the config it reads is this
-# repo's and not a default one Hermes would write.
+# see docs/makefile-notes.md#memory
 memory: $(MNEMOSYNE)
 
 $(MNEMOSYNE): | profile
@@ -794,7 +616,7 @@ $(LLAMA_UNIT): systemd/trismegistos-llama.service.in llama/image.lock Makefile |
 	    $< > $@
 	systemctl --user daemon-reload
 
-# Presets are read at startup: restart a running router when they change.
+# Presets are read at startup: restart-model a running router when they change.
 $(STATE)/presets.stamp: llama/presets.ini
 	@if systemctl --user is-active --quiet trismegistos-llama; then \
 	    echo "presets changed: restarting trismegistos-llama"; systemctl --user restart trismegistos-llama; fi
@@ -813,13 +635,7 @@ $(MODELS)/$(QWEN_PLAIN):
 # The effort shim: its unit, and the venv Laya needs.
 effort: $(EFFORT_UNIT) $(FIXED_UNITS) $(EFFORT_STAMP)
 
-# No TRISMEGISTOS_WHEEL_LIBS guard and no venv dependency, unlike the unit above: a fixed
-# EFFORT never builds the judge, so this one runs on the system python and keeps working
-# when effort/.venv is blown away.
-# One unit per fixed-effort shim, from one template. No TRISMEGISTOS_WHEEL_LIBS guard and
-# no venv dependency, unlike the Laya unit above: a fixed EFFORT never builds the judge, so
-# these run on the system python and keep working when effort/.venv is blown away.
-# Measured on bare python3 before being made units.
+# see docs/makefile-notes.md#unit-dir-trismegistos-effort-servic
 $(UNIT_DIR)/trismegistos-effort-%.service: systemd/trismegistos-effort-fixed.service.in effort/server.py Makefile | $(UNIT_DIR)
 	@spec=$$(for s in $(FIXED_SHIMS); do \
 	    case "$$s" in $*:*) echo "$$s";; esac; done); \
@@ -849,15 +665,7 @@ $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/l
 	    echo "effort unit changed: restarting trismegistos-effort"; \
 	    systemctl --user daemon-reload; systemctl --user restart trismegistos-effort; fi
 
-# Throwaway and gitignored: laya pulls torch and the CUDA wheels, ~5.6 GB, which belong
-# in neither the repo nor shell.nix. Not --quiet: when this fails, the reason is the
-# only useful thing on screen.
-#
-# `env -u PYTHONPATH` on every venv invocation, here and in effort-run, because
-# shell.nix puts nix's own huggingface-hub on PYTHONPATH for the `hf` CLI -- and
-# PYTHONPATH outranks a venv's site-packages, so the venv python would import
-# huggingface-hub 1.16.0 instead of the 2.2.0 laya needs and fail on ResolvedRevision.
-# The systemd unit is unaffected: it inherits no PYTHONPATH at all.
+# see docs/makefile-notes.md#effort-stamp
 $(EFFORT_STAMP):
 	env -u PYTHONPATH python3 -m venv $(EFFORT_VENV)
 	env -u PYTHONPATH $(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
@@ -877,17 +685,7 @@ $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
 	chmod +x $@
 
 
-# The menu item, so the desktop app can be started from the launcher and not only from a
-# shell. Exec names the wrapper, which is the whole point: the entry Hermes installs for
-# itself calls a bare hermes and so gets neither the Electron libraries nor this profile.
-#
-# $(WRAPPER) is order-only: the entry must not point at a launcher that is not there, but a
-# re-generated wrapper does not change a byte of this file and need not rewrite it.
-#
-# No `update-desktop-database` afterwards: that builds mimeinfo.cache, which is consulted
-# when opening a file by type, and this entry registers no MimeType. Launchers read the
-# directory itself. The themed Icon=hermes resolves through the hicolor copy `hermes
-# desktop` puts there; without it the item still launches, just with a generic icon.
+# see docs/makefile-notes.md#menu
 menu: $(MENU)
 
 $(MENU): menu/trismegistos.desktop.in Makefile | $(MENU_DIR) $(WRAPPER)
