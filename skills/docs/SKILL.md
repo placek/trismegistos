@@ -10,7 +10,7 @@ metadata:
 
 Maintain `docs/` as a small knowledge base where a developer or an LLM answers "where is X?" in one hop. Each kind of knowledge has exactly one home and one update rule.
 
-All documentation is written in **English**. Talk to the user in the language they use.
+All documentation is written in **English**, unless the tree is already in another language — match the language of the existing files around you (the trismegistos repo's docs are in Polish). Talk to the user in the language they use.
 
 ## Layout
 
