@@ -2,7 +2,7 @@
 title: Documentation index
 type: index
 status: current
-updated: 2026-12-11
+updated: 2026-12-15
 tags: [index]
 ---
 Start here. One line per doc, grouped by folder.
@@ -15,6 +15,7 @@ task — [adopt the docs layout](issues/adopt-docs-layout.md).
 ## How to find things
 
 - Why we chose X -> `decisions/`
+- What we learned about a dependency -> `findings/`
 - What is planned, in progress or rejected -> `issues/`
 - Search: `grep -ril "keyword" docs/`
 - Which commit introduced a doc: `git log --diff-filter=A -- <path>`
@@ -27,6 +28,10 @@ task — [adopt the docs layout](issues/adopt-docs-layout.md).
 - [0004 The terminal runs on the host](decisions/0004-the-terminal-runs-on-the-host.md) - superseded by 0005 - the docker sandbox showed one tree and hid the rest
 - [0005 The sandbox, with named exceptions](decisions/0005-the-sandbox-with-named-exceptions.md) - accepted - the fault was the mount list, not the boundary: seven exceptions in, the docker socket out
 - [0006 A profile per role, and two boards](decisions/0006-a-profile-per-role-and-two-boards.md) - accepted - orchestrator, heavy, mail and calendar as separate profiles coordinating through the kanban; mail never reaches a remote model
+
+## Findings
+
+- [Sterowanie Hermes Desktop ze skryptu](findings/hermes-desktop-control-surfaces.md) - current - trzy rozlaczne powierzchnie (RPC bramki, deep link, klawiatura) i `hermesctl`, ktory na nich stoi
 
 ## Issues
 

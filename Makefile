@@ -191,6 +191,7 @@ EFFORT_LOW_UNIT := $(UNIT_DIR)/trismegistos-effort-low.service
 UNITS         := trismegistos-llama.service trismegistos-effort.service \
                  $(foreach s,$(FIXED_SHIMS),trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 WRAPPER       := $(BIN_DIR)/trismegistos
+HERMESCTL     := $(BIN_DIR)/hermesctl
 MENU          := $(MENU_DIR)/trismegistos.desktop
 
 # check.py needs two URLs: config.yaml names only the shim, so the router has to be
@@ -207,7 +208,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
         check-host model effort-verify effort-logs effort-run report \
         install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
-        hermes profile runtime memory defuddle graft sandbox llama effort wrapper desktop-build menu
+        hermes profile runtime memory defuddle graft sandbox llama effort wrapper hermesctl desktop-build menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -341,7 +342,7 @@ $(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort wrapper desktop-build menu
+install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort wrapper hermesctl desktop-build menu
 	$(MAKE) profiles
 	$(MAKE) enable-model
 	$(MAKE) enable-gateway
@@ -381,7 +382,7 @@ uninstall:
 	@# uninstall left trismegistos-effort-none.service and four wrappers behind -- and the
 	@# leftovers were only found by looking for them.
 	rm -f $(addprefix $(UNIT_DIR)/,$(UNITS)) $(UNIT_DIR)/hermes-gateway-*.service
-	rm -f $(WRAPPER) $(addprefix $(BIN_DIR)/,$(PROFILE_IDS)) $(MENU)
+	rm -f $(WRAPPER) $(HERMESCTL) $(addprefix $(BIN_DIR)/,$(PROFILE_IDS)) $(MENU)
 	rm -f $(PROFILE_LINKS) $(DIR_LINKS) $(PLUGIN_LINKS) $(HERMES_HOME)/assets/avatar.*
 	@# Hermes writes its own menu entries beside ours; they point into $(PREFIX), which is
 	@# about to go, so they would be dead launchers in the applications menu.
@@ -717,6 +718,17 @@ wrapper: $(WRAPPER)
 $(WRAPPER): bin/trismegistos.in Makefile | $(BIN_DIR)
 	sed -e 's|@HERMES_HOME@|$(HERMES_HOME)|g' -e 's|@PREFIX@|$(PREFIX)|g' \
 	    -e 's|@PROJECTS@|$(PROJECTS)|g' \
+	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
+	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
+	chmod +x $@
+
+
+# see docs/makefile-notes.md#hermesctl
+hermesctl: $(HERMESCTL)
+
+$(HERMESCTL): bin/hermesctl.in Makefile | $(BIN_DIR)
+	sed -e 's|@HERMES_PY@|$(HERMES_PY)|g' -e 's|@WRAPPER@|$(WRAPPER)|g' \
+	    -e 's|@DESKTOP_APP@|$(DESKTOP_APP)|g' \
 	    -e 's|@ELECTRON_LIBS@|$(TRISMEGISTOS_ELECTRON_LIBS)|g' \
 	    -e 's|@ELECTRON_SCHEMAS@|$(TRISMEGISTOS_ELECTRON_SCHEMAS)|g' $< > $@
 	chmod +x $@

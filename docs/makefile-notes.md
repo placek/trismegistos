@@ -396,6 +396,23 @@ PYTHONPATH outranks a venv's site-packages, so the venv python would import
 huggingface-hub 1.16.0 instead of the 2.2.0 laya needs and fail on ResolvedRevision.
 The systemd unit is unaffected: it inherits no PYTHONPATH at all.
 
+## hermesctl
+
+`hermesctl`
+
+The script-side remote control for the running Desktop app, substituted from
+`bin/hermesctl.in` the way the wrapper is. Five placeholders rather than the wrapper's three:
+it needs @HERMES_PY@ (the pinned venv's interpreter, which is the only Python here with
+`websockets`), @WRAPPER@ (to mint a gateway ticket against THIS profile's home), @DESKTOP_APP@
+(the packaged binary a deep link is handed to as argv) and the same @ELECTRON_LIBS@ /
+@ELECTRON_SCHEMAS@ pair, because a deep link starts a second Electron and a prebuilt Electron
+finds none of its libraries on NixOS without them.
+
+Not a dependency of `desktop-build`: the tool is useful against a packaged app that is already
+built, and rebuilding the app to regenerate a 300-line script would be the tail wagging the dog.
+It does check at runtime that the binary is there and that a window is open, which is the same
+knowledge without the build-order coupling.
+
 ## menu
 
 `menu`
