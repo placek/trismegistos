@@ -222,12 +222,32 @@ status:
 	@for u in $(UNITS); do systemctl --user --no-pager status $$u | head -3 || true; done
 	@curl -fsS http://127.0.0.1:$(PORT)/v1/models | python3 -c \
 	    'import json,sys; print("presets:", [m["id"] for m in json.load(sys.stdin)["data"]])' || true
-	@code=$$(curl -sS -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:$(EFFORT_PORT)/v1/models || true); \
-	    if [ "$$code" = 200 ]; then echo "effort shim: answering on $(EFFORT_PORT)"; \
-	    else echo "effort shim: NOT answering on $(EFFORT_PORT) (code $$code) -- Hermes has no model"; fi
+	@# Every shim, not just Laya's. The mail and calendar profiles talk to the fixed-low
+	@# one and buddy to the no-think one, so a dead 8091 or 8092 leaves those profiles
+	@# with no model while 8090 says everything is fine.
+	@for s in auto:$(EFFORT_PORT) $(FIXED_SHIMS); do \
+	    name=$${s%%:*}; port=$${s##*:}; \
+	    code=$$(curl -sS -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:$$port/v1/models || true); \
+	    if [ "$$code" = 200 ]; then echo "effort shim $$name: answering on $$port"; \
+	    else echo "effort shim $$name: NOT answering on $$port (code $$code) -- the profiles on it have no model"; fi; \
+	done
+	@# The gateway is a unit this repo does not name: Hermes writes it with a hash of
+	@# HERMES_HOME in the name. Found by glob rather than listed, and worth its own lines
+	@# because `is-active` reads `active` through a restart loop -- only NRestarts tells.
+	@unit=$$(cd $(UNIT_DIR) 2>/dev/null && ls hermes-gateway-*.service 2>/dev/null | head -1); \
+	    if [ -z "$$unit" ]; then echo "gateway: not installed as a service (make enable-gateway)"; \
+	    else state=$$(systemctl --user is-active $$unit); \
+	         enabled=$$(systemctl --user is-enabled $$unit 2>/dev/null); \
+	         n=$$(systemctl --user show $$unit -p NRestarts --value); \
+	         echo "gateway: $$unit $$state, $$enabled, $$n restarts"; \
+	         $(HERMES_PY) -c 'import json,sys;d=json.load(open(sys.argv[1]));print("         serving:", d.get("gateway_state"), "| platforms:", list((d.get("platforms") or {}).keys()))' \
+	            $(HERMES_HOME)/gateway_state.json 2>/dev/null || echo "         (no gateway_state.json)"; fi
 
 logs:
-	journalctl --user -u trismegistos-llama.service -u trismegistos-effort.service -u trismegistos-effort-low.service -f
+	@# Every unit this stack runs, the gateway included -- it is where a refused turn, a
+	@# failed platform connect and the kanban dispatcher all end up.
+	journalctl --user $(foreach u,$(UNITS),-u $(u)) \
+	    $$(cd $(UNIT_DIR) 2>/dev/null && ls hermes-gateway-*.service 2>/dev/null | sed 's/^/-u /') -f
 
 # The profile .env is sourced so the check sees what the running agent sees.
 # see docs/makefile-notes.md#doctor

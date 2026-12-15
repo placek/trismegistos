@@ -1401,3 +1401,25 @@ def test_every_public_target_says_whether_it_changes_anything():
     assert "make check" in looks and "make test" in looks
     # `doctor` is the one to reach for first, so it must be above both groups.
     assert help_text.index("make doctor") < help_text.index("These CHANGE the machine")
+
+
+def test_status_and_logs_cover_everything_this_stack_runs():
+    """Four units, three shims and the gateway — and the gateway is the one that gets
+    left out, because this repo does not name its unit: Hermes writes it with a hash of
+    HERMES_HOME in the name, so it has to be found by glob rather than listed.
+
+    The shims matter for the same reason the profiles do: mail and calendar talk to the
+    fixed-low one and buddy to the no-think one, so a dead 8091 leaves two profiles with
+    no model while 8090 answers and `status` says everything is fine.
+    """
+    status = MAKEFILE[MAKEFILE.index("\nstatus:"):]
+    status = status[:status.index("\n\n")]
+    assert "hermes-gateway-*.service" in status, "status does not look at the gateway"
+    assert "NRestarts" in status, (
+        "status reads is-active only; a gateway in a restart loop reads `active` throughout")
+    assert "$(FIXED_SHIMS)" in status, "status probes one shim and calls it the dial"
+
+    logs = MAKEFILE[MAKEFILE.index("\nlogs:"):]
+    logs = logs[:logs.index("\n\n")]
+    assert "$(UNITS)" in logs and "hermes-gateway-*.service" in logs, (
+        "logs misses a unit this stack runs")
