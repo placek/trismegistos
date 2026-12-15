@@ -34,6 +34,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 WRAPPER = "@WRAPPER@"
@@ -45,6 +46,11 @@ ELECTRON_SCHEMAS = "@ELECTRON_SCHEMAS@"
 # whichever launcher started the app (menu/trismegistos.desktop.in says the same).
 WINDOW_CLASS_NAME = "com.nousresearch.hermes"
 WINDOW_MATCH = r"class:^(com\.nousresearch\.hermes)$"
+
+# `composer.focus` as a held key (src/lib/keybinds/actions.ts:528). The focus key the composer
+# verbs lead with, and deliberately this one: the soft focus keys (`/` and Enter) either type a
+# character into the draft or, when the composer already had focus, submit it.
+COMPOSER_FOCUS = ("CTRL", "l")
 
 # gateway/session_pending_controls.py builds the choice list per prompt; "deny" and "once"
 # are always offered, "session" and "always" only when the request allows them.
@@ -149,15 +155,28 @@ def window_present() -> bool:
 def send_keys(mods: str, key: str, repeat: int = 1):
     """One synthetic shortcut to the Hermes window. `mods` is space-separated ("CTRL SHIFT")
     or empty. Does NOT focus or raise the window."""
+    send_sequence([(mods, key)] * repeat, pause=0.0)
+
+
+def send_sequence(steps, pause: float = 0.12):
+    """Several shortcuts in order, with a beat between them.
+
+    The beat is not decoration: the composer verbs lead with a focus key, and
+    `requestComposerFocus` lands the caret on a later frame (it defers through
+    requestAnimationFrame), so a key sent in the same tick would be delivered to whatever
+    had focus before."""
     if not shutil.which("hyprctl"):
         die("hyprctl not on PATH: key events need Hyprland (ydotool would want ydotoold + uinput)")
     if not window_present():
         die("no Hermes Desktop window is open (start it with: trismegistos desktop)")
-    for _ in range(repeat):
+    for i, (mods, key) in enumerate(steps):
+        if i and pause:
+            time.sleep(pause)
         res = subprocess.run(["hyprctl", "dispatch", "sendshortcut", f"{mods},{key},{WINDOW_MATCH}"],
                              capture_output=True, text=True)
         answer = (res.stdout or res.stderr).strip()
-        # hyprctl exits 0 even when it refuses ("key not found"), so the body is the verdict.
+        # hyprctl exits 0 even when it refuses ("key not found", "window not found"), so the
+        # body is the verdict.
         if answer != "ok":
             die(f"sendshortcut refused: {answer or 'no answer'}")
 
@@ -332,6 +351,26 @@ def cmd_dictate(args):
     send_keys("CTRL SHIFT", "d")
 
 
+def cmd_send_input(args):
+    """Send what is ALREADY in the composer, whatever that is.
+
+    Enter in a focused composer is `composer.send` (`composer.steer` while a turn runs), and
+    an empty composer sends nothing -- so this is safe to fire without knowing the draft,
+    which is the only way it can be fired: nothing outside the renderer can read it."""
+    send_sequence([COMPOSER_FOCUS, ("", "Return")])
+
+
+def cmd_discard_input(args):
+    """Throw away what is in the composer.
+
+    The composer is a hand-rolled contenteditable (rich-editor.ts), not a text input, so this
+    is Chromium's own editing: select-all scopes to the editing host, Backspace clears it, and
+    the editor's input handler syncs the emptied text into the draft store like any other
+    edit. There is no `composer.clear` action to bind -- Escape is `composer.cancel`, which
+    closes a popover and ABORTS A LIVE TURN, and is never the right key here."""
+    send_sequence([COMPOSER_FOCUS, ("CTRL", "a"), ("", "BackSpace")])
+
+
 def cmd_voice(args):
     """The BACKEND voice mode (`voice.toggle`), which is NOT the window's dictation: its
     capture runs in the gateway process and the transcript goes back to the client that asked
@@ -393,6 +432,8 @@ def main() -> int:
     p.add_argument("-n", "--count", type=int, default=1)
 
     add("dictate", cmd_dictate, "start/stop dictation in the window's composer (Ctrl+Shift+D)")
+    add("send-input", cmd_send_input, "send what is already in the composer")
+    add("discard-input", cmd_discard_input, "clear the composer")
 
     p = add("voice", cmd_voice, "backend voice mode (NOT the window's dictation)")
     p.add_argument("action", nargs="?", default="status", choices=("status", "on", "off", "tts"))

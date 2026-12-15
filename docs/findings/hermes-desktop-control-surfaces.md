@@ -155,6 +155,8 @@ hermesctl open '#2'             # deep link -> okno przeskakuje na ten czat
 hermesctl next | prev           # Ctrl+Tab / Ctrl+Shift+Tab
 hermesctl scroll up -n 3        # PageUp x3
 hermesctl dictate               # Ctrl+Shift+D (start/stop)
+hermesctl send-input            # wyslij to, co juz jest w inpucie czatu
+hermesctl discard-input         # wyczysc input czatu
 hermesctl pending               # co czeka na zgodę
 hermesctl approve [--choice once|session|always] [--all] [--session ID] [--request ID]
 hermesctl deny
@@ -181,10 +183,24 @@ Zmierzone na żywym profilu 2026-12-15, nie wywnioskowane:
 - **scroll / next / prev** — `hyprctl` odpowiada `ok`; osobno potwierdzone, że syntetyczny
   skrót naprawdę dociera do okna (`CTRL SHIFT,0` = `profile.toggleAll` przestawił
   `hermes.desktop.showAllProfiles` w `ui-preferences.json`, z rewizją 20 -> 21 -> 22).
+- **`send-input` / `discard-input`** — tekst wsiany w composer (`xyz`, znak po znaku przez
+  type-to-focus), potem `discard-input`, potem `send-input`: do czatu **nic nie poszło**.
+  Kontrola pozytywna w tym samym przebiegu: `abc` + `send-input` i wiadomość `abc` jest w
+  transkrypcie. Obie akcje prowadzi `Ctrl+L` (`composer.focus` jako held key) — a nie miękkie
+  klawisze fokusu `/` i `Enter`, bo pierwszy dopisuje znak do draftu, a drugi wysyła go, gdy
+  composer już miał fokus. Czyszczenie to natywna edycja Chromium (select-all + Backspace) w
+  contenteditable composera: **nie ma akcji `composer.clear`** do podpięcia, a `Escape` to
+  `composer.cancel`, które zamyka popover i **przerywa trwającą turę**.
 
 Czego `hermesctl` nie umie i nie uda: odczytać pozycji scrolla ani tego, który czat jest
 na ekranie. Trasa jest źródłem prawdy dla okna, ale nie ma jej czym przeczytać z zewnątrz —
 `next`/`prev`/`scroll` są z definicji ślepe.
+
+To nie jest teoretyczne: pierwszy przebieg testu `send-input` wysłał `test` nie tam, gdzie
+celowałem, bo okno w międzyczasie przeszło na inny czat (ślad został w
+`preparedSubmissions.spent.v2` w localStorage, z id tamtej sesji). **Każda komenda klawiszowa
+działa na czacie, który jest NA EKRANIE** — więc deterministycznie jest tylko
+`hermesctl open <id>` najpierw, a potem reszta.
 
 ## Werdykt per akcja
 
@@ -194,6 +210,8 @@ na ekranie. Trasa jest źródłem prawdy dla okna, ale nie ma jej czym przeczyta
 | przełączanie czatów w kolejności | `Ctrl+Tab` / `Ctrl+Shift+Tab` | działa, ślepo |
 | scroll w czacie | `PageUp`/`PageDown` przez `hyprctl sendshortcut` | działa, ślepo |
 | dyktowanie (do composera okna) | `Ctrl+Shift+D` | zmierzone (strumień mikrofonu) |
+| wyslanie tego, co jest w inpucie | `Ctrl+L` + `Enter` | zmierzone |
+| wyczyszczenie inputu | `Ctrl+L` + `Ctrl+A` + `BackSpace` | zmierzone |
 | dyktowanie (do skryptu) | `voice.toggle` + `voice.record` | wire jest, ale backend nie ma PortAudio |
 | akceptuj / odrzuć | `approval.pending` -> `session.resume` -> `approval.respond` | zmierzone, obie strony |
 | wysłanie wiadomości | `session.resume` -> `prompt.submit` | zmierzone |
