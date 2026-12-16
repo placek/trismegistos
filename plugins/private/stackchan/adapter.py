@@ -231,11 +231,15 @@ class StackchanAdapter(BasePlatformAdapter):
             if emotion:
                 self._queue.put_first({"type": "face", "emotion": emotion})
             return SendResult(success=True)
+        # Released AFTER the decision about audio, never before it. Releasing first and
+        # synthesising afterwards leaves a second or more in which the window reads idle with
+        # no reply in it, and a client that believes `X-Buddy-Turn` gives up there. Measured at
+        # 100 ms through a turn that worked: idle at 0.99 s, answer at 2.21 s.
         if emotion:
             self._queue.put({"type": "face", "emotion": emotion})
-        self._window.finish()
         if speech_text.is_silence(text):
             logger.info("[buddy] the agent chose to say nothing")
+            self._window.finish()
             return SendResult(success=True)
 
         # A reply with no audio reaches a robot that cannot read. Auto-TTS declines more often
@@ -249,10 +253,12 @@ class StackchanAdapter(BasePlatformAdapter):
         if wav:
             logger.info("[buddy] auto-TTS declined; synthesised %d bytes here instead", len(wav))
             self._window.offer_reply(wav, rate, channels)
+            self._window.finish()
             self._queue.put({"type": "speak"})
             return SendResult(success=True)
 
         logger.warning("[buddy] a text reply this robot cannot speak: %r", text[:80])
+        self._window.finish()
         return SendResult(success=True)
 
     def prepare_tts_text(self, text: str) -> str:
