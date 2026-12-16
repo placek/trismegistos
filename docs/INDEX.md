@@ -20,6 +20,7 @@ updated: 2026-12-16
 | [decisions/0006-a-profile-per-role-and-two-boards.md](decisions/0006-a-profile-per-role-and-two-boards.md) | decision | accepted |
 | [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
 | [log/2026-12-16-the-hand-off-the-user-asks-for.md](log/2026-12-16-the-hand-off-the-user-asks-for.md) | log | done |
+| [log/2026-12-16-the-reload-that-left-no-gateway.md](log/2026-12-16-the-reload-that-left-no-gateway.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 

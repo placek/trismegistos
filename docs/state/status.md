@@ -11,8 +11,7 @@ text lives in `docs/issues/`; this is the frontier.
 
 ## In progress
 
-- [adopt-docs-layout.md](../issues/adopt-docs-layout.md) — adopt the full
-  docs layout (state/, log/, runbooks/, split README).
+Nothing in flight.
 
 ## Implemented, verification pending
 
@@ -36,6 +35,9 @@ text lives in `docs/issues/`; this is the frontier.
 
 ## Done
 
+- [adopt-docs-layout.md](../issues/adopt-docs-layout.md) — the full docs
+  layout, recorded in
+  [../log/2026-12-15-adopt-docs-layout.md](../log/2026-12-15-adopt-docs-layout.md).
 - [telegram-sethome-channel.md](../issues/telegram-sethome-channel.md) — the
   Telegram home channel is set (the DM), through the repo's own config rather
   than `/sethome`, which would have detached `config.yaml`.

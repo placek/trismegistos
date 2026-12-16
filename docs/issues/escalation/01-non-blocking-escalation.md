@@ -3,6 +3,22 @@
 Status: ready-for-agent
 Blocked by: none
 
+## What already exists (2026-12-16)
+
+The backgrounded machinery this asks for is built, for the OTHER door onto the same
+rung: `plugins/trismegistos/escalate/background.py` launches, polls, collects and stops a
+`claude -p` run, and `claude_task` / `claude_status` / `claude_stop` drive it
+([../handoff/spec.md](../handoff/spec.md)). What is left here is moving `escalate` itself
+onto it, and the Notes below still hold: the evidence that the six-minute cap binds has to
+come from `decisions.jsonl` first.
+
+Read that spec before starting, because it departs from one acceptance criterion below on
+purpose. A handed-off run is detached (`start_new_session=True`) and OUTLIVES the Hermes
+session that started it; its record on disk is what a later session collects. The
+criterion "no claude outlives the Hermes session that started it" assumed a run short
+enough to wait for, which is what this ticket is trying to stop assuming — so decide which
+of the two shapes `escalate` should take rather than implementing both.
+
 ## Where it stands now
 
 `escalate` runs `claude -p` synchronously and caps it at 380 s, because Hermes abandons a

@@ -1,7 +1,7 @@
 ---
 type: runbook
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Troubleshooting
@@ -17,4 +17,6 @@ Symptoms seen on this box and their fixes.
 | A skill does not appear in `skills list` | skill discovery refuses to descend into symlinked directories; only the root may be a link | also check `name` matches the directory and frontmatter YAML parses (see AGENTS.md, "Discovery traps") |
 | A plugin tool silently vanishes | tools register into the `coding` toolset; `agent.coding_context: focus` collapses to that toolset | register the tool in `coding`; re-run `make check-offline` |
 | `/diff` in Telegram shows the wrong repo (or "not a git repository") | `/diff` runs against the gateway process's cwd (host), not the sandbox terminal's cwd | ask the agent for the diff — its terminal runs in the sandbox; or set `TERMINAL_CWD` on the host gateway process |
+| `make reload-hermes` exits 7 and the agent has NO gateway | `hermes gateway ensure` refuses a unit whose `EnvironmentFiles` is non-empty (`service_identity_unverified`), and the target stops the gateway before it starts it | the drop-in must carry no `EnvironmentFile=`; the gateway reads `$HERMES_HOME/.env` itself ([../makefile-notes.md](../makefile-notes.md#gateway-env)). `make check` fails on the line's return |
+| Cron jobs and gateway notifications reach nobody on Telegram | no home channel: a bare `deliver="telegram"` has no destination | `platforms.telegram.home_channel` in `profile/config.yaml` plus `TELEGRAM_HOME_CHANNEL` in `.env` ([../issues/telegram-sethome-channel.md](../issues/telegram-sethome-channel.md)). Do not use `/sethome`: it rewrites `config.yaml` and detaches the symlink |
 | Router and profile disagree on context/slots | hand-edit of `presets.ini` or `config.yaml` without the other | `scripts/stack.py` reports the mismatch via `make test`; fix both files to agree |

@@ -1,7 +1,7 @@
 ---
 type: runbook
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Day-to-day operations
@@ -29,8 +29,8 @@ gate):
 1. **Grill** — the idea is grilled into a spec (`docs/issues/<name>/spec.md`).
 2. **Tickets** — the spec is cut into tracer-bullet tickets, each with an
    exact acceptance command.
-3. **Implement** — small, surgical edits inline; anything bigger goes to one
-   `delegate_task` child at a time, handed the ticket path.
+3. **Implement** — small, surgical edits inline; anything bigger goes to a
+   receiver (below), handed the ticket path.
 4. **Verify** — the acceptance command is run and read by the parent; the
    child's "done" is a claim.
 5. **Document** — a `docs:` commit (log entry, finding, status update).
@@ -38,6 +38,31 @@ gate):
 A failed child check parks the work (`git stash`), then one of: a tighter
 brief, the work inline, or a proposed escalation (the gate decides; the
 agent never takes the rung itself).
+
+## Handing work to Claude Code
+
+Two doors onto the same receiver, both answered by a human at the approval
+gate, both running `claude` natively on this host inside
+`escalate.workdir_roots`. Which one applies is decided by who started it:
+
+- `escalate(ticket, workdir, failure)` — a local attempt failed its acceptance
+  check. Laya weighs the observed failure, the call waits for the run, and the
+  run gets about six minutes.
+- `claude_task(brief, workdir)` — **you** asked for the work to be handed over.
+  No judge and no failed check; the run is backgrounded and gets hours, and
+  `claude_status` reports its turns and collects the outcome.
+  `claude_stop` ends it.
+
+One run at a time across both, and a finished run nobody has read blocks the
+next one until it is collected. Records and transcripts live under
+`$HERMES_HOME/escalation/runs/`, the decisions in `decisions.jsonl` beside
+them. The design: [../issues/handoff/spec.md](../issues/handoff/spec.md); the
+agent-side rules: the `delegate` skill.
+
+**`delegate_task` is off in this profile** (`agent.disabled_toolsets:
+[delegation]`, pending [../issues/kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)),
+so there is no child to fail a check — which leaves `claude_task` as the only
+door that can actually be opened today.
 
 ## Using graft
 

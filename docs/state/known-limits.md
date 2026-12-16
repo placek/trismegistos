@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Known limits
@@ -26,7 +26,9 @@ checked from the checkout are marked `TODO(verify)`.
   load; a second concurrent session doubles KV-cache pressure and the box
   starts swapping.
 - `delegate_task` children run one at a time by design (the slot is held
-  while the parent waits), so delegation does not add model pressure.
+  while the parent waits), so delegation does not add model pressure. In the
+  default profile the toolset is disabled outright (`agent.disabled_toolsets`),
+  so there are no children at all today.
 
 ## The sandbox
 
@@ -46,9 +48,19 @@ checked from the checkout are marked `TODO(verify)`.
 - Local models drift: re-read the task before declaring it done; reconcile
   the claim against the actual diff.
 
-## Escalation
+## Claude Code, the one rung off this machine
 
-- Escalation is the only rung that leaves this machine's models: Claude Code
-  on the user's subscription, behind a gate, proposed never taken. The
-  outcome ledger is what calibrates the effort threshold; with mostly
+- Claude Code on the user's subscription is the only rung that leaves this
+  machine's models, and both doors onto it are gated by a human: `escalate`
+  after an observed failure (proposed, never taken), `claude_task` on the
+  user's own ask. Neither spends anything without a yes.
+- A run is **not sandboxed**: `claude` is a subprocess on the host with the
+  user's privileges, bounded by `escalate.allowed_tools` and
+  `workdir_roots` — a larger blast radius than the orchestrator's own
+  `terminal()`, which goes to the container.
+- Hermes sees a receipt, not a trace: result, cost, turns, session id, plus
+  the turns counted off the transcript while a backgrounded run is still
+  going. There is no live inner view
+  ([../decisions/0003-claude-code-as-a-worker.md](../decisions/0003-claude-code-as-a-worker.md)).
+- The outcome ledger is what calibrates the effort threshold; with mostly
   inline work the ledger stays thin and the threshold stays uncalibrated.
