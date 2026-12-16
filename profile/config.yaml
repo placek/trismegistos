@@ -750,6 +750,50 @@ desktop:
 # destroying it: turning status_indicator off puts the original back on the next connect.
 # Changing the two texts below is safe -- every text Hermes has written is remembered, so
 # a live "Online" is never mistaken for the original on a later boot.
+# Which toolsets each SURFACE gets. Declared explicitly because the default is a trap:
+# with this key absent, `cli` and `telegram` fall back to the `hermes-cli` composite --
+# sixteen toolsets that do NOT include `coding` -- and `local`/`desktop` fall back to
+# composites that expand to ZERO tools. Every plugin tool this repo ships registers into
+# `coding`, so until this block existed the only way the agent ever saw escalate,
+# claude_task, graft_wire or record_outcome was the `focus` posture, which needs BOTH an
+# interactive surface (agent/coding_context.py: INTERACTIVE_CODING_PLATFORMS = cli, tui,
+# acp, desktop -- telegram is NOT in it) AND a cwd that looks like a code workspace. A TUI
+# started from $HOME had them; the same agent on Telegram did not, and nothing said so.
+#
+# The list is the sixteen the default composite already gave, PLUS `coding`. Deliberately
+# additive: `coding` on its own LACKS web_research, cronjob_manage, text_to_speech,
+# image_generate and computer_use, so declaring it alone would silently take the research
+# tool away from an agent whose own rules above tell it to prefer web_research.
+#
+# `focus` still collapses an interactive session in a code workspace to `coding` + MCP,
+# which is why a TUI session in this repo has no web_research while a Telegram one does.
+# That is Hermes' own posture, not this block.
+platform_toolsets:
+  cli: &surface_toolsets
+    - browser
+    - clarify
+    - code_execution
+    - coding
+    - computer_use
+    - connections
+    - cronjob
+    - file
+    - image_gen
+    - memory
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - vision
+    - web
+  # The gateway surfaces. telegram never enters the coding posture (it is not an
+  # interactive coding platform), so for it this block is the ONLY route to the plugin
+  # tools. local and desktop are the app's two names, and both defaulted to zero tools.
+  telegram: *surface_toolsets
+  local: *surface_toolsets
+  desktop: *surface_toolsets
+
 platforms:
   telegram:
     # Where a bare `deliver="telegram"` goes: cron jobs, gateway notifications and anything

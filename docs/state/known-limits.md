@@ -62,5 +62,9 @@ checked from the checkout are marked `TODO(verify)`.
   the turns counted off the transcript while a backgrounded run is still
   going. There is no live inner view
   ([../decisions/0003-claude-code-as-a-worker.md](../decisions/0003-claude-code-as-a-worker.md)).
+- Both doors are only reachable from a session that was given the `coding`
+  toolset. Every surface is declared in `platform_toolsets` since 2026-12-16;
+  before that a Telegram session had neither door and said so
+  ([../findings/toolsets-reach-a-session.md](../findings/toolsets-reach-a-session.md)).
 - The outcome ledger is what calibrates the effort threshold; with mostly
   inline work the ledger stays thin and the threshold stays uncalibrated.

@@ -1352,6 +1352,54 @@ def check_private_profiles() -> None:
             fail(f"{profile_id}: delegation is enabled -- a child could be spawned remote")
 
 
+# What this repo's own plugins put in front of the DEFAULT profile's agent. Registering
+# them is a different question from the session having them, and only the second one
+# matters -- see check_default_session.
+DEFAULT_PROFILE_TOOLS = ("claude_task", "claude_status", "claude_stop", "escalate",
+                         "escalation_status", "record_outcome", "graft_wire")
+
+
+def check_default_session() -> None:
+    """Do this repo's plugin tools reach a session in the DEFAULT profile, on every surface?
+
+    The private profiles have been asked this since the mail profile came up with no mail
+    tools; the default profile never was, and it had the same hole for longer. Toolset
+    resolution only reaches `coding` -- where every plugin here registers -- through the
+    `focus` posture, which needs an interactive surface AND a code-workspace cwd
+    (agent/coding_context.py). Telegram is not an interactive coding platform at all, so a
+    message to the bot reached an agent with no escalate, no claude_task and no graft_wire,
+    while the same agent in a TUI started inside the repo had all three. `local`/`desktop`
+    defaulted to a composite that expands to nothing: zero tools.
+
+    So this asks the session, not the registry, and it asks every declared surface.
+    """
+    print("default profile session")
+    home = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
+    session = _session_tools(home)
+    if session is None:
+        fail("could not resolve the default profile's session tool surface")
+        return
+    for surface, resolved in sorted(session.items()):
+        have = set(resolved["tools"])
+        missing = [t for t in DEFAULT_PROFILE_TOOLS if t not in have]
+        if not have:
+            fail(f"default/{surface}: the session gets NO tools at all "
+                 f"(toolsets {resolved['toolsets']}) -- declare platform_toolsets.{surface}")
+        elif missing:
+            fail(f"default/{surface}: {missing} not in the session "
+                 f"(toolsets {resolved['toolsets']}) -- add `coding` to "
+                 f"platform_toolsets.{surface}; registering a tool is not the same as a "
+                 "session having it")
+        else:
+            ok(f"default/{surface}: {len(have)} tools, including this repo's own")
+    # The research tool is the one the profile's rules tell the agent to prefer, and it is
+    # NOT in `coding` -- so a surface given `coding` alone would lose it silently.
+    for surface, resolved in sorted(session.items()):
+        if "web_research" not in set(resolved["tools"]):
+            warn(f"default/{surface}: no web_research, though the profile's rules tell the "
+                 "agent to prefer it (the `coding` toolset does not carry it)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--offline", action="store_true")
@@ -1366,6 +1414,7 @@ def main() -> int:
     check_gateway_service()
     check_gateway_environment()
     check_avatars()
+    check_default_session()
     check_private_profiles()
     check_private_host_tools()
     if not args.offline:

@@ -21,7 +21,9 @@ updated: 2026-12-16
 | [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
 | [log/2026-12-16-the-hand-off-the-user-asks-for.md](log/2026-12-16-the-hand-off-the-user-asks-for.md) | log | done |
 | [log/2026-12-16-the-reload-that-left-no-gateway.md](log/2026-12-16-the-reload-that-left-no-gateway.md) | log | done |
+| [log/2026-12-16-the-tools-the-session-never-had.md](log/2026-12-16-the-tools-the-session-never-had.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
+| [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
 ## Runbooks
