@@ -752,6 +752,24 @@ desktop:
 # a live "Online" is never mistaken for the original on a later boot.
 platforms:
   telegram:
+    # Where a bare `deliver="telegram"` goes: cron jobs, gateway notifications and anything
+    # sent without a chat id. Without it they have nowhere to land and stay silent
+    # (gateway/run_startup.py: "no home channel configured for telegram").
+    #
+    # Written here BY HAND rather than with /sethome, which is the documented way to set it.
+    # /sethome calls persist_home_channel -> save_config, and a Hermes write of config.yaml
+    # replaces this repo's symlink with a regular file (AGENTS.md, "Hermes writes config.yaml
+    # too"): the home channel would work and every later edit in this repo would do nothing.
+    #
+    # `${...}` rather than the id itself, because gateway/config_loader.py expands env refs
+    # across the whole config before building GatewayConfig -- so the chat id stays in the
+    # gitignored 600 .env with the token and the allowlist, instead of being committed here.
+    # `make check` fails when the variable behind this ref is empty.
+    home_channel:
+      platform: telegram
+      chat_id: "${TELEGRAM_HOME_CHANNEL}"
+      user_id: "${TELEGRAM_HOME_CHANNEL}"
+      name: "DM"
     extra:
       status_indicator: true
       status_online: "🟢 Online"

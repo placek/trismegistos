@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1070,6 +1071,27 @@ def check_gateway_environment() -> None:
     (ok if mode == "600" else warn)(
         f"{env_file.name}: {len(keys)} key(s) set, mode {mode}"
         + ("" if mode == "600" else " -- secrets should be owner-only"))
+    # The home channel is configured as a `${VAR}` ref so the chat id stays out of git
+    # (profile/config.yaml, platforms.telegram.home_channel). An unexpanded ref is worse
+    # than no home channel at all: `_home_chat_id` returns the literal "${...}" as a chat id
+    # and the send fails at Telegram instead of saying the home is unset.
+    try:
+        raw = (env_file.parent / "config.yaml").read_text()
+    except OSError:
+        return
+    # Only the variables this repo declares as .env-backed. config.yaml also carries
+    # ${HERMES_SESSION_ID} and ${HERMES_SKILL_DIR}, which Hermes substitutes per session and
+    # per skill -- asking .env for those would report two failures that are not failures.
+    declared = {l.split("=", 1)[0] for l in
+                (Path(__file__).resolve().parent.parent / "profile" / "env.example")
+                .read_text().splitlines() if l[:1].isalpha() and "=" in l}
+    for var in sorted(set(re.findall(r"\$\{(?:env:)?([A-Z_][A-Z0-9_]*)\}", raw)) & declared):
+        if var in keys:
+            ok(f"config.yaml's ${{{var}}} has a value in .env")
+        else:
+            fail(f"config.yaml references ${{{var}}} and .env does not set it: the ref stays "
+                 "literal, so whatever reads it gets the placeholder rather than a value "
+                 "(platforms.telegram.home_channel is the one that does this)")
 
 
 def check_avatars() -> None:

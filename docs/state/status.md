@@ -34,13 +34,11 @@ text lives in `docs/issues/`; this is the frontier.
 
 - [kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)
 
-## Needs triage
-
-- [telegram-sethome-channel.md](../issues/telegram-sethome-channel.md) — set
-  the Telegram channel to `sethome` for this profile.
-
 ## Done
 
+- [telegram-sethome-channel.md](../issues/telegram-sethome-channel.md) — the
+  Telegram home channel is set (the DM), through the repo's own config rather
+  than `/sethome`, which would have detached `config.yaml`.
 - [skill-harness/](../issues/skill-harness/) — all ten tickets done.
 - The escalation instrument, the graft wiring and the ledger rows under
   [escalation/](../issues/escalation/) and [ledger/](../issues/ledger/).
