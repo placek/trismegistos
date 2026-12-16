@@ -59,6 +59,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `ship` | a loose idea to a shipped feature, end to end |
 | `sources` | how facts reach the work: web, code graph, API, database |
 | `spec` | turn the current conversation into a spec and save it |
+| `status` | status of one reported task, written back to whoever reported it |
 | `tdd` | test-driven development: the failing test first |
 | `threats` | threat-model a diff: injection, secrets, trust boundaries |
 | `tickets` | break a spec into tracer-bullet tickets |

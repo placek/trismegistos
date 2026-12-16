@@ -84,6 +84,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `triage` | Moves an issue in `docs/issues/` through its states, verifies the claim, and writes the agent brief |
 | `handover` | Compacts the session into a handoff document for the next agent |
 | `report` | Turns the session into a plain-language report for someone with a stake in the work but not in the code |
+| `status` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
 
