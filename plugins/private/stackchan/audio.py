@@ -83,3 +83,40 @@ def _transcode(raw: bytes) -> Tuple[bytes, int, int]:
     except wave.Error:
         return b"", 0, 0
 
+
+def synthesize(text: str) -> tuple[bytes, int, int]:
+    """One line through Hermes' own TTS, as WAV bytes.
+
+    Two callers, and the second is the one that matters: ``stackchan_say`` interjecting a line,
+    and the adapter's ``send`` when a turn produced text but auto-TTS did not produce audio for
+    it. Measured on the live gateway, that second case is not rare -- overlapping turns answered
+    "text reply with no audio" for replies that were perfectly good sentences, and a robot that
+    sometimes forgets to open its mouth is broken.
+
+    Asks for a ``.wav`` for the same reason the adapter does: piper writes one and ffmpeg only
+    converts it because the requested extension says to. Synchronous because ``register_tool``
+    handlers are, and because piper on CPU is ~0.2 s per sentence -- measured on this host, for
+    the two or three sentences SOUL.md allows.
+    """
+    from tools.tts_tool import text_to_speech_tool
+
+    path = wav_output_path()
+    try:
+        result = json.loads(text_to_speech_tool(text=text, output_path=path))
+        if not result.get("success", True):
+            logger.warning("[buddy] no audio from the speech engine: %s", result.get("error"))
+            return b"", 0, 0
+        written = (result.get("file_paths") or [result.get("file_path")] or [path])[0] or path
+        with open(written, "rb") as handle:
+            raw = handle.read()
+    except (OSError, ValueError) as exc:
+        logger.warning("[buddy] could not synthesise: %s", exc)
+        return b"", 0, 0
+    finally:
+        for leftover in {path, locals().get("written")}:
+            if leftover:
+                try:
+                    os.remove(leftover)
+                except OSError:
+                    pass
+    return as_wav(raw)

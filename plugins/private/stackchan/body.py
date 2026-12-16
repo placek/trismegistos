@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from typing import Any, Dict, Optional
 
 from . import audio, speech_text
@@ -92,7 +91,7 @@ class Body:
         if _adapter is None:
             return json.dumps({"spoken": False, **_NO_DEVICE}, ensure_ascii=False)
 
-        wav, rate, channels = _synthesize(spoken)
+        wav, rate, channels = audio.synthesize(spoken)
         if not wav:
             return json.dumps({"spoken": False, "reason": "synteza mowy nie odpowiedziała"},
                               ensure_ascii=False)
@@ -125,38 +124,6 @@ class Body:
             return json.dumps({"state": "unknown", "reason": "urządzenie nic jeszcze nie zgłosiło"},
                               ensure_ascii=False)
         return json.dumps(reported, ensure_ascii=False)
-
-
-def _synthesize(text: str) -> tuple[bytes, int, int]:
-    """One line through Hermes' own TTS, as WAV bytes.
-
-    Asks for a ``.wav`` for the same reason the adapter does: piper writes one and ffmpeg only
-    converts it because the requested extension says to. Synchronous because ``register_tool``
-    handlers are, and because piper on CPU is ~0.2 s per sentence -- measured on this host, for
-    the two or three sentences SOUL.md allows.
-    """
-    from tools.tts_tool import text_to_speech_tool
-
-    path = audio.wav_output_path()
-    try:
-        result = json.loads(text_to_speech_tool(text=text, output_path=path))
-        if not result.get("success", True):
-            logger.warning("[buddy] stackchan_say got no audio: %s", result.get("error"))
-            return b"", 0, 0
-        written = (result.get("file_paths") or [result.get("file_path")] or [path])[0] or path
-        with open(written, "rb") as handle:
-            raw = handle.read()
-    except (OSError, ValueError) as exc:
-        logger.warning("[buddy] stackchan_say could not synthesise: %s", exc)
-        return b"", 0, 0
-    finally:
-        for leftover in {path, locals().get("written")}:
-            if leftover:
-                try:
-                    os.remove(leftover)
-                except OSError:
-                    pass
-    return audio.as_wav(raw)
 
 
 def register(ctx, body: Body | None = None) -> Body:

@@ -237,7 +237,22 @@ class StackchanAdapter(BasePlatformAdapter):
         if speech_text.is_silence(text):
             logger.info("[buddy] the agent chose to say nothing")
             return SendResult(success=True)
-        logger.info("[buddy] text reply with no audio: %r", text[:80])
+
+        # A reply with no audio reaches a robot that cannot read. Auto-TTS declines more often
+        # than its gates suggest -- measured on the live gateway, overlapping turns produced
+        # "text reply with no audio" for replies that were perfectly good sentences -- so the
+        # mouth is opened here rather than left shut. This is the one guarantee the old bridge
+        # made that Hermes does not: a turn that produced words always produces speech.
+        spoken = speech_text.for_speech(text)
+        wav, rate, channels = await asyncio.to_thread(audio.synthesize, spoken) if spoken \
+            else (b"", 0, 0)
+        if wav:
+            logger.info("[buddy] auto-TTS declined; synthesised %d bytes here instead", len(wav))
+            self._window.offer_reply(wav, rate, channels)
+            self._queue.put({"type": "speak"})
+            return SendResult(success=True)
+
+        logger.warning("[buddy] a text reply this robot cannot speak: %r", text[:80])
         return SendResult(success=True)
 
     def prepare_tts_text(self, text: str) -> str:
@@ -259,6 +274,25 @@ def register_platform(ctx) -> None:
         adapter_factory=lambda platform_config: StackchanAdapter(platform_config),
         check_fn=check_requirements, required_env=[],
         max_message_length=MAX_MESSAGE_LENGTH, emoji="🤖", pii_safe=True,
+        # THE flag that makes an inbound clip reach the agent, and it took an afternoon to
+        # find because its absence is a `logger.debug` and nothing else.
+        #
+        # `_hm_admit_event` authorizes every non-internal event, and an unauthorized one with
+        # no `user_id` is dropped with "Ignoring message with no user_id" and a bare `return
+        # None` (run_inbound.py:235-240). This source HAS no user_id -- there is no person
+        # behind it to allowlist or pair, only a figurine -- so every clip was admitted by the
+        # adapter, dropped by the runner, and left the turn window busy with no reply, no
+        # session, and no line above DEBUG to say why.
+        #
+        # `trusted_inbound` is the registry's answer to exactly that shape: "every inbound
+        # event is produced by the service the adapter authenticated to (an event bus, not a
+        # person), so user allowlists and pairing do not apply" (platform_registry.py:123).
+        # It is refused for a core platform and allowed here because `buddy` is not one.
+        #
+        # What it costs, stated plainly: the socket becomes the trust boundary. It binds
+        # loopback, buddy's bridge is its only client, and the LAN hop in front of it carries
+        # `BRIDGE_TOKEN`. Put a token in stackchan.yaml too if this ever faces the wire again.
+        trusted_inbound=True,
         platform_hint=(
             "Twoja odpowiedź zostanie wypowiedziana na głos przez małą figurkę na biurku. "
             "Dwa, trzy zdania. Bez list, bez formatowania, bez emoji."))

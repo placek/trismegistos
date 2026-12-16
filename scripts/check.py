@@ -1254,6 +1254,27 @@ def check_private_profiles() -> None:
                 fail(f"{profile_id}: platform `buddy` is registered but not enabled -- "
                      "the gateway will never open a listener for the device")
 
+            # 10b. And it registers as `trusted_inbound`. The robot's source carries no
+            #    `user_id` -- there is no person behind it to allowlist or pair, only a
+            #    figurine -- and `_hm_admit_event` drops an unauthorized source that has none
+            #    with a single `logger.debug` and a bare `return None`
+            #    (gateway/run_inbound.py:235-240). Every symptom of its absence points
+            #    somewhere else: the HTTP surface answers 202, the device plays the keepalive
+            #    silence, the turn window stays busy, and no session is created in any profile.
+            #    It cost an afternoon of bisecting Hermes, so it is asserted rather than
+            #    remembered.
+            #
+            #    Read off the source and not the registry: the registry is not populated in
+            #    this pass, and what this guards against is the line being deleted as
+            #    mysterious -- which, with no log above DEBUG, is exactly how it would go.
+            _adapter_src = (Path(__file__).resolve().parents[1]
+                            / "plugins/private/stackchan/adapter.py").read_text(encoding="utf-8")
+            if "trusted_inbound=True" in _adapter_src:
+                ok(f"{profile_id}: the robot's clips are trusted inbound, so they reach the agent")
+            else:
+                fail(f"{profile_id}: the stackchan adapter does not register `trusted_inbound` -- "
+                     "every clip will be dropped at the ingress gate for having no user_id, silently")
+
         # 11. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
         #    are unaffected; the container writes an extract to a mounted path and needs
         #    nothing from the network to do it. Without this, `curl` from terminal() is an

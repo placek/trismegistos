@@ -276,7 +276,7 @@ class TestBodyToolset:
 
         robot = Robot()
         monkeypatch.setattr(body, "_adapter", robot)
-        monkeypatch.setattr(body, "_synthesize", lambda _text: (b"RIFF....WAVEfake", 22050, 1))
+        monkeypatch.setattr(body.audio, "synthesize", lambda _text: (b"RIFF....WAVEfake", 22050, 1))
 
         said = json.loads(body.Body().say({"text": "[happy] Zaraz wracam."}))
 
