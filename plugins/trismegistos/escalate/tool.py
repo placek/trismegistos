@@ -171,6 +171,15 @@ class Escalator:
     def _mode(self, kwargs: Dict[str, Any]) -> str:
         return self._modes.get(self._conversation(kwargs), "auto")
 
+    def mode_for(self, kwargs: Dict[str, Any]) -> str:
+        """This conversation's mode, for the other door onto the same rung (handoff.py).
+
+        The mode is per-conversation state held in this instance, and `local` means the
+        whole rung is off -- not just the failure-driven path -- so the hand-off tools have
+        to be able to read it without owning a second copy of it.
+        """
+        return self._mode(kwargs)
+
     def mode(self, args: Dict[str, Any], **kwargs: Any) -> str:
         wanted = args.get("mode")
         if wanted is None:

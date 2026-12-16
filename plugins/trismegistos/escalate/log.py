@@ -19,8 +19,13 @@ from . import settings
 # Every exit path writes exactly one line, including the refusals and the failures to
 # start. The stack this replaces wrote nothing when the backend raised, so "the claude
 # binary is not installed" left no trace at all.
+# The backgrounded door (handoff.py) splits the blocking door's single "ran" in two,
+# because its decision and its outcome happen minutes or hours apart: "launched" when the
+# gate answered yes, then "ran" (or "stopped") when the outcome is known. Both carry the
+# same `run` id, which is what joins them -- and every row carries `door`, so a reader can
+# tell which entry point it came through without inferring it from which fields are null.
 DECISIONS = ("off", "disabled_mode", "bad_input", "locked_out", "in_flight", "refused",
-             "blocked_no_human", "failed_to_start", "ran")
+             "blocked_no_human", "failed_to_start", "launched", "ran", "stopped")
 
 
 def path() -> Path:

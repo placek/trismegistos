@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: "Hand work bigger than a surgical edit to a delegate_task child, verify it yourself, and propose escalating to Claude Code when its check fails."
+description: "Hand work past a surgical edit to a delegate_task child, verify it yourself, escalate a failed check to Claude Code, or hand work to it when the user asks."
 metadata:
   hermes:
     tags: [procedure]
@@ -8,26 +8,22 @@ metadata:
 
 # Delegate
 
-You keep the plan and the gates; someone else types the code. Two receivers, and they are
-not interchangeable:
+You keep the plan and the gates; someone else types the code. Three receivers, and they
+are not interchangeable:
 
 | receiver | what it is | what it costs |
 |---|---|---|
 | `delegate_task` child | **Claude through the API** (`delegation` in `config.yaml`), clean context, a handful at a time | tokens, metered |
 | `escalate` | Claude Code on the Max subscription, headless, in the ticket's checkout | the user's quota, and the user's say-so |
+| `claude_task` | the same Claude Code, through the door the **user** opens: a brief, not a failed check, in the background, polled with `claude_status` | their quota, and their own ask |
 
 The child goes first, and it is a stronger model than you — so the brief carries the work,
 not the reasoning: say what must be true afterwards and let it find the way. Escalation
 is for the run that needs Claude Code's own harness (its tools, its subagents, its hours),
 and it is not yours to spend.
 
-**A child that hits a usage limit resolves to you.** The configured fallback chain points
-back at the local model, so the turn continues rather than dying — which means a limit and
-a genuine failure can look alike from here. Read what came back: a child that stopped at a
-limit leaves the work part-done and says so, and finishing it inline is your job, not a
-reason to retry the brief.
-
-Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
+A child that hit a usage limit resolves back to you and can look like a failure
+([`RULES.md`](RULES.md)). Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
 it. Spawning a child to fix a typo is as much a failure as grinding a task that does not
 fit and producing a half-change.
 
@@ -50,12 +46,6 @@ Context: <only what the receiver cannot find by reading the code>
 
 A brief handed over right now may name paths; a ticket that may sit for weeks may not.
 Same information, different shelf life.
-
-When the work mixes mechanical changes (renames, index entries, placeholder masking) with
-meaning-level changes (rewriting a claim, choosing between alternatives), scope the ticket to
-the mechanical half and put the meaning-level findings in Out of scope as *report, not apply*.
-The child has no owner to ask, so it must not guess intent; the findings come back as a report
-and you decide (or the user does).
 
 **No acceptance command means it is not ready to delegate.** Write the failing test first
 (`/tdd`), then delegate making it pass.
@@ -82,9 +72,6 @@ it holds the slot while you wait, and it sees only what you gave it.
    finish). If the outcome-recording mechanism is unavailable in this environment,
    write that line into the work's log entry — an unrecorded attempt is itself a
    finding.
-6. On turns started by a delegation result the approval policy can block
-   `execute_code` and heredoc scripts. Put the check in a file and run it — do not
-   retry the inline form.
 
 ## 4. On a failed check
 
@@ -106,6 +93,14 @@ brief. Do not loop, and do not hand-patch a result into passing.
 escalation is off the table. A cap-hit run that still reports `completed` is the
 same shape in a different costume — verification step 4. What to verify and how
 to tighten the brief: [`INTERRUPTED.md`](INTERRUPTED.md).
+
+## 4c. When the user hands it over themselves
+
+`claude_task(brief, workdir)` is the door you do not have to earn with a failed check — for
+the turn where the **user** says *give this to Claude Code*, not for one you reached alone.
+It is backgrounded: you get an id, the call returns, `claude_status` reports and collects
+it, and §3 applies in full to what comes back. [`HANDOFF.md`](HANDOFF.md) carries the
+brief's shape, the refusals and `claude_stop`.
 
 ## 5. Proposing an escalation
 

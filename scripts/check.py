@@ -23,7 +23,9 @@ from typing import Optional
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
 REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
-                    "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status"},
+                    "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
+                                             "record_outcome", "claude_task", "claude_status",
+                                             "claude_stop"},
                     "web/defuddle": {"web_research"}}
 # Hooks-only plugins: they register no tools, so the loop above would report them as fine
 # while they sat broken. The gate is the one that decides whether an orchestrator asks
@@ -540,13 +542,23 @@ def check_claude() -> None:
 
     sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
     try:
-        from escalate import lockout, runlock
+        from escalate import background, lockout, runlock
     except ImportError as exc:
         fail(f"the escalate plugin is not importable: {exc}")
         return
     running = runlock.holder()
     if running:
-        warn(f"an escalated run is in flight ({running.waiting()}): escalate refuses a second one")
+        warn(f"a Claude Code run is in flight ({running.waiting()}): both doors refuse a second one")
+    # A backgrounded hand-off outlives the session that launched it, so the thing worth
+    # reporting here is not only "something is running" but "something finished and nobody
+    # read it" -- which blocks the next hand-off until claude_status collects it.
+    latest = background.latest()
+    if latest is not None and not latest.collected and not latest.alive:
+        warn(f"hand-off {latest.id} finished uncollected in {latest.workdir}: claude_status "
+             "collects it, and claude_task refuses until it does")
+    elif latest is not None and latest.alive:
+        ok(f"hand-off {latest.id} is running in {latest.workdir} (pid {latest.pid}, "
+           f"{latest.elapsed():.0f}s)")
     lock = lockout.read()
     if lock:
         warn(f"Claude Code is locked out until {lock.until} ({lock.source}): escalate refuses "

@@ -1,10 +1,13 @@
 name: trismegistos-escalate
 version: 0.1.0
-description: "Hands a docs/issues/ ticket a local attempt already failed to Claude Code on the Max subscription, headlessly, after Laya advises and the user confirms. Strips ANTHROPIC_* so the run uses the subscription rather than metered billing, records a limit lockout, and logs every decision. Settings live in escalate.yaml beside config.yaml."
+description: "Claude Code as a worker on this machine, through two doors: `escalate` hands over a docs/issues/ ticket a local attempt already failed, after Laya advises and the user confirms; `claude_task` hands over work the user asked to delegate, with no judge and no failed check, running in the background and polled with `claude_status`. Both strip ANTHROPIC_* so the run uses the subscription rather than metered billing, confine it to escalate.workdir_roots, allow one run at a time, record a limit lockout, and log every decision. Settings live in escalate.yaml beside config.yaml."
 author: placek
 license: MIT
 kind: standalone
 provides_tools:
+  - claude_status
+  - claude_stop
+  - claude_task
   - escalate
   - escalation_mode
   - escalation_status

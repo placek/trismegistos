@@ -221,18 +221,34 @@ def git_state(workdir: Path) -> tuple:
         return None, None
 
 
-def command(cfg: dict, brief: str, max_turns: Optional[int] = None) -> List[str]:
+def command(cfg: dict, brief: str, max_turns: Optional[int] = None, *,
+            stream: bool = False) -> List[str]:
     """``claude -p``, with the turn cap clamped.
 
     No ``--add-dir``: its help is "additional directories to allow tool access to", so it
     widens access and cannot narrow it — with cwd already the workdir it would be a no-op
     at best. No ``--permission-mode`` unless configured; see settings.DEFAULTS for why.
+
+    *stream* is the backgrounded door (``background.py``). It swaps the single envelope for
+    ``stream-json``, which prints an event per turn as it happens, so a run nobody is
+    waiting on still has progress to report; ``parse`` reads the final ``result`` event out
+    of that JSONL with the same reverse scan. It also takes its turn cap from the
+    ``background_*`` keys, because a run given an hour is given more turns than one given
+    six minutes.
     """
-    ceiling = int(cfg["max_turns_ceiling"])
-    turns = min(int(max_turns or cfg["max_turns"]), ceiling)
-    cmd = [cfg["bin"], "-p", brief, "--output-format", "json",
+    if stream:
+        turns = min(int(max_turns or cfg["background_max_turns"]),
+                    int(cfg["background_max_turns_ceiling"]))
+    else:
+        turns = min(int(max_turns or cfg["max_turns"]), int(cfg["max_turns_ceiling"]))
+    cmd = [cfg["bin"], "-p", brief,
+           "--output-format", "stream-json" if stream else "json",
            "--max-turns", str(turns),
            "--allowedTools", ",".join(cfg["allowed_tools"])]
+    if stream:
+        # `-p --output-format stream-json` has historically refused to run without it, and
+        # it is what makes the per-turn events appear rather than only the final envelope.
+        cmd.append("--verbose")
     if cfg.get("permission_mode"):
         cmd += ["--permission-mode", str(cfg["permission_mode"])]
     if cfg.get("max_budget_usd"):

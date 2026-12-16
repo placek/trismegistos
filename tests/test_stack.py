@@ -46,7 +46,9 @@ CONFIG = {
 
 
 ESCALATE = {"workdir_roots": ["/srv/data/projects"], "max_turns": 15, "max_turns_ceiling": 40,
-            "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380}
+            "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380,
+            "background_timeout_s": 7200, "background_max_turns": 60,
+            "background_max_turns_ceiling": 200}
 
 
 def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None, local=None):
@@ -318,6 +320,14 @@ def test_the_escalation_settings_must_agree_with_the_shim():
     # Past Hermes' deadline the subprocess is abandoned, not killed.
     [msg] = check(escalate={**ESCALATE, "timeout_s": 1800})
     assert "abandoned rather than" in msg and "420" in msg
+
+    # The backgrounded door has the opposite rule: nothing waits on it, so its ceiling must
+    # be LONGER than the blocking call's or claude_task buys nothing over escalate.
+    [msg] = check(escalate={**ESCALATE, "background_timeout_s": 300})
+    assert "makes claude_task pointless" in msg
+
+    [msg] = check(escalate={**ESCALATE, "background_max_turns": 999})
+    assert "clamped below itself on every hand-off" in msg
 
 
 def test_the_repo_s_own_escalate_defaults_are_consistent():
