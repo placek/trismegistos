@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Status
@@ -19,6 +19,9 @@ text lives in `docs/issues/`; this is the frontier.
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on
   alpha.
+- [handoff/spec.md](../issues/handoff/spec.md) — `claude_task` /
+  `claude_status` / `claude_stop`: the user-asked hand-off, backgrounded.
+  Built and tested; the live walk-through on alpha is pending.
 - [graft/spec.md](../issues/graft/spec.md) — the graft plugin is implemented.
 
 ## Ready for an agent

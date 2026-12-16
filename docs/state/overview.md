@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Overview
@@ -26,7 +26,8 @@ instruments that measure and limit how much of a task it attempts on its own.
   `effort/laya_judge.py`, `Makefile` `LAYA_VERSION`) that the shim asks once per
   turn how hard the turn is, so easy turns run cheap.
 - **Two plugins** — `graft` (a code-graph over the repo the agent works in) and
-  `escalate` (the escalation path for work the local model cannot finish).
+  `escalate` (Claude Code as a worker on this machine: `escalate` for work the
+  local model tried and failed, `claude_task` for work you asked to hand over).
 - **A docker sandbox** — the terminal the agent's tools run in; see
   [../runbooks/sandbox.md](../runbooks/sandbox.md) and
   [../decisions/0005-the-sandbox-with-named-exceptions.md](../decisions/0005-the-sandbox-with-named-exceptions.md).

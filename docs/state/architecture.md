@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Architecture
@@ -28,12 +28,19 @@ the agent (27B, local) -- grills the idea into a spec, cuts tickets
        Code on the user's subscription. Never decided    |
        by the agent, never by a prediction.              |
   |                                                      |
+  +--> you ask for Claude Code yourself: claude_task     |
+       hands it a brief, no failed check and no judge,   |
+       still your yes at the gate. It runs on this       |
+       machine in the background for as long as it       |
+       needs; claude_status reports and collects it.     |
+  |                                                      |
   v                                                      v
 verified work --> a docs/ entry (log, finding, spec) --> a commit
 ```
 
-Every rung is the same model except the escalation run, and every rung's
-"done" is a claim until the acceptance command has been run and read.
+Every rung is the same model except the Claude Code runs, and every rung's
+"done" is a claim until the acceptance command has been run and read -- by the
+agent itself, whichever door the work went out of.
 
 ## The effort shim
 
