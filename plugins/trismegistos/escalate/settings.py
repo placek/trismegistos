@@ -30,6 +30,16 @@ DEFAULTS: Dict[str, Any] = {
     # raising timeouts.tools.sequential_call in profile/config.yaml too, which raises the
     # deadline for every other tool as well.
     "timeout_s": 380,
+    # The backgrounded door (`claude_task`) is not subject to any of that: nothing waits on
+    # it, so Hermes' deadline never applies and the process is the plugin's to kill. An
+    # hour is a normal length for work handed over whole, and the ceiling is only there so
+    # a wedged run is eventually ended by something other than the user noticing.
+    "background_timeout_s": 7200,
+    "background_max_turns": 60,
+    "background_max_turns_ceiling": 200,
+    # The brief is the user's own words, passed through to argv. Capped because a model
+    # that pastes a whole conversation in here would hand it to the receiver whole.
+    "brief_chars": 8000,
     "max_turns": 15,
     # An agent-supplied max_turns is clamped to this. The stack this replaces passed
     # int(args["max_turns"]) straight through with no ceiling.

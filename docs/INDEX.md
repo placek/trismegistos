@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Docs index
@@ -19,6 +19,7 @@ updated: 2026-12-15
 | [decisions/0005-the-sandbox-with-named-exceptions.md](decisions/0005-the-sandbox-with-named-exceptions.md) | decision | accepted |
 | [decisions/0006-a-profile-per-role-and-two-boards.md](decisions/0006-a-profile-per-role-and-two-boards.md) | decision | accepted |
 | [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
+| [log/2026-12-16-the-hand-off-the-user-asks-for.md](log/2026-12-16-the-hand-off-the-user-asks-for.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
@@ -45,6 +46,7 @@ skill). Individual tickets are not indexed here; the top-level work items:
 | [issues/kanban/](issues/kanban/) | rejoin the ledger to kanban cards |
 | [issues/graft/](issues/graft/) | the graft code-graph plugin (implemented) |
 | [issues/escalation/](issues/escalation/) | the escalation instrument |
+| [issues/handoff/](issues/handoff/) | the hand-off the user asks for, run in the background |
 | [issues/ledger/](issues/ledger/) | the outcome ledger |
 | [issues/retire-custom-providers.md](issues/retire-custom-providers.md) | retire the custom provider entries |
 | [issues/telegram-sethome-channel.md](issues/telegram-sethome-channel.md) | set the Telegram channel to `sethome` |

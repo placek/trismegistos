@@ -174,9 +174,10 @@ agent:
     - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a docs/issues/ ticket to /tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
     - "A child that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the work inline, or propose escalating. Park the failure first (git stash push), because escalate does not look at the tree."
     - "Escalation is never yours to take. escalate(ticket, workdir, failure) asks Laya about the failure you observed and then asks the USER, through a gate you do not control; it spends nothing on its own. A refusal is an answer: take one of the other two moves and do not ask twice for the same ticket."
-    - "Never run claude from the terminal. escalate is the only path: it strips the variables that would put the run on metered billing instead of the subscription, scopes the shell it hands over, records a limit lockout, and logs the decision. A hand-rolled call does none of that and spends the user's quota invisibly."
+    - "When the USER asks for the work to go to Claude Code, that is claude_task(brief, workdir), not escalate: no failed check is needed, Laya is not asked, and the user still answers the gate. It runs in the BACKGROUND -- the call returns an id while the work goes on, so tell them it started and in which directory, then get on with something else. claude_status(run) reports turns taken and the tool it is in, and collects the outcome; poll it when they next write, not in a loop, and never edit that checkout while it runs. Reaching for it uninvited is the one thing it is not for: the ask has to be theirs."
+    - "Never run claude from the terminal. escalate and claude_task are the only paths: they strip the variables that would put the run on metered billing instead of the subscription, scope the shell they hand over, record a limit lockout, log the decision, and allow one run at a time. A hand-rolled call does none of that and spends the user's quota invisibly."
     - "After EVERY delegated attempt, from a child or from Claude Code, run the acceptance check yourself. The report is a claim, not evidence; /verify still applies, and a stronger model does not make its 'done' evidence."
-    - "Record every CHECKABLE task's outcome, inline or delegated. After you run an acceptance check -- on your own inline work just as much as on a delegate_task child or a Claude Code escalate run -- call record_outcome(ticket, receiver=<inline|child|claude>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). `inline` means you did the work yourself. The row joins the Laya probability that preceded the turn, so the effort and escalation thresholds stop being guesses; recording delegated attempts alone would label only the hardest tail, which is the one sample that cannot calibrate the effort dial. Checkable means there is an acceptance command: a conversational turn with nothing to run records NO row, and inventing one is noise in the ledger. A checkable task with no outcome row is itself a finding."
+    - "Record every CHECKABLE task's outcome, inline or delegated. After you run an acceptance check -- on your own inline work just as much as on a delegate_task child or a Claude Code run from either door -- call record_outcome(ticket, receiver=<inline|child|claude>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). `inline` means you did the work yourself. The row joins the Laya probability that preceded the turn, so the effort and escalation thresholds stop being guesses; recording delegated attempts alone would label only the hardest tail, which is the one sample that cannot calibrate the effort dial. Checkable means there is an acceptance command: a conversational turn with nothing to run records NO row, and inventing one is noise in the ledger. A checkable task with no outcome row is itself a finding."
     - "Keep the outer loop yourself. You decide the plan, the tickets, and the gates; a receiver executes a bounded slice. Never hand one /ship, an unscoped 'make it work', or the decision about whether something is done."
     - "Research is available and keyless: web_search finds sources, web_extract reads the page. Use /research for anything non-trivial (it runs in the background and writes a cited file). Never answer a factual or API question from memory when a primary source is one search away, and cite what you actually read rather than the search snippet."
     - "Default to web_research(query): one call that searches AND returns the top pages as clean markdown, main content only. Use plain web_search only when you want a list of links you do not intend to read, and web_extract when you already have the URL."
@@ -501,11 +502,14 @@ plugins:
   #   slash command you type never reaches the hook, and one yes covers the tree that
   #   orchestrator names. Also sweeps $TRISMEGISTOS_SCRATCH/<session>/ at session end.
   #   Settings in gate.yaml beside this file.
-  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status.
-  #   Claude Code on the Max subscription, headless, after Laya advises and you confirm
-  #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
-  #   to enable before that gate is proven to reach a human: it fails closed, so an
-  #   unreachable gate means escalate refuses rather than runs.
+  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
+  #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
+  #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
+  #   failed, after Laya advises and you confirm; `claude_task` for work you asked to hand
+  #   over, with no judge, running in the background and polled with `claude_status`.
+  #   Settings in escalate.yaml beside this file. Safe to enable before that gate is proven
+  #   to reach a human: both doors fail closed, so an unreachable gate means they refuse
+  #   rather than run.
   # platforms/telegram — bundled: the Telegram gateway adapter. Inert until
   #   TELEGRAM_BOT_TOKEN is in $HERMES_HOME/.env — that variable is the platform's
   #   enable switch (the plugin's gateway_env.ENV_ENABLE_CREDENTIALS), so enabling the

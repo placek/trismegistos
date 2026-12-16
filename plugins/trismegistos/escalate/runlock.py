@@ -90,6 +90,28 @@ def acquire(ticket: str) -> Optional[Holder]:
     return None
 
 
+def adopt(pid: int) -> None:
+    """Hand the lock we hold to the process it is really about.
+
+    A blocking `escalate` call is itself the run, so Hermes' pid is the right holder. A
+    backgrounded one is not: the call returns in a second and the run keeps going for an
+    hour, so a lock holding Hermes' pid would read as held for as long as Hermes lives and
+    be freed the moment it dies -- both backwards. With the claude pid in the file, the
+    lock expires exactly when the run it names does, and the stale-takeover path above is
+    what reclaims it.
+    """
+    target = path()
+    try:
+        current = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        current = {}
+    current["pid"] = int(pid)
+    try:
+        target.write_text(json.dumps(current), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def release() -> None:
     """Never raises: a lock we cannot remove is a stale one the next caller takes over."""
     try:

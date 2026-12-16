@@ -299,6 +299,21 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
             found.append(f"escalate.timeout_s is {timeout}, at or past Hermes' {HERMES_TOOL_DEADLINE_S}s "
                          "tool deadline: past it the claude subprocess is abandoned rather than "
                          "killed, so it keeps editing the checkout as an orphan")
+        # The backgrounded door is not under that deadline -- nothing waits on it -- so the
+        # rule here is the opposite one: it must be longer than the blocking door, or
+        # `claude_task` buys nothing over `escalate` and the hand-off is capped at six
+        # minutes by a setting nobody would think to look at.
+        background = _int(escalate.get("background_timeout_s"))
+        if background is not None and timeout is not None and background <= timeout:
+            found.append(f"escalate.background_timeout_s is {background}, not longer than "
+                         f"timeout_s ({timeout}): a backgrounded hand-off exists to outlive the "
+                         "blocking call's ceiling, so this makes claude_task pointless")
+        bg_turns = _int(escalate.get("background_max_turns"))
+        bg_ceiling = _int(escalate.get("background_max_turns_ceiling"))
+        if bg_turns is not None and bg_ceiling is not None and bg_turns > bg_ceiling:
+            found.append(f"escalate.background_max_turns is {bg_turns} but "
+                         f"background_max_turns_ceiling is {bg_ceiling}: the default would be "
+                         "clamped below itself on every hand-off")
 
     for name in sorted(names):
         opts = effective(presets, name)
