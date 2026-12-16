@@ -510,7 +510,15 @@ drop-in is 644 and `systemctl --user show` prints every `Environment=` value.
 re-adding the line breaks the gateway only at the next reload.
 
 PATH is composed rather than appended: systemd has no append, so the drop-in reads the
-unit's own baked PATH back out and puts graft and the system bins in front of it.
+unit's own baked PATH back out and puts graft, `claude`'s own directory and the system
+bins in front of it.
+
+`claude`'s directory is discovered with `command -v` (`CLAUDE_DIR`), like `SYSTEM_BINS`
+is, because the escalation rung runs it as a subprocess of Hermes and the unit's PATH is
+not a login shell's. On this box it lives in the user's nix profile, which no service PATH
+carries: the first real `claude_task` died with "command not found" while a terminal found
+2.1.223. The plugin also resolves the binary itself (`runner.resolve_bin`), so this entry
+is the fast path rather than the only one.
 
 ## system-bins
 

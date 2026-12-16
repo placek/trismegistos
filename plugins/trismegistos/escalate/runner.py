@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from dataclasses import asdict, dataclass
@@ -86,6 +87,50 @@ _AUTH_VARS = (
 
 class EscalateError(RuntimeError):
     """A run could not be started. Distinct from a run that started and failed."""
+
+
+# Where `claude` lives when PATH does not say. The run is a subprocess of HERMES, and
+# Hermes under systemd has the unit's PATH -- graft, the system bins and the baked FHS
+# list -- not the login shell's. On this box the binary is in the user's nix profile,
+# which is on no login-independent PATH at all, so `which` inside the gateway found
+# nothing while `which` in a terminal found 2.1.223. The result was `failed_to_start:
+# command not found`, and the model read the message as "install it" and reached for its
+# terminal -- which is the container, where installing it would change nothing.
+#
+# Searched in order, after PATH. Set `bin` to an absolute path in escalate.yaml to skip
+# all of this.
+_BIN_FALLBACKS = (
+    "~/.nix-profile/bin", "~/.local/bin", "~/.local/share/trismegistos/tools/claude/bin",
+    "~/.claude/local", "~/.bun/bin", "~/.npm-global/bin", "~/node_modules/.bin",
+    "/run/current-system/sw/bin", "/usr/local/bin", "/usr/bin",
+)
+
+
+def resolve_bin(bin_setting: str) -> str:
+    """The absolute path to the CLI, or EscalateError naming what was searched.
+
+    An absolute or relative path in `bin` is taken as given (and must be executable); a
+    bare name is looked up on PATH first, then in _BIN_FALLBACKS.
+    """
+    raw = (bin_setting or "claude").strip()
+    candidate = Path(raw).expanduser()
+    if os.sep in raw or raw.startswith("~"):
+        if os.access(candidate, os.X_OK):
+            return str(candidate)
+        raise EscalateError(f"escalate.bin is {raw}, which is not an executable file")
+    found = shutil.which(raw)
+    if found:
+        return found
+    for directory in _BIN_FALLBACKS:
+        candidate = Path(directory).expanduser() / raw
+        if os.access(candidate, os.X_OK):
+            return str(candidate)
+    raise EscalateError(
+        f"{raw} is not on this process's PATH and not in any known location. This runs as a "
+        "subprocess of Hermes ON THE HOST, so the terminal's container is the wrong place to "
+        "look and installing it there changes nothing. Either put its directory on the "
+        "gateway's PATH (`make enable-gateway` writes that drop-in) or set `bin` to the "
+        f"absolute path in escalate.yaml. PATH searched: {os.environ.get('PATH', '')}")
 
 
 def reset_time(text: str, now: float, default_tz: str) -> Optional[float]:
@@ -241,7 +286,7 @@ def command(cfg: dict, brief: str, max_turns: Optional[int] = None, *,
                     int(cfg["background_max_turns_ceiling"]))
     else:
         turns = min(int(max_turns or cfg["max_turns"]), int(cfg["max_turns_ceiling"]))
-    cmd = [cfg["bin"], "-p", brief,
+    cmd = [resolve_bin(cfg["bin"]), "-p", brief,
            "--output-format", "stream-json" if stream else "json",
            "--max-turns", str(turns),
            "--allowedTools", ",".join(cfg["allowed_tools"])]
@@ -320,7 +365,9 @@ def run(cfg: dict, brief: str, workdir: Path, max_turns: Optional[int] = None,
             timeout=timeout, check=False,
         )
     except FileNotFoundError as exc:
-        raise EscalateError(f"command not found: {cmd[0]} (is the claude CLI installed?)") from exc
+        # resolve_bin ran before this, so reaching here means the path it returned went
+        # away between resolution and exec.
+        raise EscalateError(f"{cmd[0]} disappeared between resolving it and running it") from exc
     except subprocess.TimeoutExpired:
         # Keyword-constructed on purpose: the recovered code built this positionally with
         # nine arguments, so dropping or reordering a field silently shifted every value.

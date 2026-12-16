@@ -226,7 +226,7 @@ def launch(cfg: dict, brief: str, workdir: Path, *, ticket: Optional[Path] = Non
         )
     except FileNotFoundError as exc:
         raise runner.EscalateError(
-            f"command not found: {cmd[0]} (is the claude CLI installed?)") from exc
+            f"{cmd[0]} disappeared between resolving it and running it") from exc
     except OSError as exc:
         raise runner.EscalateError(f"could not start {cmd[0]}: {exc}") from exc
     finally:

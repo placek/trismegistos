@@ -334,6 +334,57 @@ def test_the_brief_points_at_the_ticket_rather_than_inlining_it(world):
     assert "assert 1 == 2" in brief, "the failure is the one thing not findable on disk"
 
 
+# -- finding the binary at all ---------------------------------------------------------
+
+def test_an_absolute_bin_is_taken_as_given(world, tmp_path):
+    exe = tmp_path / "claude-here"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    assert runner.resolve_bin(str(exe)) == str(exe)
+
+
+def test_an_absolute_bin_that_is_not_executable_is_an_error(world, tmp_path):
+    dud = tmp_path / "not-executable"
+    dud.write_text("")
+    with pytest.raises(runner.EscalateError, match="not an executable"):
+        runner.resolve_bin(str(dud))
+
+
+def test_a_bare_name_is_found_on_path(world, tmp_path, monkeypatch):
+    exe = tmp_path / "claude"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert runner.resolve_bin("claude") == str(exe)
+
+
+def test_a_bare_name_absent_from_path_is_found_in_a_known_location(world, tmp_path, monkeypatch):
+    """The real failure: Hermes under systemd has the unit's PATH, not a login shell's, and
+    on this box claude lives in the user's nix profile -- on neither."""
+    home = tmp_path / "home"
+    (home / ".nix-profile" / "bin").mkdir(parents=True)
+    exe = home / ".nix-profile" / "bin" / "claude"
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("HOME", str(home))
+    assert runner.resolve_bin("claude") == str(exe)
+
+
+def test_a_binary_nowhere_says_where_it_looked_and_not_to_install_it_in_the_container(
+        world, tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("HOME", str(tmp_path / "empty-home"))
+    with pytest.raises(runner.EscalateError) as caught:
+        runner.resolve_bin("claude")
+    message = str(caught.value)
+    # The old message was "command not found: claude (is the claude CLI installed?)", which
+    # the model answered by trying to install it through terminal() -- the container, where
+    # it would change nothing, because this is a subprocess of Hermes on the host.
+    assert "ON THE HOST" in message and "container is the wrong place" in message
+    assert "PATH searched" in message
+
+
 def test_a_missing_binary_is_reported_not_raised(world):
     world["cfg"]["bin"] = str(world["tmp"] / "no-such-binary")
     out = call(escalator(world), world)

@@ -1035,7 +1035,11 @@ def check_gateway_environment() -> None:
         return
     values = dict(e.split("=", 1) for e in env if "=" in e)
     path = values.get("PATH", "")
-    for tool in ("docker", "graft"):
+    # claude is here and not only in check_claude on purpose: that one resolves the binary
+    # in THIS process, which has a login shell's PATH, and reported 2.1.223 while the
+    # gateway could not find it at all -- `claude_task` failed with "command not found"
+    # and the model went looking for it in the container.
+    for tool in ("docker", "graft", "claude"):
         found = next((d for d in path.split(":") if d and (Path(d) / tool).exists()), None)
         (ok if found else fail)(
             f"{tool} on the gateway's PATH ({found})" if found else

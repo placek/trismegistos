@@ -122,6 +122,11 @@ HERMES_EXTRAS    ?= ddgs anthropic
 DEFUDDLE_VERSION ?= 0.19.4
 # One pin for the host install and the sandbox image; pin-hermes both by changing it here.
 GRAFT_VERSION    ?= 0.30.1
+# Where `claude` is, discovered rather than assumed: the escalation rung runs it as a
+# subprocess of Hermes, and the gateway unit's PATH is not a login shell's. On this box it
+# lives in the user's nix profile, which no service PATH carries -- so `claude_task` failed
+# with "command not found" while a terminal found 2.1.223. See docs/makefile-notes.md#gateway-env.
+CLAUDE_DIR       := $(patsubst %/,%,$(dir $(shell command -v claude)))
 REV              ?= main
 
 # -- Derived: what install actually writes ---------------------------------------------
@@ -583,7 +588,7 @@ gateway-env:
 	    base=$$(sed -n 's/^Environment="PATH=\(.*\)"$$/\1/p' $(UNIT_DIR)/$$unit); \
 	    { echo "# Written by \`make enable-gateway\`. See docs/makefile-notes.md#gateway-env."; \
 	      echo "[Service]"; \
-	      echo "Environment=PATH=$(GRAFT_DIR)/node_modules/.bin:$(SYSTEM_BINS):$$base"; \
+	      echo "Environment=PATH=$(GRAFT_DIR)/node_modules/.bin:$(if $(CLAUDE_DIR),$(CLAUDE_DIR):,)$(SYSTEM_BINS):$$base"; \
 	      echo "Environment=HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN)"; \
 	      echo "Environment=DO_NOT_TRACK=1"; } > $$dir/10-trismegistos.conf; \
 	    systemctl --user daemon-reload; systemctl --user restart $$unit; \
