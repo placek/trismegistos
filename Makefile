@@ -585,8 +585,7 @@ gateway-env:
 	      echo "[Service]"; \
 	      echo "Environment=PATH=$(GRAFT_DIR)/node_modules/.bin:$(SYSTEM_BINS):$$base"; \
 	      echo "Environment=HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN)"; \
-	      echo "Environment=DO_NOT_TRACK=1"; \
-	      echo "EnvironmentFile=-$(HERMES_HOME)/.env"; } > $$dir/10-trismegistos.conf; \
+	      echo "Environment=DO_NOT_TRACK=1"; } > $$dir/10-trismegistos.conf; \
 	    systemctl --user daemon-reload; systemctl --user restart $$unit; \
 	    echo "gateway drop-in: $$dir/10-trismegistos.conf"
 

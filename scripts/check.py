@@ -1040,12 +1040,36 @@ def check_gateway_environment() -> None:
             f"{tool} on the gateway's PATH ({found})" if found else
             f"{tool} is NOT on the gateway's PATH -- every turn that needs it fails "
             "(`make enable-gateway` writes the drop-in)")
-    # The profile's .env has to reach it too, or a platform silently never connects.
-    if any(k.endswith("_API_KEY") or k.endswith("_BOT_TOKEN") for k in values):
-        ok("the profile's .env reached the service")
+    # The .env is NOT asked of this environment, and that is the fix rather than a gap.
+    # /proc/<pid>/environ is the environment at exec; the keys used to be there because the
+    # drop-in carried `EnvironmentFile=-$HERMES_HOME/.env`, and that line is what makes
+    # `hermes gateway ensure` answer service_identity_unverified -- it stops the gateway and
+    # then refuses to start it. gateway/run.py loads the same file itself at import and
+    # again per turn, so the keys reach the AGENT without reaching its exec environment.
+    # Whether a platform actually connected is `check_gateway_platforms`, from the
+    # gateway's own verdict; what is left to check here is that the line stays gone.
+    # See docs/makefile-notes.md#gateway-env.
+    dropin = unit_dir / f"{unit}.service.d" / "10-trismegistos.conf"
+    carried = [l for l in dropin.read_text().splitlines() if l.startswith("EnvironmentFile")] \
+        if dropin.is_file() else []
+    if carried:
+        fail(f"{dropin.name} carries {carried[0]!r}: Hermes refuses to verify a unit with a "
+             "non-empty EnvironmentFiles, so the next `make reload-hermes` stops the gateway "
+             "and cannot start it again (reason_code service_identity_unverified)")
     else:
-        fail("no key from the profile's .env in the service environment -- "
-             "EnvironmentFile missing (`make enable-gateway`)")
+        ok("the drop-in carries no EnvironmentFile (the gateway reads $HERMES_HOME/.env itself)")
+    env_file = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes")) / ".env"
+    try:
+        keys = [l.split("=", 1)[0] for l in env_file.read_text().splitlines()
+                if l[:1].isalpha() and "=" in l and l.split("=", 1)[1].strip()]
+    except OSError as exc:
+        fail(f"{env_file} cannot be read ({exc}): the gateway loads it at startup, so every "
+             "credential in it is absent from the agent")
+        return
+    mode = oct(env_file.stat().st_mode & 0o777)[2:]
+    (ok if mode == "600" else warn)(
+        f"{env_file.name}: {len(keys)} key(s) set, mode {mode}"
+        + ("" if mode == "600" else " -- secrets should be owner-only"))
 
 
 def check_avatars() -> None:
