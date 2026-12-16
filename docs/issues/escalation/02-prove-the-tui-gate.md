@@ -58,6 +58,22 @@ A walk through both clients, for both gates, and whatever that walk turns into.
    list, and the README's Known Limit about the unproven TUI path. If a walk comes out
    badly, that is a bug ticket, not an edit to the limits list.
 
+## Progress
+
+- 2026-12-02: criterion 1 built. `tests/tui_gate_scenario.py` replays the pinned
+  tui_gateway's live wiring in-process (the `HERMES_GATEWAY_SESSION` latch +
+  `_wire_session_agent`'s notify callback -- the pinned rev has no `set_approval_callback`
+  call) and dispatches the exact `request_tool_approval` the plugin gate makes;
+  `tests/test_tui_gate.py` asserts the `approval` frame reaches the client and resolves with
+  the client's choice. Skips cleanly under the sandbox's `make test`; `scripts/check.py`
+  `check_tui_gate` runs it under `make check-offline` in the pinned venv, beside
+  `check_approval_context` -- the two halves of the same question. Red-green demonstrated
+  against a fake harness (removing `register_gateway_notify` fails it).
+- 2026-12-16: the replay still answers the question against the current `hermes.rev`
+  (`frames: ['approval']`, `result: {'approved': True}`), which is what justified merging
+  this branch rather than dropping it. **Still outstanding: the walk itself** -- a human
+  watching the real TUI answer a real prompt. The replay proves the wiring, not the screen.
+
 ## Acceptance criteria
 
 - [ ] A model-chosen orchestrator prompts in the TUI; declining loads nothing, accepting
