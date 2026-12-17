@@ -164,24 +164,6 @@ class TestCommandQueue:
         assert q.drain() == []
 
 
-def _tone(seconds: float, level: int, rate: int = 22050, jitter: bool = False) -> bytes:
-    """A WAV of a constant level, optionally re-encoded badly enough to change every byte --
-    which is what the platform's own round trip does to a clip it hands back."""
-    import math, struct, wave, io
-    frames = int(rate * seconds)
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as handle:
-        handle.setnchannels(1)
-        handle.setsampwidth(2)
-        handle.setframerate(rate)
-        body = bytearray()
-        for i in range(frames):
-            value = level if not jitter else int(level * (0.97 + 0.03 * math.sin(i / 97.0)))
-            body += struct.pack("<h", max(-32768, min(32767, value)))
-        handle.writeframes(bytes(body))
-    return buffer.getvalue()
-
-
 class TestTurnWindow:
     """One robot, one conversation. A second clip arriving while the agent is still
     thinking must not start a second turn -- the model would answer both and the speaker
@@ -207,42 +189,6 @@ class TestTurnWindow:
 
         assert w.take_reply() is None, "an interrupted reply was still delivered"
         assert w.begin() is True
-
-    def test_the_question_is_never_handed_back_as_the_answer(self):
-        """2026-12-17, from the room: the robot repeats you and the answer turns up only in
-        Hermes' chat. Something in the voice path offers the inbound clip about two seconds
-        after it arrives, before the agent has answered; the real answer lands afterwards, in a
-        slot whoever polled first has already emptied. The window knows both, so it refuses."""
-        from stackchan import device
-        clip = _tone(2.0, 6000)
-        w = device.TurnWindow()
-        w.begin(clip)
-
-        w.offer_reply(_tone(2.0, 6000, jitter=True), 22050)     # the clip, re-encoded
-
-        assert w.take_reply() is None, "the question was offered as the answer"
-
-    def test_a_real_answer_of_the_same_length_still_gets_through(self):
-        """The refusal compares shape as well as length: silence against a tone is not the same
-        recording, and an answer thrown away would be worse than an echo."""
-        from stackchan import device
-        w = device.TurnWindow()
-        w.begin(_tone(2.0, 6000))
-
-        w.offer_reply(_tone(2.0, 0), 22050)
-
-        assert w.take_reply() is not None, "a real answer was refused as an echo"
-
-    def test_a_turn_with_no_clip_behind_it_refuses_nothing(self):
-        """`begin()` with no audio -- every caller but the device -- must not start comparing
-        the answer against an empty question."""
-        from stackchan import device
-        w = device.TurnWindow()
-        w.begin()
-
-        w.offer_reply(_tone(1.0, 6000), 22050)
-
-        assert w.take_reply() is not None
 
     def test_a_reply_is_delivered_exactly_once(self):
         """The device fetches it and plays it; a second fetch must not replay the answer."""
@@ -540,6 +486,36 @@ class TestTheGateOnAnInboundClip:
     sentinel, which the model read out as "nie słyszę" -- a dozen an hour, each also a line in
     the chat.
     """
+
+    def test_the_question_is_recognised_when_it_comes_back_to_be_spoken(self):
+        """2026-12-17, from the room: the robot repeats you and the answer appears only in the
+        chat. Something hands this platform the transcript as something to say, about two
+        seconds after the clip arrives and before the agent has answered. The words are what
+        gives it away -- the audio is a fresh synthesis, 0.22 of outline difference from the
+        recording it repeats."""
+        from stackchan import heard
+
+        asked = '"Jak masz na imię i czym się dzisiaj zajmujesz."\n[User sent audio: /tmp/a.wav]'
+        assert heard.is_the_question_back("Jak masz na imię i czym się dzisiaj zajmujesz.", asked)
+        assert heard.is_the_question_back("jak masz na imie i czym sie dzisiaj zajmujesz", asked)
+
+    def test_an_answer_is_not_mistaken_for_the_question(self):
+        """The cost of a false positive is an answer thrown away, so the comparison has to be
+        the words themselves -- an answer that merely mentions them still goes out."""
+        from stackchan import heard
+
+        asked = '"Jak masz na imię?"'
+        assert not heard.is_the_question_back("Mam na imię Buddy.", asked)
+        assert not heard.is_the_question_back("Cztery.", '"Ile to jest dwa plus dwa?"')
+        assert not heard.is_the_question_back("", asked)
+        assert not heard.is_the_question_back("Niebieski.", "")
+
+    def test_a_short_answer_that_appears_inside_the_question_still_goes_out(self):
+        """"Tak" is in "Czy mam coś na jutro, tak czy nie?" -- the substring rule only applies
+        above a dozen characters, which is why."""
+        from stackchan import heard
+
+        assert not heard.is_the_question_back("Tak.", '"Czy mam coś na jutro, tak czy nie?"')
 
     def test_a_sentence_passes_and_carries_its_transcript(self):
         from stackchan import heard

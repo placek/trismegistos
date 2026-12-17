@@ -26,7 +26,6 @@ Two more overrides, both earning their keep against measured behaviour rather th
 from __future__ import annotations
 
 import asyncio
-import re
 import logging
 from typing import Any, Dict, Optional, Tuple
 
@@ -221,37 +220,6 @@ class StackchanAdapter(BasePlatformAdapter):
             logger.error("[buddy] the turn fell over: %s", exc, exc_info=True)
             self._window.finish()
 
-    @staticmethod
-    def _bare(text: str) -> str:
-        """Letters and single spaces, lowercased: enough to tell two renderings of the same
-        sentence apart from two different sentences, and blind to the quotes, the punctuation
-        and the `[User sent audio: ...]` tail a mirrored message carries."""
-        text = re.sub(r"\[User sent audio:[^\]]*\]", " ", text or "")
-        text = re.sub(r"[^\w\s]", " ", text, flags=re.UNICODE)
-        return " ".join(text.lower().split())
-
-    def _is_the_question_back(self, text: str) -> bool:
-        """Is this text the sentence this turn was asked?
-
-        Reported from the room on 2026-12-17 and reproduced with the bridge out of the path:
-        about two seconds after a clip arrives -- before the agent has answered at all -- this
-        platform is handed the transcript as something to say, synthesises it, and offers it as
-        the reply. The real answer arrives a second or two later, into a slot the device has
-        already emptied, so the robot repeats you and the answer shows up only in the chat.
-
-        Which caller does it is still unidentified: the early offer runs inside a scope where
-        INFO logging is suppressed, so neither `send_voice` nor the fallback in `send` leaves a
-        line. What is certain is that it carries the words of the question, and those are the
-        one thing this speaker must never say. Comparison is on the words alone, because the
-        audio is a fresh synthesis rather than a copy of the clip -- 0.22 of outline difference
-        when measured, which no audio comparison would have caught.
-        """
-        heard = self._bare(getattr(self, "_heard", ""))
-        said = self._bare(text)
-        if not heard or not said:
-            return False
-        return said == heard or (len(said) > 12 and (said in heard or heard in said))
-
     def _on_reply(self) -> Optional[device.Reply]:
         """The finished audio, once. Freshness is the window's business, not the socket's."""
         return self._window.take_reply()
@@ -311,8 +279,18 @@ class StackchanAdapter(BasePlatformAdapter):
         Either way the window has to be released, or a turn that ends in text and never calls
         ``send_voice`` leaves the robot deaf.
         """
+        # An interim send is a diagnostic for a chat window -- "your voice reply failed", a
+        # plugin notice, a progress line -- and this robot has no chat window. Speaking one
+        # costs the turn its answer twice over: it fills the one-shot reply slot, and the
+        # answer that follows lands in a slot the device has already emptied. The window is
+        # deliberately NOT released here: the turn is still running and its answer is still
+        # coming.
+        if (metadata or {}).get("_interim_send"):
+            logger.info("[buddy] not speaking an interim notice: %r", (content or "")[:60])
+            return SendResult(success=True)
+
         text, emotion = speech_text.split_expression(content or "")
-        if self._is_the_question_back(text):
+        if heard.is_the_question_back(text, getattr(self, "_heard", "")):
             logger.warning("[buddy] refusing to say the question back: %r", text[:60])
             self._window.finish()
             return SendResult(success=True)
@@ -358,8 +336,9 @@ class StackchanAdapter(BasePlatformAdapter):
         And returns nothing at all for the question itself, which is the other way the echo
         reaches the speaker: an empty string here is auto-TTS declining, which this adapter
         already handles."""
-        if self._is_the_question_back(text):
-            logger.warning("[buddy] refusing to synthesise the question back: %r", (text or "")[:60])
+        if heard.is_the_question_back(text or "", getattr(self, "_heard", "")):
+            logger.warning("[buddy] refusing to synthesise the question back: %r",
+                           (text or "")[:60])
             return ""
         return speech_text.for_speech(speech_text.split_expression(text or "")[0])
 

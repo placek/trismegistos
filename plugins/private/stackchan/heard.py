@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
@@ -155,6 +156,52 @@ def _stt_scope(adapter: Any, source: Any):
         import contextlib
         return contextlib.nullcontext()
     return _gate_stt_scope(adapter, source)
+
+
+def bare(text: str) -> str:
+    """Letters and single spaces, lowercased.
+
+    Enough to tell two renderings of one sentence apart from two different sentences, and blind
+    to the quotes, the punctuation and the `[User sent audio: ...]` tail that a message carries
+    when it is handed back to the platform it came from.
+    """
+    text = re.sub(r"\[User sent audio:[^\]]*\]", " ", text or "")
+    # Diacritics folded as well, because the two sides of this comparison do not have to agree
+    # about them: one is whisper's spelling and the other is whatever handed it back, and
+    # "imie" against "imię" is the same sentence by any reading that matters here. `ł` has no
+    # decomposition, so it is spelled out.
+    text = text.replace("ł", "l").replace("Ł", "L")
+    text = "".join(c for c in unicodedata.normalize("NFKD", text)
+                   if not unicodedata.combining(c))
+    text = re.sub(r"[^\w\s]", " ", text, flags=re.UNICODE)
+    return " ".join(text.lower().split())
+
+
+def is_the_question_back(said: str, heard_text: str) -> bool:
+    """Is this text the sentence the turn was asked?
+
+    Reported from the room on 2026-12-17 and reproduced with buddy's bridge out of the path:
+    about two seconds after a clip arrives -- before the agent has answered at all -- this
+    platform is handed the transcript as something to say, synthesises it and offers it as the
+    reply. The agent's real answer lands a second or two later, into a slot the device has
+    already emptied, so the robot repeats you and the answer appears only in the chat.
+
+    Which caller does it is not identified: the early offer runs in a scope where INFO logging
+    is suppressed, so neither `send_voice` nor the fallback in `send` leaves a line behind. What
+    is certain is that it carries the words of the question, and those are the one thing this
+    speaker must never say.
+
+    On the words, not the audio: what arrives is a fresh synthesis rather than a copy of the
+    clip -- measured at 0.22 of loudness-outline difference against the recording it repeats,
+    which no audio comparison would have caught.
+
+    Substring either way, above a dozen characters, because the mirror and the transcript do not
+    always agree about the tail: a trailing "..." or a dropped last word is the same sentence.
+    """
+    one, other = bare(said), bare(heard_text)
+    if not one or not other:
+        return False
+    return one == other or (len(one) > 12 and (one in other or other in one))
 
 
 def remember(path: str, transcript: str) -> None:
