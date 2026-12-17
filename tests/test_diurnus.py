@@ -1,0 +1,318 @@
+"""The journal's format, read and written by this stack rather than by the app.
+
+Every expected value here is a line taken from the real journal or from the app's own
+specification (`.diurnus-app/src/lib/xit/line.ts`), never a string this parser produced — a
+round-trip test whose fixture came out of the thing under test can only ever agree with
+itself.
+
+No git, no network, no Hermes: `journal.py` is given a directory and nothing else.
+"""
+import pytest
+
+from diurnus import config, journal
+
+#: The category table, as `.diurnus.toml` declares it. `kpitech` is a project, which is what
+#: makes it a GROUP TITLE in the backlog rather than a tag on each line.
+SETTINGS = """
+format = "xit"
+
+[[categories]]
+tag = "rodzina"
+name = "Rodzina"
+
+[[categories]]
+tag = "zakupy"
+name = "Zakupy"
+parent = "rodzina"
+
+[[categories]]
+tag = "sila"
+name = "Siła"
+
+[[categories]]
+tag = "modlitwa"
+name = "Modlitwa"
+
+[[categories]]
+tag = "kpitech"
+name = "KPITech"
+project = true
+"""
+
+
+@pytest.fixture
+def repo(tmp_path):
+    (tmp_path / config.SETTINGS).write_text(SETTINGS, encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    return tmp_path
+
+
+@pytest.fixture
+def cats(repo):
+    return journal.categories(repo)
+
+
+def is_cat(cats):
+    return lambda slug: slug in cats
+
+
+class TestReadingALine:
+    """`parse_head`. Members stand at the end and are read from the end; what is left is text."""
+
+    def test_a_recurring_backlog_line_gives_up_its_date_rule_and_id(self, cats):
+        line, problem = journal.parse_head(
+            '[ ] PLAY -> 2027-01-05 #repeat="FREQ=MONTHLY;BYMONTHDAY=5" #id=ttoqptmugyij7e',
+            is_cat(cats))
+        assert problem is None
+        assert line == {"marker": "open", "text": "PLAY", "date": "2027-01-05",
+                        "repeat": "FREQ=MONTHLY;BYMONTHDAY=5", "id": "ttoqptmugyij7e"}
+
+    def test_an_hour_is_a_quarter_of_an_hour_and_comes_back_as_one(self, cats):
+        line, _ = journal.parse_head("[x] Matutinum -> 2026-12-17T06:00 #modlitwa", is_cat(cats))
+        assert (line["marker"], line["time"], line["date"]) == ("done", "06:00", "2026-12-17")
+        assert (line["text"], line["tag"]) == ("Matutinum", "modlitwa")
+
+    def test_an_unknown_tag_at_the_end_blocks_everything_behind_it(self, cats):
+        """Faithful to the app, and surprising enough to pin: the loop reads members from the
+        END and stops at the first word that is not one (`parseHead`, the `else break`). So a
+        tag this journal does not declare leaves the date in the text rather than being
+        skipped over — which is why `categories()` is load-bearing rather than cosmetic."""
+        line, _ = journal.parse_head("[x] Matutinum -> 2026-12-17T06:00 #niemaTakiej",
+                                     is_cat(cats))
+        assert line["text"] == "Matutinum -> 2026-12-17T06:00 #niemaTakiej"
+        assert "date" not in line and "time" not in line
+
+    def test_a_tag_that_is_a_category_leaves_the_text(self, cats):
+        line, _ = journal.parse_head("[ ] Kupić baterie #zakupy", is_cat(cats))
+        assert (line["text"], line["tag"]) == ("Kupić baterie", "zakupy")
+
+    def test_an_item_can_be_nothing_but_a_time_and_a_category(self, cats):
+        line, _ = journal.parse_head("[ ] -> 2026-12-17T13:00 #sila", is_cat(cats))
+        assert (line["text"], line["tag"], line["time"]) == ("", "sila", "13:00")
+
+    def test_every_marker_the_app_writes_is_understood(self, cats):
+        markers = [journal.parse_head(f"[{box}] coś", is_cat(cats))[0]["marker"]
+                   for box in (" ", "x", "~", "?", "@")]
+        # `[@]` is xit's "ongoing" and Diurnus reads it as open; `[~]` is FAILED, not ongoing.
+        assert markers == ["open", "done", "failed", "note", "open"]
+
+    def test_a_line_without_a_marker_is_refused_with_a_reason(self, cats):
+        line, problem = journal.parse_head("Kupić baterie", is_cat(cats))
+        assert line is None and "znacznika" in problem
+
+    def test_a_period_instead_of_a_day_is_refused(self, cats):
+        """`-> 2027-01` is a valid xit deadline and not a thing Diurnus can place."""
+        line, problem = journal.parse_head("[ ] PLAY -> 2027-01", is_cat(cats))
+        assert line is None and "RRRR-MM-DD" in problem
+
+    def test_an_hour_off_the_quarter_is_refused(self, cats):
+        line, problem = journal.parse_head("[ ] Cardio -> 2026-12-17T13:07", is_cat(cats))
+        assert line is None and "kwadrans" in problem
+
+    def test_an_impossible_date_is_refused(self, cats):
+        line, problem = journal.parse_head("[ ] coś -> 2026-02-31", is_cat(cats))
+        assert line is None and "nieprawidłowa data" in problem
+
+
+class TestTextThatLooksLikeStructure:
+    """The escapes. A task really called "oddzwonić do #rodzina" must come back whole."""
+
+    def test_a_trailing_category_in_the_text_is_escaped_and_restored(self, cats):
+        composed = journal.compose("Oddzwonić do #rodzina", cats=cats)
+        assert composed == "[ ] Oddzwonić do \\#rodzina"
+        line, _ = journal.parse_head(composed, is_cat(cats))
+        assert (line["text"], line.get("tag")) == ("Oddzwonić do #rodzina", None)
+
+    def test_a_trailing_arrow_date_in_the_text_is_escaped_and_restored(self, cats):
+        composed = journal.compose("Termin to -> 2027-01-05", cats=cats)
+        assert composed == "[ ] Termin to \\-> 2027-01-05"
+        line, _ = journal.parse_head(composed, is_cat(cats))
+        assert (line["text"], line.get("date")) == ("Termin to -> 2027-01-05", None)
+
+    def test_a_tag_that_is_not_a_category_needs_no_escape(self, cats):
+        """Only categories and `#repeat`/`#id`/`#from` are members; other tags stay text."""
+        assert journal.compose("Zapytać o #fakturę", cats=cats) == "[ ] Zapytać o #fakturę"
+
+
+class TestReadingAFile:
+    """`parse_items`: continuation lines, groups, and what happens to a line it cannot read."""
+
+    def test_a_day_file_carries_its_day_and_sorts_out_steps_from_description(self, repo, cats):
+        (repo / "2026-12-17.xit").write_text(
+            "[ ] Przegląd NIU\n"
+            "    potrzebny dowód\n"
+            "    [ ] Znaleźć dowód rejestracyjny\n"
+            "    [x] Zrobić przegląd\n", encoding="utf-8")
+        items, errors = journal.read_day("2026-12-17", repo, cats)
+        assert errors == []
+        [item] = items
+        assert item.desc == "potrzebny dowód"
+        assert [(s.text, s.done) for s in item.steps] == [
+            ("Znaleźć dowód rejestracyjny", False), ("Zrobić przegląd", True)]
+        assert item.day == "2026-12-17"
+
+    def test_a_note_has_no_steps_so_a_box_under_it_is_description(self, repo, cats):
+        """The app's own rule (`parseItems`: `last.task ? STEP.exec(body) : null`) — a note
+        cannot hold a checklist, so a line that looks like one is text."""
+        (repo / "2026-12-17.xit").write_text("[?] uwaga\n    [ ] to nie jest krok\n",
+                                             encoding="utf-8")
+        [item], _ = journal.read_day("2026-12-17", repo, cats)
+        assert item.steps == () and item.desc == "[ ] to nie jest krok"
+
+    def test_a_project_group_gives_its_items_the_projects_category(self, repo, cats):
+        (repo / config.BACKLOG).write_text(
+            "[ ] Zegarki do zegarmistrza\n"
+            "\n"
+            "KPITech\n"
+            "[ ] Implementacja kampanii ad-hoc\n", encoding="utf-8")
+        items, errors = journal.read_backlog(repo, cats)
+        assert errors == []
+        assert [(i.text, i.cat, i.cat_name) for i in items] == [
+            ("Zegarki do zegarmistrza", None, None),
+            ("Implementacja kampanii ad-hoc", "kpitech", "KPITech")]
+
+    def test_a_blank_line_ends_a_group_so_a_second_title_is_a_title(self, repo, cats):
+        (repo / config.BACKLOG).write_text(
+            "KPITech\n[ ] jedno\n\n[ ] bez grupy #zakupy\n", encoding="utf-8")
+        items, _ = journal.read_backlog(repo, cats)
+        assert [(i.text, i.cat) for i in items] == [("jedno", "kpitech"), ("bez grupy", "zakupy")]
+
+    def test_the_backlog_reads_a_lines_date_as_the_next_occurrence(self, repo, cats):
+        """No RRULE arithmetic here: the app writes `date: w.next`, so the date IS the answer
+        to "when is the next one"."""
+        (repo / config.BACKLOG).write_text(
+            '[ ] LEASING -> 2027-01-13 #repeat="FREQ=MONTHLY;BYMONTHDAY=13"\n', encoding="utf-8")
+        [item], _ = journal.read_backlog(repo, cats)
+        assert (item.due, item.repeat) == ("2027-01-13", "FREQ=MONTHLY;BYMONTHDAY=13")
+
+    def test_an_unreadable_line_is_named_and_the_rest_still_reads(self, repo, cats):
+        (repo / config.BACKLOG).write_text(
+            "[ ] dobra pozycja\n[ ] zła -> 2026-02-31\n[ ] druga dobra\n", encoding="utf-8")
+        items, errors = journal.read_backlog(repo, cats)
+        assert [i.text for i in items] == ["dobra pozycja", "druga dobra"]
+        assert errors == ["BACKLOG.xit:2: nieprawidłowa data „2026-02-31”"]
+
+    def test_an_indented_line_with_nothing_above_it_is_reported(self, repo, cats):
+        (repo / config.BACKLOG).write_text("    sierota\n", encoding="utf-8")
+        items, errors = journal.read_backlog(repo, cats)
+        assert items == [] and "wcięta linia bez pozycji" in errors[0]
+
+    def test_an_item_keeps_its_own_id_and_its_provenance(self, repo, cats):
+        (repo / config.BACKLOG).write_text(
+            '[ ] PLAY -> 2027-01-05 #repeat="FREQ=MONTHLY" #id=ttoqptmugyij7e\n'
+            "[ ] LEASING #from=q3fha5mugyipb4\n", encoding="utf-8")
+        items, _ = journal.read_backlog(repo, cats)
+        assert items[0].id == "ttoqptmugyij7e"
+        assert items[1].frm == "q3fha5mugyipb4"
+        # An item with no `#id` is still identifiable, by where it was read from.
+        assert items[1].id == "BACKLOG.xit:2"
+
+    def test_an_item_with_no_text_is_spoken_as_its_category(self, repo, cats):
+        (repo / "2026-12-17.xit").write_text("[ ] -> 2026-12-17T13:00 #sila\n", encoding="utf-8")
+        [item], _ = journal.read_day("2026-12-17", repo, cats)
+        assert (item.text, item.spoken) == ("", "Siła")
+
+
+class TestWhichDayIsToday:
+    def test_today_is_the_newest_day_file_not_the_clock(self, repo):
+        """The app's today is the newest day file; it appears at its own midnight rollover, so
+        before anybody opens the app yesterday's file is still today — and still holds the open
+        tasks. Asking the clock would ask for a file that is not there."""
+        from datetime import date
+
+        for day in ("2026-12-11", "2026-12-15"):
+            (repo / f"{day}.xit").write_text("[ ] coś\n", encoding="utf-8")
+        assert journal.today(repo, now=date(2026, 12, 17)) == "2026-12-15"
+
+    def test_a_day_file_from_the_future_is_not_today(self, repo):
+        from datetime import date
+
+        (repo / "2026-12-17.xit").write_text("[ ] coś\n", encoding="utf-8")
+        (repo / "2027-01-01.xit").write_text("[ ] coś\n", encoding="utf-8")
+        assert journal.today(repo, now=date(2026, 12, 17)) == "2026-12-17"
+
+    def test_a_journal_with_no_day_files_says_so_rather_than_guessing(self, repo):
+        assert journal.today(repo) is None
+
+
+class TestComposingAnEntry:
+    def test_a_task_and_a_note_differ_only_in_the_marker(self, cats):
+        assert journal.compose("Kupić baterie", tag="zakupy", cats=cats) == \
+            "[ ] Kupić baterie #zakupy"
+        assert journal.compose("Sprawdzić termin", kind="note", cats=cats) == \
+            "[?] Sprawdzić termin"
+
+    def test_a_category_the_journal_does_not_have_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="kategorii"):
+            journal.compose("Kupić baterie", tag="wymyślona", cats=cats)
+
+    def test_an_entry_longer_than_the_cap_is_refused_with_its_length(self, cats):
+        with pytest.raises(journal.WriteRefused, match=str(config.NOTE_MAX_CHARS)):
+            journal.compose("x" * (config.NOTE_MAX_CHARS + 1), cats=cats)
+
+    def test_a_marker_the_backlog_would_reject_cannot_be_asked_for(self, cats):
+        """`[x]` and `[~]` are refused by the app in the backlog ("wykonane nie mieszka w
+        backlogu"), so they are not offered here at all."""
+        with pytest.raises(journal.WriteRefused, match="rodzaj"):
+            journal.compose("Kupić baterie", kind="done", cats=cats)
+
+    def test_newlines_collapse_rather_than_breaking_the_file(self, cats):
+        assert journal.compose("dwie\nlinie", cats=cats) == "[ ] dwie linie"
+
+
+class TestWritingToTheBacklog:
+    def test_an_entry_lands_at_the_end_of_the_head_group(self, repo, cats):
+        """Not at the end of the FILE, which is inside whatever project group is last there."""
+        (repo / config.BACKLOG).write_text(
+            "[ ] pierwsza\n\nKPITech\n[ ] projektowa\n", encoding="utf-8")
+        journal.append_to_backlog(["[ ] nowa #zakupy"], repo, cats)
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == (
+            "[ ] pierwsza\n[ ] nowa #zakupy\n\nKPITech\n[ ] projektowa\n")
+
+    def test_a_file_with_no_groups_takes_the_entry_at_the_end(self, repo, cats):
+        (repo / config.BACKLOG).write_text("[ ] pierwsza\n", encoding="utf-8")
+        journal.append_to_backlog(["[ ] druga"], repo, cats)
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == "[ ] pierwsza\n[ ] druga\n"
+
+    def test_an_empty_backlog_is_a_normal_first_write(self, repo, cats):
+        (repo / config.BACKLOG).write_text("", encoding="utf-8")
+        journal.append_to_backlog(["[ ] pierwsza"], repo, cats)
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == "[ ] pierwsza\n"
+
+    def test_a_write_that_would_break_the_file_is_rolled_back(self, repo, cats):
+        """The app rejects a whole file over one bad line, and that file also feeds the
+        calendar import — so the cost of being wrong is the journal AND the calendar."""
+        before = "[ ] pierwsza\n"
+        (repo / config.BACKLOG).write_text(before, encoding="utf-8")
+        with pytest.raises(journal.WriteRefused, match="zepsułby"):
+            journal.append_to_backlog(["[ x] to się nie sparsuje"], repo, cats)
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == before
+
+    def test_a_file_that_was_already_unreadable_still_takes_a_good_entry(self, repo, cats):
+        """The rule is "adds no error", not "the file is clean": a journal with one odd line
+        somewhere must not become unwritable until somebody fixes it by hand."""
+        (repo / config.BACKLOG).write_text("[ ] dobra\n[ ] zła -> 2026-02-31\n",
+                                           encoding="utf-8")
+        journal.append_to_backlog(["[ ] nowa"], repo, cats)
+        assert "[ ] nowa" in (repo / config.BACKLOG).read_text(encoding="utf-8")
+
+    def test_writing_nothing_touches_nothing(self, repo, cats):
+        (repo / config.BACKLOG).write_text("[ ] pierwsza\n", encoding="utf-8")
+        assert journal.append_to_backlog(["", "   "], repo, cats) == []
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == "[ ] pierwsza\n"
+
+
+class TestTheSettingsFile:
+    def test_a_missing_settings_file_reads_every_tag_as_text(self, tmp_path):
+        """Wrong, but wrong in the direction that invents nothing: a tag demoted to text is
+        visible in the answer, a text promoted to a category silently changes the item."""
+        assert journal.categories(tmp_path) == {}
+        assert journal.projects(tmp_path) == {}
+
+    def test_only_project_categories_are_group_titles(self, repo):
+        assert journal.projects(repo) == {"KPITech": "kpitech"}
+
+    def test_a_journal_in_the_other_notation_is_recognised(self, tmp_path):
+        (tmp_path / config.SETTINGS).write_text('format = "md"\n', encoding="utf-8")
+        assert journal.is_xit(tmp_path) is False
+        assert journal.is_xit(repo=tmp_path / "nope") is True  # absent: assume the normal one
