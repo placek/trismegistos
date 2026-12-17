@@ -195,3 +195,14 @@ terminal:
   docker_network: false
 
 timezone: Europe/Warsaw
+# Not a setting: Hermes' own record of the default plugins it installed into this home. It is
+# here because the write that records it REPLACES this file -- on a fresh profile the gateway
+# enabled hermes-mobile-app-connector and qqbot, rewrote config.yaml, and the symlink into this
+# repo became a 10 KB copy. `security.allow_lazy_installs: false` above stops the fetching; this
+# key is what stops the recording, because `fetch_policy()` is only consulted when the set is
+# not already known. mail and calendar carry the same four names for the same reason.
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

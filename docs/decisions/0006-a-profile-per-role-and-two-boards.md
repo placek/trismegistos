@@ -2,7 +2,7 @@
 title: A profile per role, and two boards
 type: decision
 status: accepted
-updated: 2026-12-14
+updated: 2026-12-17
 tags: [profiles, kanban, delegation, privacy, mail, calendar]
 ---
 
@@ -53,7 +53,8 @@ already a unit of both identity and isolation, which is what the restriction nee
 | `heavy` | `claude-sonnet-5` (Anthropic) | `default` | none | on |
 | `mail` | local orchestrator | `personal` | `private/mail` | **off** |
 | `calendar` | local orchestrator | `personal` | `private/agenda` | **off** |
-| `buddy` | local orchestrator, **no-think** | `personal` | mail, agenda, diurnus, stackchan | **off** |
+| `buddy` | local orchestrator, **no-think** | `personal` | stackchan (see the fifth amendment) | **off** |
+| `diurnus` | local orchestrator | `personal` | `private/diurnus` | **off** |
 
 **The restriction is enforced by four facts about the install**, in descending order of how
 hard they are to undo:
@@ -394,3 +395,57 @@ this repo can reach it.
 **Two producers of notes is fine, and looks like a race.** While buddy's own Hermes is up, both
 it and this profile append timestamped files to one queue, and the single `.path` unit drains
 every file it finds oldest-first. Producers only ever add; the drainer takes all of them.
+
+## Fifth amendment: the journal gets a profile, and the robot gives three back
+
+A sixth profile, `diurnus`, and the first time this decision has taken a capability **away**
+from a profile rather than adding one.
+
+**The journal is its own role.** `diurnus-data` is a git repository of `[x]it` files that the
+diurnus app syncs with a phone. Until now the agent read it through a JSON snapshot a host
+timer exported every five minutes with the app's own parser — a design that was right for as
+long as something maintained the exporter, and that had been dead for a month: `tools/buddy/`
+in the journal's repo lost everything but `node_modules`, the unit exited 254 on every tick,
+and the frozen snapshot answered every question with "moje dane są nieaktualne". The fourth
+amendment recorded that breakage and said nothing in this repo could reach the fix. The fix
+was to stop needing it: `private/diurnus` now reads the checkout directly, pulls before every
+call, and writes entries into `BACKLOG.xit` — committed, pushed, and rolled back if the write
+would leave the file unparseable. Full reasoning: [../issues/diurnus/spec.md](../issues/diurnus/spec.md).
+
+**"Only one profile may read it" needed a second mechanism.** The plugin link closes
+discovery, exactly as it does for mail and the calendar. It does not close the FILES: every
+profile mounts `/srv/data/projects` and the journal lives inside it, so until now `heavy` —
+Claude, read-write — could `cat` somebody's whole day with no tool involved at all. Two
+mounts answer it, and both are enforcement rather than convention:
+
+- the `diurnus` profile mounts **no part** of the projects tree, so its own shell cannot read
+  what its tools read (the plugin runs host-side in the gateway);
+- every other profile, the orchestrator included, mounts an empty read-only directory **over**
+  the journal's path. Docker honours a mount over a subpath of another mount whatever the
+  order, and `make check` fails on a profile that mounts the tree without the mask.
+
+The cost is the orchestrator losing shell access to that repository. Taken knowingly.
+
+**The fourth amendment is reversed, and the reason is new.** It said buddy must carry mail,
+agenda and diurnus itself, because there is no synchronous cross-profile call in Hermes and a
+card costs a dispatcher tick plus a cold worker — "for a voice turn answering in about two
+seconds, neither is a mechanism". That was true. What changed is that **the robot can now
+speak outside a turn**: `POST /announce` on the stackchan platform, built for the announcement
+plugin ([../issues/announce/spec.md](../issues/announce/spec.md)). An answer that arrives a
+minute later finally has somewhere to go, so buddy keeps `private/stackchan` and nothing else,
+gains the `kanban` toolset — the fourth on a profile whose whole specification is latency —
+and asks by card. A watcher in the announce plugin reads the finished card's summary out loud.
+
+A live microphone with a real shell in a room is the last place the mail store should be
+readable from. That argument was available before; what was missing was a way to ask.
+
+### What this does not change
+
+Leak path B is still open, and the card made it shorter rather than longer: a `mail` worker
+can put a summary in `kanban_complete`'s `summary`, where the robot reads it out in the room
+and it sits in a comment on the `personal` board. Code cannot tell a summary of a mail from a
+mail. What is new is only that buddy no longer reads the store itself.
+
+And the mask is a mount, not a permission: anything running as the operator **outside** a
+container — this repo's tooling, a shell, Claude Code on the host — reads the journal as an
+ordinary directory. `make check` proves the mask; it cannot prove the filesystem.

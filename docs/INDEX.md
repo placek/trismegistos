@@ -25,6 +25,7 @@ updated: 2026-12-17
 | [log/2026-12-16-the-hand-off-that-could-not-find-claude.md](log/2026-12-16-the-hand-off-that-could-not-find-claude.md) | log | done |
 | [log/2026-12-17-the-bridge-the-model-could-not-cross.md](log/2026-12-17-the-bridge-the-model-could-not-cross.md) | log | done |
 | [log/2026-12-17-the-robot-speaks-first.md](log/2026-12-17-the-robot-speaks-first.md) | log | done |
+| [log/2026-12-17-the-journal-moves-in.md](log/2026-12-17-the-journal-moves-in.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
@@ -55,6 +56,7 @@ skill). Individual tickets are not indexed here; the top-level work items:
 | [issues/handoff/](issues/handoff/) | the hand-off the user asks for, run in the background |
 | [issues/ledger/](issues/ledger/) | the outcome ledger |
 | [issues/announce/](issues/announce/) | three things the robot says without being asked (implemented) |
+| [issues/diurnus/](issues/diurnus/) | the journal gets a profile, and loses its snapshot (implemented) |
 | [issues/retire-custom-providers.md](issues/retire-custom-providers.md) | retire the custom provider entries |
 | [issues/telegram-sethome-channel.md](issues/telegram-sethome-channel.md) | set the Telegram channel to `sethome` |
 
