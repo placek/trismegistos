@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Known limits
@@ -47,6 +47,23 @@ checked from the checkout are marked `TODO(verify)`.
   file).
 - Local models drift: re-read the task before declaring it done; reconcile
   the claim against the actual diff.
+
+## What the robot announces
+
+- Nothing here knows whether anybody is at the desk. The only liveness the
+  gateway can see is the `/commands` poll, and the poller is buddy's bridge,
+  which keeps polling with the figurine unplugged — so an announcement made
+  into an empty room is spoken into an empty room. It is one clip, one-shot
+  and bounded; the queue drops the oldest when nobody collects.
+- An announcement only reaches the robot while the gateway is up and the
+  `buddy` platform is connected. A trigger that fires with the gateway down is
+  told so (the POST fails) and the line is dropped, not queued: a backlog
+  recited on restart would be worse than silence.
+- A Claude Code run killed before it printed its `result` envelope is never
+  announced. There is no evidence it finished; `claude_status` reports it.
+- A run that finished more than an hour before the watcher saw it is claimed
+  in silence, so a gateway that was down all afternoon does not recite
+  history on the way back up.
 
 ## Claude Code, the one rung off this machine
 

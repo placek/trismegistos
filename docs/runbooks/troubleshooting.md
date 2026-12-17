@@ -1,7 +1,7 @@
 ---
 type: runbook
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Troubleshooting
@@ -22,4 +22,7 @@ Symptoms seen on this box and their fixes.
 | `/diff` in Telegram shows the wrong repo (or "not a git repository") | `/diff` runs against the gateway process's cwd (host), not the sandbox terminal's cwd | ask the agent for the diff — its terminal runs in the sandbox; or set `TERMINAL_CWD` on the host gateway process |
 | `make reload-hermes` exits 7 and the agent has NO gateway | `hermes gateway ensure` refuses a unit whose `EnvironmentFiles` is non-empty (`service_identity_unverified`), and the target stops the gateway before it starts it | the drop-in must carry no `EnvironmentFile=`; the gateway reads `$HERMES_HOME/.env` itself ([../makefile-notes.md](../makefile-notes.md#gateway-env)). `make check` fails on the line's return |
 | Cron jobs and gateway notifications reach nobody on Telegram | no home channel: a bare `deliver="telegram"` has no destination | `platforms.telegram.home_channel` in `profile/config.yaml` plus `TELEGRAM_HOME_CHANNEL` in `.env` ([../issues/telegram-sethome-channel.md](../issues/telegram-sethome-channel.md)). Do not use `/sethome`: it rewrites `config.yaml` and detaches the symlink |
+| The robot never announces anything | the gateway is running the plugin code from before the change (a Python change needs a new session), the `buddy` platform is not connected, or `announce.yaml` and `stackchan.yaml` disagree on `token` | `curl -s -X POST localhost:8701/announce -H 'Content-Type: application/json' -d '{"text":"test"}'` — a 404 means the gateway predates `/announce` (restart it), a 401 means the tokens disagree, and `{"spoken": false, ...}` names the policy that refused |
+| The robot announces nothing after a long task, but `announce_done` was called | the stretch did not cross the floor (600 s AND 25 tool calls), or something else was announced inside the 45 s cooldown | the tool's own answer carries `measured` and `floor`; tune `work.floor_s` / `work.floor_tools` in `announce.yaml` or `cooldown_s` in `stackchan.yaml` |
+| A finished `claude_task` is never announced | the run was killed before it printed its `result` envelope, it was already collected, or its record is older than `runs.stale_s` | all three are deliberate ([../state/known-limits.md](../state/known-limits.md)); `claude_status` is the channel for a run with no envelope, and a claim file under `$HERMES_HOME/announce/` says what was already said |
 | Router and profile disagree on context/slots | hand-edit of `presets.ini` or `config.yaml` without the other | `scripts/stack.py` reports the mismatch via `make test`; fix both files to agree |
