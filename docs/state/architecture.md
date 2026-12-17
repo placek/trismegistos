@@ -28,11 +28,14 @@ the agent (27B, local) -- grills the idea into a spec, cuts tickets
        Code on the user's subscription. Never decided    |
        by the agent, never by a prediction.              |
   |                                                      |
-  +--> you ask for Claude Code yourself: claude_task     |
-       hands it a brief, no failed check and no judge,   |
-       still your yes at the gate. It runs on this       |
-       machine in the background for as long as it       |
-       needs; claude_status reports and collects it.     |
+  +--> you ask for Claude Code yourself: claude_card    |
+       hands it a brief as a card for the `claude`       |
+       profile, still your yes at the gate -- carried to |
+       the worker as a one-time token, because a         |
+       dispatched session has nobody to ask. kanban_await|
+       blocks the turn on it, 380s at a time, and a card |
+       you stop waiting for is read out loud when it     |
+       closes. claude_task is the same run with no card. |
   |                                                      |
   v                                                      v
 verified work --> a docs/ entry (log, finding, spec) --> a commit
@@ -54,16 +57,26 @@ TUI and the desktop app alike; whether the robot may say it right now is decided
 on the robot's side. Spec:
 [../issues/announce/spec.md](../issues/announce/spec.md).
 
-## The journal
+## Two entrypoints
 
-Paweł's day lives in `diurnus-data`, a git repository of `[x]it` files the
-diurnus app syncs with his phone. One profile reaches it: `diurnus`, through
-three host-side tools that pull before every call and write entries into
-`BACKLOG.xit`. The checkout is mounted into no container — not even that
-profile's — and every other profile mounts an empty directory over it, so the
-tools are the access and a shell is not. Anything else that wants something from
-the journal asks by card (`skills/journal`). Spec:
-[../issues/diurnus/spec.md](../issues/diurnus/spec.md).
+You reach this stack through two profiles. **`trismegistos`** is the work: code,
+the kanban, and Paweł's own data — mail and the calendar (neither of which can
+write), plus the journal, which it both reads and writes. **`buddy`** is the robot
+at the desk: the same three capabilities, read-only, answering out loud in about
+two seconds.
+
+The difference between them is one switch, not a topology: `read_only: true` in
+buddy's own `diurnus.yaml` means `diurnus_note` is never registered there. A model
+running with `enable_thinking: false` can say what is on today; it cannot write
+into the day.
+
+The journal itself is a git repository of `[x]it` files synced with a phone. Its
+checkout is mounted into **no** container, and every container has an empty
+directory mounted over the path: the plugin runs host-side in the gateway, so the
+tools are the access and a shell is not.
+
+Spec: [../issues/profiles/spec.md](../issues/profiles/spec.md); the journal's own
+reader and writer: [../issues/diurnus/spec.md](../issues/diurnus/spec.md).
 
 ## The effort shim
 
@@ -91,7 +104,7 @@ runbook for the pinning procedure).
 | `llama/` | the router: `presets.ini` (model settings), `start.sh` (startup env) |
 | `effort/` | the shim: `server.py` (the OpenAI-compatible proxy), `laya_judge.py` (the classifier), `venv/` (its own venv) |
 | `profile/` | the agent's profile: `config.yaml`, `SOUL.md`, `skills/`, `plugins/` |
-| `profiles/` | the named roles: `heavy`, `mail`, `calendar`, `buddy`, `diurnus` |
+| `profiles/` | the named roles: `heavy`, `buddy`, `claude` |
 | `skills/` | hand-authored skills (the agent's own live under `.curated/`) |
 | `plugins/` | `announce`, `escalate`, `gate` and `graft`, plus the private ones each named profile carries |
 | `systemd/` | unit templates (`.in` files) for router and shim |

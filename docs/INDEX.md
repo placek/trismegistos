@@ -27,6 +27,7 @@ updated: 2026-12-17
 | [log/2026-12-17-the-robot-speaks-first.md](log/2026-12-17-the-robot-speaks-first.md) | log | done |
 | [log/2026-12-17-the-journal-moves-in.md](log/2026-12-17-the-journal-moves-in.md) | log | done |
 | [log/2026-12-17-the-robot-stops-answering-the-door.md](log/2026-12-17-the-robot-stops-answering-the-door.md) | log | done |
+| [log/2026-12-17-the-profiles-that-were-answering-a-different-question.md](log/2026-12-17-the-profiles-that-were-answering-a-different-question.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
@@ -57,7 +58,8 @@ skill). Individual tickets are not indexed here; the top-level work items:
 | [issues/handoff/](issues/handoff/) | the hand-off the user asks for, run in the background |
 | [issues/ledger/](issues/ledger/) | the outcome ledger |
 | [issues/announce/](issues/announce/) | three things the robot says without being asked (implemented) |
-| [issues/diurnus/](issues/diurnus/) | the journal gets a profile, and loses its snapshot (implemented) |
+| [issues/diurnus/](issues/diurnus/) | the journal gets a profile, and loses its snapshot (superseded the same day) |
+| [issues/profiles/](issues/profiles/) | two entrypoints, plugins instead of profiles (implemented) |
 | [issues/retire-custom-providers.md](issues/retire-custom-providers.md) | retire the custom provider entries |
 | [issues/telegram-sethome-channel.md](issues/telegram-sethome-channel.md) | set the Telegram channel to `sethome` |
 

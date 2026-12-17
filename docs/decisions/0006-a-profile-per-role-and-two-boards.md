@@ -53,8 +53,13 @@ already a unit of both identity and isolation, which is what the restriction nee
 | `heavy` | `claude-sonnet-5` (Anthropic) | `default` | none | on |
 | `mail` | local orchestrator | `personal` | `private/mail` | **off** |
 | `calendar` | local orchestrator | `personal` | `private/agenda` | **off** |
-| `buddy` | local orchestrator, **no-think** | `personal` | stackchan (see the fifth amendment) | **off** |
-| `diurnus` | local orchestrator | `personal` | `private/diurnus` | **off** |
+| `buddy` | local orchestrator, **no-think** | none (see the sixth amendment) | stackchan + the three, read-only | **off** |
+| `claude` | local orchestrator (a leash on `claude -p`) | `default` | `trismegistos/escalate` | **off** |
+
+> **`mail`, `calendar` and `diurnus` are gone** as profiles, and the restriction this table
+> was built to enforce is withdrawn: see the sixth amendment. Their plugins are carried by the
+> two entrypoints directly.
+
 
 **The restriction is enforced by four facts about the install**, in descending order of how
 hard they are to undo:
@@ -449,3 +454,85 @@ mail. What is new is only that buddy no longer reads the store itself.
 And the mask is a mount, not a permission: anything running as the operator **outside** a
 container — this repo's tooling, a shell, Claude Code on the host — reads the journal as an
 ordinary directory. `make check` proves the mask; it cannot prove the filesystem.
+
+## Sixth amendment: the restriction retires, and the boundary moves to the writer
+
+**This amendment withdraws the central mechanism of the decision above.** Not a refinement:
+the rule that mail and the calendar must not be *discoverable* from a profile with remote
+credentials is gone, and the profiles that existed to enforce it (`mail`, `calendar`,
+`diurnus`) are deleted. What replaced it is narrower, cheaper and — this is the point — aimed
+at the thing the operator was actually afraid of.
+
+### What the fear turned out to be
+
+Asked what the three-profile topology was protecting against, the answer was not a remote
+model reading a mail. It was **buddy writing something strange**: the robot runs with
+`enable_thinking: false` so it can answer out loud in two seconds, and a model that does not
+think was about to be handed a calendar and a journal.
+
+One fact collapses that fear to a single place: **`mail` and `agenda` cannot write at all.**
+This decision recorded it in its own first version — "read-only by construction, not by
+checking: the subcommand is a literal in the source; no code path reaches `notmuch tag`,
+`notmuch new`, or `gcalcli add`" — and it is still true. The only writer in the three is
+`diurnus_note`, which appends one line to a backlog, commits and pushes.
+
+So the boundary moved from *which profile may discover a tool* to *which profile may call the
+one that writes*, and that is a switch rather than a topology: `read_only: true` in
+`diurnus.yaml`, per profile, because each of these plugins already reads
+`$HERMES_HOME/<name>.yaml` and a named profile's `HERMES_HOME` **is** its own home. Under it
+the writer is not registered at all — not disabled, not guarded inside the handler. A tool
+that is absent cannot be called by a model that misread its own instructions.
+
+### What the old shape cost
+
+A quick lookup was a kanban card: a dispatcher tick plus a cold Hermes session, fifteen to
+thirty seconds for "podaj treść maila", against about two for a tool in the asking profile.
+For one day (2026-12-17, morning to evening) the robot reached mail, the calendar and the
+journal by writing a card and hearing the answer announced when it closed — which worked, and
+was a remarkable amount of machinery for reading one line.
+
+### The shape now
+
+| | `trismegistos` (default) | `buddy` |
+|---|---|---|
+| mail, calendar | `mail_search`, `mail_show`, `calendar_agenda` | the same — neither can write |
+| journal | reads **and writes** (`diurnus_note`) | reads only (`read_only: true`) |
+| kanban | board `default`, receivers `heavy` and `claude` | none, and no `kanban` toolset |
+
+`heavy` keeps its role. `claude` is new: a thin profile whose turn reads a card, calls
+`claude_task`, watches the run, writes `RAPORT.md` into the card's workspace and closes the
+card. A kanban worker is always a Hermes session (`_worker_argv` is hardcoded to
+`hermes_cli.kanban_worker_client`), so `claude -p` can only ever be its subprocess.
+
+### The price, paid where this decision said it must be
+
+The orchestrator can now hold a mail body in its conversation, and compaction ships the whole
+conversation to whatever `auxiliary` names. So:
+
+- **`compression` is local** (`provider: auto`). A full-context compaction now runs on the same
+  single llama.cpp slot as the turn, which is a real pause on a long session. The OpenRouter
+  pins stay in the file as comments: what they measured still holds, the premise does not.
+- **`title_generation` is off.** It is the only auxiliary task that fires unprompted, once per
+  session, for a string nobody reads twice.
+- **The private extract root inverts.** It was mounted into the local profiles and deliberately
+  not into the orchestrator; now it is mounted into the orchestrator — which is the profile
+  that produces extracts — and still nowhere near `heavy`.
+- **`private` rejoins `PLUGIN_NS`**, so the namespace reaches the default home. That exclusion
+  *was* the restriction; `make check`'s rule about it now asserts the opposite.
+
+### What this does not change
+
+**Leak path B is still open and is now the only one.** A brief or a card body for `heavy` or
+`claude` leaves the machine, and nothing can tell a summary of a mail from a mail. Both the
+orchestrator's SOUL and `private-data` say it in as many words: a brief names a file and a
+question, never a quoted mail.
+
+**The approval gate still cannot reach a worker.** That is why `claude_card` takes the yes in
+the session where a human is present and carries it as a one-time token bound to the brief's
+digest and the workdir (`approval_token.py`). `claude_task` consumes it instead of asking, and
+only when the environment says it is really running as a worker.
+
+**Nothing enforces the assignee matrix.** With two receivers and no workers that write cards,
+the rule is prose in `delegate` and in the worker's SOUL. `kanban.dispatch_profiles` is
+deliberately unset: it is fail-closed, and a profile added later and forgotten there would
+have cards that never run, with nothing in any log to say why.

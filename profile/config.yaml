@@ -285,6 +285,14 @@ delegation:
 # Swap either one from the TUI without a restart or an edit here:
 #   `hermes model` → Configure auxiliary models… → Title Gen / Compression
 #   POST /api/model/set {"scope":"auxiliary","task":"title_generation",...}
+# The kanban dispatcher's tick. Hermes' default is 60 s, which was fine while a card meant
+# "a piece of work somebody will come back for"; now `kanban_await` blocks the asking turn on
+# it, so a minute of that minute is spent waiting for the loop to come round. 10 s costs eight
+# thousand extra wake-ups a day, each one a couple of SQLite reads over a board that holds a
+# handful of rows -- measurably nothing against a turn that otherwise sits silent.
+kanban:
+  dispatch_interval_seconds: 10
+
 auxiliary:
   # NOT true, deliberately. This reads like a guard on the fallback lane, but
   # _resolve_openrouter_branch hands an explicitly pinned model to the SAME
