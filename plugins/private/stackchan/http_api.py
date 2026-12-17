@@ -15,11 +15,17 @@ agreeing the firmware may change:
     GET  /commands?wait=  seconds    -> 200 {"commands": [...]}, long poll
     POST /telemetry   JSON           -> 200 {"ok": true}
     POST /interrupt                  -> 200 {"ok": true}
+    POST /announce    JSON           -> 200 {"spoken": bool, ...} | 400 not an object
     GET  /health                     -> 200 {"ok": true}
 
 Gone from buddy's version, and why: the two-call `/turn` + `/answer` split (one window flag
 replaces it), `/audio/{id}` (the reply IS the audio), `/say` and `/text` (test affordances that
 belong in a test), and the transcript wake gate (the on-device wake word superseded it).
+
+Added to it, and not for the device: ``POST /announce``. The firmware never calls it. It is
+how the rest of the stack -- a hook in a TUI session, a watcher in the gateway, a cron job --
+reaches this speaker from a process that has no adapter in it, which is every process but one.
+The policy it feeds is `announcer.Announcer`; this handler only turns a request into a call.
 """
 from __future__ import annotations
 
@@ -57,7 +63,8 @@ class DeviceAPI:
                  on_interrupt: Callable[[], None],
                  on_wait: Optional[Callable[[float], None]] = None,
                  is_busy: Optional[Callable[[], bool]] = None,
-                 on_clip: Optional[Callable[[str], Optional[Any]]] = None) -> None:
+                 on_clip: Optional[Callable[[str], Optional[Any]]] = None,
+                 on_announce: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None) -> None:
         self._cfg = cfg
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
@@ -65,7 +72,11 @@ class DeviceAPI:
                        "telemetry": on_telemetry, "interrupt": on_interrupt,
                        "wait": on_wait or (lambda _timeout: None),
                        "busy": is_busy or (lambda: False),
-                       "clip": on_clip or (lambda _clip_id: None)}
+                       "clip": on_clip or (lambda _clip_id: None),
+                       # Says so rather than 404s: a trigger whose announcements vanish into
+                       # a socket that answered 200 is the bug this whole path exists to avoid.
+                       "announce": on_announce or (lambda _payload: {
+                           "spoken": False, "reason": "announcements are not wired"})}
 
     def start(self) -> None:
         handler = _make_handler(self._cfg, self._hooks)
@@ -152,6 +163,19 @@ def _make_handler(cfg: Dict[str, Any], hooks: Dict[str, Callable]):
             if self.path.startswith("/interrupt"):
                 hooks["interrupt"]()
                 return self._json(200, {"ok": True})
+            if self.path.startswith("/announce"):
+                if self._oversize():
+                    return self._too_large()
+                try:
+                    payload = json.loads(self._body() or b"{}")
+                except ValueError:
+                    return self._empty(400)
+                if not isinstance(payload, dict):
+                    return self._empty(400)
+                # 200 even for a refusal, with the reason in the body. The caller is a trigger,
+                # not a person: a 4xx would be retried or logged as broken, when "cooldown" is
+                # the policy working.
+                return self._json(200, hooks["announce"](payload))
             return self._empty(404)
 
         def do_GET(self):  # noqa: N802

@@ -7,14 +7,16 @@
 #      for the personality and the scaffolding. At the router's prefill rate each toolset
 #      costs about a second of silence whenever the prompt cache has been evicted. buddy
 #      dropped five on that basis (cronjob alone was 1,902 tokens) for ~7.3s a turn.
-#      That is why the list below is three entries and not fifteen.
+#      That is why the list below is four entries and not fifteen, and why the fourth one
+#      has a paragraph of its own justifying the second it costs.
 #   2. THINKING, which is the smaller lever and still worth taking: measured on this host,
 #      `reasoning_effort: low` leaves 155 characters of reasoning and 52 completion tokens
 #      where `enable_thinking: false` leaves 0 and 13.
 #
-# Nothing here is on the kanban. This profile talks to a person standing in front of it;
-# it is not a worker and has no cards, which is also why it has no `kanban` toolset to pay
-# for. See docs/decisions/0006 for the profiles that do.
+# This profile is not a kanban WORKER -- nothing is ever assigned to `buddy`, because a card
+# dispatched to a robot would run a turn with nobody in the room. It does WRITE cards now:
+# mail, the calendar and the journal were taken off it, and asking for them is what the
+# `kanban` toolset below is for. See docs/decisions/0006 and its fifth amendment.
 
 # The NO-THINK shim on 8092, not the `low` one on 8091 and not Laya's on 8090. All three
 # are the same effort/server.py; this one injects `enable_thinking: false` rather than a
@@ -50,17 +52,25 @@ agent:
     - code_execution
     - vision
 
-# Three toolsets, and each one earns its place out loud:
+# Four toolsets, and each one earns its place out loud:
 #   terminal  -- "what time is it" is answered by running `date`, which is what Hermes' own
 #                prompt tells the agent to do rather than guess.
 #   memory    -- a companion that forgets everything between turns is a search box.
 #   clarify   -- somebody is standing there and can answer a question.
+#   kanban    -- the fourth, added when mail, agenda and diurnus were taken OFF this profile.
+#                It is how the robot asks for them now: a card on `personal` with assignee
+#                `mail`, `calendar` or `diurnus`, and the answer comes back out loud when the
+#                card closes (the announce plugin watches the board). It costs what the
+#                argument above says a toolset costs -- about a second of prefill whenever the
+#                prompt cache has been evicted -- and it buys the only thing that made the
+#                stricter isolation possible: a way to ask at all. A live microphone in a room
+#                does not get to read the mail store itself.
 # Everything else was left out on the token argument above, not on principle. If one is
 # added back, say in the commit what it bought and what it cost in prefill.
 #
 # The robot's own three -- stackchan_say, stackchan_status, stackchan_battery -- register INTO
-# `coding` rather than as a fourth toolset, so they cost no extra prefill round and no extra
-# second of silence. Measured: 1,130 characters of schema between them, ~320 tokens, against
+# `coding` rather than as a toolset of their own, so they cost no extra prefill round and no
+# extra second of silence. Measured: 1,130 characters of schema between them, ~320 tokens, against
 # the 1,902 that `cronjob` alone cost. What they buy is in plugins/private/stackchan/body.py.
 platform_toolsets:
   # `cli` is a person at a keyboard testing this profile; `buddy` is the robot. A custom
@@ -73,6 +83,7 @@ platform_toolsets:
     - coding
     - memory
     - clarify
+    - kanban
   # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
   # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
   # `hermes-local` composite, which for a profile whose plugins register into `coding` is
@@ -83,10 +94,12 @@ platform_toolsets:
     - coding
     - memory
     - clarify
+    - kanban
   buddy:
     - coding
     - memory
     - clarify
+    - kanban
 
 # No pins: `auto` means the main model, and the main model is local. This profile hears
 # personal things -- what is on somebody's mind at the desk -- so the same rule the mail
@@ -115,16 +128,18 @@ security:
 
 plugins:
   enabled:
-    # The three capabilities, as the same host-side code the mail and calendar profiles run.
-    # Not "use those profiles": there is no synchronous cross-profile call in Hermes --
-    # `_derive_owner_profile_home` derives a child's home from the PARENT's session, so
-    # delegate_task cannot target another profile, and the kanban route costs a 60s dispatcher
-    # tick plus a cold worker. For a voice assistant that answers in two seconds, neither works.
-    # Safe because this profile is already local-only: no credentials, no egress, air-gapped.
-    - private/mail
-    - private/agenda
-    - private/diurnus
-    # The robot itself: a gateway PLATFORM, not a toolset. Registers `buddy`.
+    # The robot itself, and nothing else: a gateway PLATFORM, not a toolset. Registers `buddy`.
+    #
+    # It used to carry private/mail, private/agenda and private/diurnus as well, on the
+    # argument that there is no synchronous cross-profile call in Hermes -- true, and the
+    # reason the kanban route was rejected: it costs a 60s dispatcher tick plus a cold worker,
+    # which is not a mechanism for a turn that answers in two seconds.
+    #
+    # What changed is that the robot can now speak OUTSIDE a turn (`POST /announce`, the
+    # stackchan platform's own socket). An answer that arrives a minute later finally has
+    # somewhere to go, so the card is a mechanism after all -- and this profile is a live
+    # microphone in a room, which is the last place the mail store should be readable from.
+    # It asks now, and the announce plugin reads the answer out when the card closes.
     - private/stackchan
   disabled: []
 
@@ -134,6 +149,9 @@ terminal:
   docker_image: trismegistos-sandbox:local
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The journal, masked out. The robot asks for it with a card now, and a live microphone
+    # with a real shell is exactly the thing that must not be able to read the file itself.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
   docker_env:
     HOME: /home/pn
     TZ: Europe/Warsaw

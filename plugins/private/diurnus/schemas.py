@@ -1,22 +1,21 @@
 """Tool schemas — what the model is told it can do with the journal.
 
-Three read, one write, and the write is narrow on purpose: a note, and nothing
-else. No completing a task, no editing, no adding a task with a time. Paweł
-asked for notes only, and a note is also the one item type that cannot collide
-with anything — it has no time slot to take and no steps to get wrong.
+Two read, one write, and the write is wider than it used to be: entries now go into the
+BACKLOG, as tasks or notes, because that is what Paweł asked for. Everything it still cannot
+do has to be said out loud in the description, clearly enough to beat the reflex -- a small
+model holding one write tool and hearing "odhacz Cardio" will otherwise answer "odhaczyłem".
 
-So the write tool's description has to say what it *cannot* do, clearly enough
-to beat the reflex. A small model holding one write tool and hearing "odhacz
-GGAuto" will otherwise answer "odhaczyłem".
+Three facts about this journal shape every description here:
 
-Two facts about this journal shape every description here:
-
-- **There are no future days.** A day's file is created at the midnight
-  rollover, so "jutro" has no file and cannot be answered. Recurring things are
-  still answerable — their rule and next date sit in the backlog.
-- **Many items have no title.** `[ ] -> 13:00 #sila` is the gym at one o'clock;
-  the category is the only thing naming it. Every item therefore carries
-  `spoken`, already resolved, and that is the field to read out.
+- **There are no future days.** A day's file is created at the app's midnight rollover, so
+  "jutro" has no file and cannot be answered. Recurring things are still answerable: their
+  rule and next date sit in the backlog.
+- **Many items have no title.** `[ ] -> 13:00 #sila` is the gym at one o'clock; the category
+  is the only thing naming it. Every item therefore carries `spoken`, already resolved, and
+  that is the field to read out.
+- **Every answer carries `pull`.** The journal is fetched before each call; when that fails
+  the data are the last local state, and the model is told to say so rather than present them
+  as current.
 """
 from __future__ import annotations
 
@@ -31,11 +30,17 @@ _DAY = {
     ),
 }
 
-_READ_ONLY = (
-    " You can only read here and queue a note with diurnus_note. There is no "
-    "tool that completes a task, changes one, or adds one. If somebody asks you "
-    "to tick something off or to add a task, say plainly that you can only "
-    "write a note — never say you have done it."
+_STALE = (
+    " Every answer carries `pull`: when it is not „ok” the journal could not be fetched and "
+    "what you are reading is the last local state — say that plainly before the list, in one "
+    "short clause, and never present it as certain."
+)
+
+_WRITE_LIMITS = (
+    " You can read here and add entries to the BACKLOG with diurnus_note. There is no tool "
+    "that completes a task, changes one, deletes one, or puts anything in today with an hour. "
+    "If somebody asks you to tick something off or to plan something for a particular time, "
+    "say plainly that you can only add it to the backlog — never say you have done it."
 )
 
 TODAY = {
@@ -50,7 +55,7 @@ TODAY = {
         "rather than inventing one, and note that nieudane means abandoned, not "
         "finished. `counts` has the tally if you are asked how much is left. "
         "Some items carry `steps`: the checklist inside a task."
-        + _READ_ONLY
+        + _WRITE_LIMITS + _STALE
     ),
     "parameters": {"type": "object", "properties": {"day": _DAY}},
 }
@@ -64,6 +69,7 @@ BACKLOG = {
         "place that knows when the next one falls: each item may carry `due` "
         "(the next date) and `repeat` (the rule). „Kiedy następny wywóz "
         "śmieci” is answered from here, not from today."
+        + _STALE
     ),
     "parameters": {
         "type": "object",
@@ -82,61 +88,52 @@ BACKLOG = {
     },
 }
 
-FIND = {
-    "name": "diurnus_find",
-    "description": (
-        "Find one named thing anywhere in the journal — today, the backlog, or "
-        "a past day. Use it for „czy mam gdzieś X”, „kiedy robiłem X”, „co było "
-        "z X”. Searches the title, the category and the description, so a word "
-        "from any of them works. Polish diacritics and capitals are ignored: "
-        "„smieci” and „śmieci” both match — pass what you heard rather than "
-        "correcting it. Each hit says which `place` it came from. Returns "
-        "found: false when there is nothing; say so rather than inventing it."
-    ),
-    "parameters": {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": "A word from the item, its category or its "
-                               "description. Pass the words the person used.",
-            },
-            "limit": {"type": "integer", "description": "How many to return. Default 6."},
-        },
-        "required": ["query"],
-    },
-}
-
 NOTE = {
     "name": "diurnus_note",
     "description": (
-        "Write a note into today's journal. Use it when Paweł says to write "
-        "something down, remember something, or make a note — „zapisz”, "
-        "„zanotuj”, „zapamiętaj”.\n"
+        "Add entries to the journal's BACKLOG — usually a short list of tasks. Use it when "
+        "Paweł says to write something down, to add something to do, or to remember "
+        "something: „zapisz”, „zanotuj”, „dopisz”, „dodaj do zadań”.\n"
         "\n"
-        "Two things to say correctly afterwards. The note is handed to the host "
-        "to write, which takes a moment, so say „zapiszę” or „zapisuję” — never "
-        "„zapisałem”, because at that instant you have not. And repeat the note "
-        "back out loud: it was heard through a microphone and Paweł cannot see "
-        "what you queued, so repeating it is his only chance to catch a "
-        "mishearing before it reaches the journal.\n"
+        "What it does, exactly: appends one line per entry to the backlog, commits it and "
+        "pushes it to the journal's repository, so it appears in the app on the phone. "
+        "Nothing is scheduled: an entry has no date and no hour. The app is where a time is "
+        "chosen, because only it can refuse a collision in the day's grid.\n"
         "\n"
-        "A note only. This cannot add a task, give anything a time, tick "
-        "anything off, or change what is already written. Asked for any of "
-        f"those, say so plainly. At most {config.NOTE_MAX_CHARS} characters — "
-        "one sentence, not a monologue."
+        "Say what the answer says. The payload carries `spoken_confirmation` — use it. "
+        "A write can land in the journal and not reach the phone, or not be committed at all, "
+        "and those are three different things to tell somebody. And repeat the entries back "
+        "out loud: they were heard through a microphone, and that is Paweł's only chance to "
+        "catch a mishearing before it is in the repository.\n"
+        "\n"
+        "It cannot tick anything off, change or delete an existing entry, or add anything to "
+        f"today. At most {config.NOTE_MAX_ITEMS} entries per call and "
+        f"{config.NOTE_MAX_CHARS} characters each — a task, not a monologue."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "text": {
+            "items": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": ("The entries, one per line, in the words Paweł used. Do not "
+                                "add dates — the backlog is the undated list."),
+            },
+            "kind": {
                 "type": "string",
-                "description": "The note, as one short line, in the words Paweł "
-                               "used. Do not add a date — the journal knows the day.",
+                "enum": ["task", "note"],
+                "description": ("`task` (default) is something to do; `note` is something to "
+                                "remember that is not a task. If in doubt, task."),
+            },
+            "category": {
+                "type": "string",
+                "description": ("Optional category, by tag or by name as the journal spells "
+                                "it (`zakupy`, „Zakupy”). Leave it out when unsure — a wrong "
+                                "category is worse than none."),
             },
         },
-        "required": ["text"],
+        "required": ["items"],
     },
 }
 
-ALL = (TODAY, BACKLOG, FIND, NOTE)
+ALL = (TODAY, BACKLOG, NOTE)

@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Status
@@ -22,6 +22,15 @@ Nothing in flight.
   `claude_status` / `claude_stop`: the user-asked hand-off, backgrounded.
   Built and tested; the live walk-through on alpha is pending.
 - [graft/spec.md](../issues/graft/spec.md) — the graft plugin is implemented.
+- [diurnus/spec.md](../issues/diurnus/spec.md) — the journal has its own profile,
+  read straight out of its repository; the snapshot path, its two systemd units
+  and its note queue are gone, here and in `placek/buddy` (branch
+  `retire/diurnus`, unmerged). Offline checks pass; the seven live steps need
+  `make profiles` and a gateway restart.
+- [announce/spec.md](../issues/announce/spec.md) — the robot says three things
+  without being asked: long work finished, a decision waiting, a Claude Code
+  hand-off that stopped. Built and tested offline (including the socket contract);
+  the five live steps on alpha need a gateway restart first.
 
 ## Ready for an agent
 

@@ -54,6 +54,57 @@ class TestForSpeech:
         assert not speech_text.is_silence("cisza nocna zapadla nad miastem")
 
 
+class TestSynthesis:
+    """`audio.synthesize`: the one path every spoken line that is not an auto-TTS reply goes
+    through -- `stackchan_say`, the adapter's fallback when auto-TTS declines, and every
+    announcement. It parses the speech engine's answer as JSON, and for a while the module
+    did not import json: the NameError escaped its own `except (OSError, ValueError)` and the
+    robot raised instead of speaking."""
+
+    def _engine(self, monkeypatch, written):
+        """Hermes' TTS tool, faked, writing a real WAV where it is told to."""
+        import json as json_mod
+        import sys
+        import types
+        import wave
+
+        def text_to_speech_tool(text, output_path):
+            with wave.open(output_path, "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(22050)
+                out.writeframes(b"\x00\x00" * 64)
+            written.append((text, output_path))
+            return json_mod.dumps({"success": True, "file_paths": [output_path]})
+
+        module = types.ModuleType("tools.tts_tool")
+        module.text_to_speech_tool = text_to_speech_tool
+        package = types.ModuleType("tools")
+        package.tts_tool = module
+        monkeypatch.setitem(sys.modules, "tools", package)
+        monkeypatch.setitem(sys.modules, "tools.tts_tool", module)
+
+    def test_a_sentence_comes_back_as_wav_bytes_and_its_rate(self, monkeypatch):
+        from stackchan import audio
+
+        written = []
+        self._engine(monkeypatch, written)
+        wav, rate, channels = audio.synthesize("Gotowe.")
+        assert wav[:4] == b"RIFF" and (rate, channels) == (22050, 1)
+        assert written and written[0][0] == "Gotowe."
+
+    def test_the_file_the_engine_wrote_is_removed(self, monkeypatch):
+        """Hermes' own cleanup is not in this path: these are the plugin's temp files."""
+        import os
+
+        from stackchan import audio
+
+        written = []
+        self._engine(monkeypatch, written)
+        audio.synthesize("Gotowe.")
+        assert not os.path.exists(written[0][1])
+
+
 class TestCommandQueue:
     """The queue is why the ESP32 needs no server of its own: it polls, and whatever the
     agent queued mid-turn arrives on the next poll. Bounded, because a device that has been

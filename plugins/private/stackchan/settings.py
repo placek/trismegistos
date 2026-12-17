@@ -11,6 +11,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict
 
+from . import announcer
+
 DEFAULTS: Dict[str, Any] = {
     "enabled": True,
     # Loopback, because the device does not dial this socket. buddy's bridge sits in front of
@@ -45,6 +47,10 @@ DEFAULTS: Dict[str, Any] = {
     "turn_ttl_s": 180,
     # Longest clip the device may upload. 16 kHz mono 16-bit is 32 kB/s, so this is ~60s.
     "max_upload_bytes": 2_000_000,
+    # `POST /announce`: when the stack may push a line at the speaker from outside a turn.
+    # The keys and the reasoning behind each number live with the policy that reads them,
+    # in announcer.py, so there is one place to change a limit and no copy to drift.
+    "announce": dict(announcer.DEFAULTS),
 }
 
 

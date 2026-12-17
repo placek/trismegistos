@@ -87,6 +87,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `status` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
+| `journal` | Turns what was just said into backlog entries for Paweł's diurnus journal and hands them to the `diurnus` profile as a card — the only profile that can reach it |
 
 ## Orchestrators
 
@@ -116,6 +117,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
+| The diurnus journal: what may be written to it and by whom | `journal` | nothing else writes it — the tools live in one profile |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |

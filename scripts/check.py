@@ -23,7 +23,8 @@ from typing import Optional
 
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
-REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
+REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
+                    "trismegistos/graft": {"graft_wire"},
                     "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
                                              "record_outcome", "claude_task", "claude_status",
                                              "claude_stop"},
@@ -32,7 +33,14 @@ REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
 # while they sat broken. The gate is the one that decides whether an orchestrator asks
 # before it loads, so a silent failure there removes the gate without a word.
 REQUIRED_HOOK_PLUGINS = {"trismegistos/gate": {"pre_tool_call", "post_tool_call",
-                                               "on_session_end"}}
+                                               "on_session_end"},
+                         # announce also registers a tool (above), but two of its three
+                         # triggers are hooks and `register_hook` only WARNS on a name it
+                         # does not know -- so a renamed hook upstream would leave the robot
+                         # silent about every waiting decision with nothing failing.
+                         "trismegistos/announce": {"on_human_input_request",
+                                                   "on_human_input_resolved",
+                                                   "post_tool_call", "on_session_end"}}
 # The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
 # config.yaml names only the shim, so the router has to be reached some other way.
 LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
@@ -797,12 +805,17 @@ def check_approval_context() -> None:
 LOCAL_ONLY_PROFILES = {
     "mail": {"private/mail"},
     "calendar": {"private/agenda"},
-    "buddy": {"private/mail", "private/agenda", "private/diurnus", "private/stackchan"},
+    "diurnus": {"private/diurnus"},
+    # The robot's body and nothing else. It carried mail, agenda and diurnus until the robot
+    # learned to speak outside a turn: a card on `personal` plus an announcement when that card
+    # closes is now a mechanism a voice turn can use, so a live microphone in a room no longer
+    # has the mail store in its own tool list.
+    "buddy": {"private/stackchan"},
 }
 # The profiles that read a STORE of the operator's data and therefore carry the handling
 # skills. buddy does not: it has no `skills` toolset to surface them with, because every
 # toolset is prompt weight on a profile whose budget is latency.
-PRIVATE_SKILL_PROFILES = ("mail", "calendar")
+PRIVATE_SKILL_PROFILES = ("mail", "calendar", "diurnus")
 # Keys that would let a local-only profile reach a remote model. Emptied by
 # `make profile-strip-credentials`; present-and-set means the restriction is off.
 REMOTE_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY")
@@ -947,8 +960,12 @@ def _session_tools(profile_home: Path) -> dict | None:
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
 PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",),
-                 "buddy": ("mail_search", "calendar_agenda", "diurnus_today", "diurnus_note",
-                           "stackchan_say", "stackchan_status", "stackchan_battery")}
+                 "diurnus": ("diurnus_today", "diurnus_backlog", "diurnus_note"),
+                 # The robot's three, plus the one it asks everything else with: with mail,
+                 # agenda and diurnus gone from this profile, a session without `kanban_create`
+                 # cannot reach them at all and the robot would answer "nie wiem" forever.
+                 "buddy": ("stackchan_say", "stackchan_status", "stackchan_battery",
+                           "kanban_create")}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking
@@ -1063,6 +1080,24 @@ def check_gateway_environment() -> None:
              "and cannot start it again (reason_code service_identity_unverified)")
     else:
         ok("the drop-in carries no EnvironmentFile (the gateway reads $HERMES_HOME/.env itself)")
+
+    # The ssh agent socket, which is what lets the diurnus plugin pull and push the journal.
+    # A --user unit inherits no agent socket, and the failure mode is the one the deleted
+    # `buddy-diurnus.service` demonstrated for weeks: `git pull` answers "Could not read from
+    # remote repository" on every call, the plugin falls back to the local checkout, and the
+    # only evidence is a line in a journal nobody reads. So BOTH halves are checked -- the
+    # drop-in declaring it, and the socket actually being there, because a stale %t path
+    # (a gpg-agent that never started this boot) reads exactly like a correct configuration.
+    sock = values.get("SSH_AUTH_SOCK", "")
+    if not sock:
+        fail("the gateway has no SSH_AUTH_SOCK: the journal can be read but never pulled or "
+             "pushed, and `diurnus_note` will commit locally and fail to send "
+             "(`make enable-gateway` writes the drop-in)")
+    elif not Path(sock).exists():
+        fail(f"the gateway's SSH_AUTH_SOCK points at {sock}, which does not exist -- the "
+             "gpg-agent has not started with ssh support this boot, so every pull fails")
+    else:
+        ok(f"the gateway can reach the ssh agent ({sock})")
     env_file = Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes")) / ".env"
     try:
         keys = [l.split("=", 1)[0] for l in env_file.read_text().splitlines()
@@ -1354,6 +1389,45 @@ def check_private_profiles() -> None:
             ok(f"{profile_id}: delegation off, so no child can carry the text out")
         else:
             fail(f"{profile_id}: delegation is enabled -- a child could be spawned remote")
+
+        # 13. The journal is not reachable as FILES. `diurnus` is the only profile allowed
+        #    near it, and tools are only half of that: every other profile mounts the whole
+        #    projects tree, so without a mask the journal is one `cat` away from a session
+        #    that has no diurnus tool at all -- and `cat` is not something a tool check sees.
+        _check_journal_mount(profile_id, config)
+
+
+#: The journal's own checkout, and the empty directory mounted over it everywhere else.
+JOURNAL_ROOT = "/srv/data/projects/placek/diurnus-data"
+
+
+def _check_journal_mount(profile_id: str, config: dict) -> None:
+    """Either the profile does not mount the journal's tree, or it masks the journal out.
+
+    `diurnus` reaches the journal host-side, through its plugin, and mounts no part of the
+    projects tree at all -- which is what makes "only diurnus has access" enforceable rather
+    than promised. Every other profile mounts `/srv/data/projects`, so the same claim needs an
+    empty read-only directory over the journal's path; docker honours a mount over a subpath
+    of another mount whatever the order.
+    """
+    mounts = (config.get("terminal") or {}).get("docker_volumes") or []
+    targets = [str(m).split(":")[1] for m in mounts if str(m).count(":") >= 1]
+    covers = [m for m in targets if JOURNAL_ROOT == m or JOURNAL_ROOT.startswith(m.rstrip("/") + "/")]
+    if profile_id == "diurnus":
+        if covers:
+            fail(f"diurnus: the container mounts {covers} which covers the journal -- the "
+                 "point of this profile is that the files are reachable only through its "
+                 "tools, host-side")
+        else:
+            ok("diurnus: the journal is not mounted into its container either")
+        return
+    if not covers:
+        ok(f"{profile_id}: does not mount the journal's tree")
+    elif JOURNAL_ROOT in targets:
+        ok(f"{profile_id}: the journal is masked out of the container")
+    else:
+        fail(f"{profile_id}: mounts {covers} and does not mask {JOURNAL_ROOT} -- the journal "
+             "is readable from this profile's shell with no diurnus tool involved")
 
 
 # What this repo's own plugins put in front of the DEFAULT profile's agent. Registering

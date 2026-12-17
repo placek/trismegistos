@@ -183,6 +183,9 @@ terminal:
   docker_image: trismegistos-sandbox:local
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The journal, masked out. Local-only is not the same as allowed: the journal belongs
+    # to the `diurnus` profile, which reaches it through tools rather than through a path.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
     # The private extract root, and the reason this profile has a second mount at all.
     # An extract must be readable by the LOCAL profiles and unreadable by heavy, and under
     # `backend: docker` that is achievable rather than aspirational: Hermes' file tools

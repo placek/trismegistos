@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Architecture
@@ -42,6 +42,29 @@ Every rung is the same model except the Claude Code runs, and every rung's
 "done" is a claim until the acceptance command has been run and read -- by the
 agent itself, whichever door the work went out of.
 
+## What comes back out loud
+
+The robot on the desk (`buddy`, a gateway platform) answers questions. Three
+things go the other way, without being asked for: a long piece of work that
+finished, a decision that has been waiting twenty seconds for an answer, and a
+Claude Code hand-off that has stopped working -- which nothing else notices until
+`claude_status` is polled. Each leaves as one spoken sentence through
+`POST /announce` on the platform's own socket, so it works from the gateway, the
+TUI and the desktop app alike; whether the robot may say it right now is decided
+on the robot's side. Spec:
+[../issues/announce/spec.md](../issues/announce/spec.md).
+
+## The journal
+
+Paweł's day lives in `diurnus-data`, a git repository of `[x]it` files the
+diurnus app syncs with his phone. One profile reaches it: `diurnus`, through
+three host-side tools that pull before every call and write entries into
+`BACKLOG.xit`. The checkout is mounted into no container — not even that
+profile's — and every other profile mounts an empty directory over it, so the
+tools are the access and a shell is not. Anything else that wants something from
+the journal asks by card (`skills/journal`). Spec:
+[../issues/diurnus/spec.md](../issues/diurnus/spec.md).
+
 ## The effort shim
 
 The profile's `base_url` names the shim (8090), not llama.cpp (8088). The shim
@@ -68,8 +91,9 @@ runbook for the pinning procedure).
 | `llama/` | the router: `presets.ini` (model settings), `start.sh` (startup env) |
 | `effort/` | the shim: `server.py` (the OpenAI-compatible proxy), `laya_judge.py` (the classifier), `venv/` (its own venv) |
 | `profile/` | the agent's profile: `config.yaml`, `SOUL.md`, `skills/`, `plugins/` |
+| `profiles/` | the named roles: `heavy`, `mail`, `calendar`, `buddy`, `diurnus` |
 | `skills/` | hand-authored skills (the agent's own live under `.curated/`) |
-| `plugins/` | `graft` and `escalate` |
+| `plugins/` | `announce`, `escalate`, `gate` and `graft`, plus the private ones each named profile carries |
 | `systemd/` | unit templates (`.in` files) for router and shim |
 | `docs/` | decisions, log, findings, state, runbooks, issues |
 | `tests/` | stack-consistency rules and plugin tests |
