@@ -100,7 +100,7 @@ to tighten the brief: [`INTERRUPTED.md`](INTERRUPTED.md).
 the turn where the **user** says *give this to Claude Code*, not for one you reached alone.
 It is backgrounded: you get an id, the call returns, `claude_status` reports and collects
 it, and §3 applies in full to what comes back. [`HANDOFF.md`](HANDOFF.md) carries the
-brief's shape, the refusals and `claude_stop`.
+brief's shape, how to get `workdir` right, the refusals and `claude_stop`.
 
 ## 5. Proposing an escalation
 

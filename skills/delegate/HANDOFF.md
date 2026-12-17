@@ -16,6 +16,19 @@ The gate prompt shows the opening of the brief, the directory and the uncommitte
 count. That is what the user is consenting to, so a brief that hides the real work behind
 "do the thing" makes their yes meaningless.
 
+## Getting `workdir` right
+
+It must be under `escalate.workdir_roots`, and a guessed path only burns a refusal. When
+the list is not already in context, read it from the plugin's `settings.py`, or from an
+`escalate.yaml` beside the profile config if one exists.
+
+**From the sandbox that file is not on disk.** Your terminal is a container; the plugin and
+its settings live on the host. What you can see is the mount: a checkout under a
+host-partition mount (`mount` shows `/srv/data/projects` as rw ext4) has the same path on
+both sides, so it is a valid workdir as-is. Check the mount rather than guessing the path.
+
+A bare checkout is a fine workdir even when the task is read-only and carries no ticket.
+
 ## While it runs
 
 `claude_status(run)` gives turns taken, the tool it is in, and how long it has been going;

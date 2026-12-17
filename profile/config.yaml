@@ -750,6 +750,25 @@ desktop:
 # destroying it: turning status_indicator off puts the original back on the next connect.
 # Changing the two texts below is safe -- every text Hermes has written is remembered, so
 # a live "Online" is never mistaken for the original on a later boot.
+# Progressive tool disclosure OFF. Hermes defers every MCP and PLUGIN tool behind three
+# bridge tools (tool_search / tool_describe / tool_call) and activates that bridge whenever
+# a single deferrable tool exists (tools/deferral.py: is_deferrable_tool_name treats any
+# toolset outside the client surfaces as deferrable; should_activate returns True on the
+# first one). So every tool this repo ships -- claude_task, escalate, graft_wire,
+# record_outcome -- was reachable only through a two-step protocol.
+#
+# Measured on the live model, not assumed: given the schema it needed, the 27B spent an
+# entire turn budget alternating `tool_search` and "I MUST use tool_call now", with the
+# repetition guardrail blocking each retry, and never issued the call. A model that cannot
+# drive the bridge has no tools behind it.
+#
+# `enabled` is the only lever: `defer` ADDS names, it cannot exempt a plugin tool. The cost
+# of "off" is every schema in the prompt instead of a searchable catalog -- about 35 of
+# them here, which this context can hold and which is the whole point of a focused toolset.
+tools:
+  tool_search:
+    enabled: "off"
+
 # Which toolsets each SURFACE gets. Declared explicitly because the default is a trap:
 # with this key absent, `cli` and `telegram` fall back to the `hermes-cli` composite --
 # sixteen toolsets that do NOT include `coding` -- and `local`/`desktop` fall back to

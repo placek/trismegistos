@@ -1403,6 +1403,23 @@ def check_default_session() -> None:
             warn(f"default/{surface}: no web_research, though the profile's rules tell the "
                  "agent to prefer it (the `coding` toolset does not carry it)")
 
+    # And the second layer: being IN the session is not being callable. Hermes defers every
+    # plugin tool behind tool_search/tool_describe/tool_call and activates that bridge on
+    # the first deferrable tool. The local model cannot drive it -- given the schema it
+    # needed, it spent a whole turn budget alternating tool_search with "I MUST use
+    # tool_call now" and never issued the call -- so a bridge that is on is a toolset that
+    # is gone. `defer` cannot exempt a plugin tool; `enabled: off` is the only lever.
+    from tools import deferral
+    cfg = deferral.load_config()
+    hidden = [t for t in DEFAULT_PROFILE_TOOLS
+              if deferral.is_deferrable_tool_name(t, cfg.effective_defer_tools)]
+    if cfg.enabled != "off" and hidden:
+        fail(f"tools.tool_search.enabled is {cfg.enabled!r}, so {hidden} are hidden behind "
+             "the tool_search bridge -- the local model cannot drive it and loops on "
+             "tool_search instead of calling the tool. Set tools.tool_search.enabled: off")
+    else:
+        ok(f"tool_search bridge off: {len(hidden)} plugin tool(s) stay directly callable")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()

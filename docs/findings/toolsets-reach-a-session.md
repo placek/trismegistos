@@ -50,6 +50,26 @@ registry, on every declared surface, and fails on a surface with zero tools. Ver
 against the pre-change config: `cli` missing all seven of this repo's tools, `local` at
 zero.
 
+## The second layer: in the session is not callable
+
+Being in the session's tool list is still not enough. Hermes defers every **MCP and plugin**
+tool behind three bridge tools — `tool_search`, `tool_describe`, `tool_call` — and the
+bridge activates on the first deferrable tool (`tools/deferral.py`:
+`is_deferrable_tool_name` defers any toolset outside the client surfaces;
+`should_activate` returns True as soon as one exists). `defer` in the config only ADDS
+names; it cannot exempt a plugin tool.
+
+Measured on the live model: given the exact schema it needed, the 27B spent a whole turn
+budget alternating `tool_search` with "I MUST use `tool_call` now", the repetition
+guardrail blocking each retry, and never issued the call. A model that cannot drive the
+bridge has no tools behind it — including `web_research`, which the profile's own rules
+tell it to prefer.
+
+`tools.tool_search.enabled: "off"` is the only lever, and it is now set. The cost is every
+schema in the prompt instead of a searchable catalog: about 35 here, which a 128k context
+holds comfortably. `make check` fails if the bridge is ever turned back on while this
+repo's tools are deferrable.
+
 ## What is still true
 
 `focus` still collapses an interactive session in a code workspace to `coding` + MCP. That
