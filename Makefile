@@ -521,14 +521,21 @@ profiles: default-profile $(WRAPPER)
 	    [ "$$id" = buddy ] && plugins='$(PROFILE_PLUGIN_buddy)'; \
 	    [ "$$id" = claude ] && plugins='$(PROFILE_PLUGIN_claude)'; \
 	    if [ -n "$$plugins" ]; then \
-	        mkdir -p "$$home/plugins/$(PRIVATE_NS)"; \
-	        for entry in "$$home/plugins/$(PRIVATE_NS)"/*; do \
-	            [ -e "$$entry" ] || continue; \
-	            keep=0; \
-	            for want in $$plugins; do \
-	                [ "$(PRIVATE_NS)/$$(basename "$$entry")" = "$$want" ] && keep=1; \
+	        : "namespaces, plural: claude is linked out of trismegistos/ and the robot out of"; \
+	        : "private/, so neither the mkdir nor the pruning may assume one. A missing"; \
+	        : "namespace directory is what ln reports as 'no such file' naming the LEAF, which"; \
+	        : "reads as a missing plugin and sends you looking in the repo for a plugin that"; \
+	        : "was there all along."; \
+	        for want in $$plugins; do mkdir -p "$$home/plugins/$$(dirname $$want)"; done; \
+	        for ns in $$(for want in $$plugins; do dirname $$want; done | sort -u); do \
+	            for entry in "$$home/plugins/$$ns"/*; do \
+	                [ -e "$$entry" ] || continue; \
+	                keep=0; \
+	                for want in $$plugins; do \
+	                    [ "$$ns/$$(basename "$$entry")" = "$$want" ] && keep=1; \
+	                done; \
+	                [ "$$keep" = 1 ] || { rm -rf "$$entry"; echo "  unlinked $$ns/$$(basename "$$entry") from $$id"; }; \
 	            done; \
-	            [ "$$keep" = 1 ] || { rm -rf "$$entry"; echo "  unlinked $$(basename "$$entry") from $$id"; }; \
 	        done; \
 	        for want in $$plugins; do \
 	            test -d $(REPO)/plugins/$$want || { echo "no such plugin: plugins/$$want" >&2; exit 1; }; \
