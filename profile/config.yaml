@@ -502,6 +502,15 @@ plugins:
   #   slash command you type never reaches the hook, and one yes covers the tree that
   #   orchestrator names. Also sweeps $TRISMEGISTOS_SCRATCH/<session>/ at session end.
   #   Settings in gate.yaml beside this file.
+  # trismegistos/announce — local: announce_done, plus two hooks and a watcher thread. The
+  #   robot on the desk, told out loud about the three things worth leaving the keyboard for:
+  #   long work that finished (the tool, refused below a measured floor so a quick edit can
+  #   never speak), a prompt that has sat unanswered for twenty seconds (cancelled silently if
+  #   you answer it first), and a `claude_task` hand-off that stopped — which nothing else
+  #   notices until `claude_status` is polled. Every line leaves as `POST /announce` to the
+  #   `buddy` platform, so it works from here, the TUI and the desktop app alike; whether the
+  #   robot may say it now is decided on its side. Inert with no robot: the POST fails and the
+  #   trigger is told so. Settings in announce.yaml beside this file.
   # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
   #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
   #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
@@ -526,6 +535,7 @@ plugins:
   enabled:
     - mnemosyne
     - platforms/telegram
+    - trismegistos/announce
     - trismegistos/escalate
     - trismegistos/gate
     - trismegistos/graft

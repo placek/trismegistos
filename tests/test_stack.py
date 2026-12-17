@@ -36,8 +36,8 @@ CONFIG = {
     "model": {"default": "big", "provider": "llama-router", "context_length": 131072, "base_url": SHIM},
     "custom_providers": [{"name": "llama-router", "model": "big", "models": {"big": {}}, "base_url": SHIM}],
     "delegation": {"model": "big", "max_concurrent_children": 1, "max_iterations": 60, "base_url": SHIM},
-    "plugins": {"enabled": ["mnemosyne", "trismegistos/graft", "trismegistos/escalate",
-                            "trismegistos/gate"]},
+    "plugins": {"enabled": ["mnemosyne", "trismegistos/announce", "trismegistos/graft",
+                            "trismegistos/escalate", "trismegistos/gate"]},
     "memory": {"provider": "mnemosyne"},
     "security": {"allow_lazy_installs": False},
     "skills": {"auto_load": ["verify", "delegate"]},
@@ -215,9 +215,11 @@ def test_a_required_plugin_missing_from_enabled_is_reported():
     assert any("trismegistos/graft is not in plugins.enabled" in m for m in msgs)
     assert any("trismegistos/escalate is not in plugins.enabled" in m for m in msgs)
     assert any("trismegistos/gate is not in plugins.enabled" in m for m in msgs)
+    assert any("trismegistos/announce is not in plugins.enabled" in m for m in msgs)
     # Dropping just one is still caught.
     [one] = check(config=edited(**{"plugins": {"enabled":
-                                   ["mnemosyne", "trismegistos/graft", "trismegistos/gate"]}}))
+                                   ["mnemosyne", "trismegistos/announce", "trismegistos/graft",
+                                    "trismegistos/gate"]}}))
     assert "trismegistos/escalate" in one
 
 
@@ -256,7 +258,8 @@ def test_a_plugin_directory_without_a_manifest_is_reported():
     catches: nothing on either side of the old rule looked at what is actually on disk.
     """
     local = {"trismegistos/graft": True, "trismegistos/escalate": True,
-             "trismegistos/gate": True, "trismegistos/probe": False}
+             "trismegistos/gate": True, "trismegistos/announce": True,
+             "trismegistos/probe": False}
     [msg] = check(local=local)
     assert "trismegistos/probe" in msg
     assert "plugin.yaml" in msg
@@ -269,9 +272,9 @@ def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
     bundles, so an enabled `web/tavily` is not this repo's to account for.
     """
     local = {"trismegistos/graft": True, "trismegistos/escalate": True,
-             "trismegistos/gate": True}
-    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/gate",
-               "trismegistos/graft", "trismegistos/probe"]
+             "trismegistos/gate": True, "trismegistos/announce": True}
+    enabled = ["mnemosyne", "trismegistos/announce", "trismegistos/escalate",
+               "trismegistos/gate", "trismegistos/graft", "trismegistos/probe"]
     [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}), local=local)
     assert "trismegistos/probe" in msg
     assert "plugins.enabled" in msg
@@ -280,9 +283,9 @@ def test_an_enabled_plugin_in_our_own_namespace_must_be_on_disk():
 def test_an_enabled_plugin_outside_our_namespace_is_not_our_business():
     """Hermes bundles web/tavily and installs mnemosyne into the home; neither is here."""
     local = {"trismegistos/graft": True, "trismegistos/escalate": True,
-             "trismegistos/gate": True}
-    enabled = ["mnemosyne", "trismegistos/escalate", "trismegistos/gate",
-               "trismegistos/graft", "web/tavily"]
+             "trismegistos/gate": True, "trismegistos/announce": True}
+    enabled = ["mnemosyne", "trismegistos/announce", "trismegistos/escalate",
+               "trismegistos/gate", "trismegistos/graft", "web/tavily"]
     assert check(config=edited(**{"plugins": {"enabled": enabled}}), local=local) == []
 
 
@@ -814,7 +817,8 @@ def test_every_skill_sits_in_exactly_one_category():
 
 def test_a_selected_memory_provider_that_is_not_enabled_is_reported():
     """`memory.provider` replaces the built-in store, so an unloaded one means no memory."""
-    enabled = ["trismegistos/escalate", "trismegistos/gate", "trismegistos/graft"]
+    enabled = ["trismegistos/announce", "trismegistos/escalate", "trismegistos/gate",
+               "trismegistos/graft"]
     [msg] = check(config=edited(**{"plugins": {"enabled": enabled}}))
     assert "memory.provider is 'mnemosyne'" in msg and "plugins.enabled does not name it" in msg
 

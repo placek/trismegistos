@@ -33,7 +33,7 @@ from gateway.config import Platform, PlatformConfig
 from gateway.platforms.base import BasePlatformAdapter, SendResult, cache_audio_from_bytes_async
 from gateway.platforms.event import MessageEvent, MessageType
 
-from . import audio, body, device, http_api, settings, speech_text
+from . import announcer, audio, body, device, http_api, settings, speech_text
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,10 @@ class StackchanAdapter(BasePlatformAdapter):
         self._queue = device.CommandQueue(limit=int(self._cfg["queue_limit"]))
         self._telemetry: Dict[str, Any] = {}
         self._clips = device.ClipStore()
+        self._announcer = announcer.Announcer(
+            self._cfg.get("announce") or {}, offer_clip=self.offer_clip,
+            queue_clip=self.queue_clip, queue_face=self.queue_face,
+            is_busy=lambda: self._window.busy)
         self._api: Optional[http_api.DeviceAPI] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         #: Whether this turn already handed over audio, so ``send`` knows it is the tail of a
@@ -81,7 +85,8 @@ class StackchanAdapter(BasePlatformAdapter):
             self._cfg, on_turn=self._on_turn, on_reply=self._on_reply,
             on_commands=self._queue.drain, on_telemetry=self._telemetry.update,
             on_interrupt=self._window.interrupt, on_wait=self._queue.wait,
-            is_busy=lambda: self._window.busy, on_clip=self._clips.take)
+            is_busy=lambda: self._window.busy, on_clip=self._clips.take,
+            on_announce=self._on_announce)
         try:
             self._api.start()
         except OSError as exc:
@@ -118,6 +123,18 @@ class StackchanAdapter(BasePlatformAdapter):
 
     def queue_face(self, emotion: str) -> None:
         self._queue.put_first({"type": "face", "emotion": emotion})
+
+    def _on_announce(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """``POST /announce``: a line the rest of the stack pushed at this speaker.
+
+        Runs on the HTTP thread, like every other hook here, and does not touch the event
+        loop: synthesis is a subprocess and the clip store is a lock, so there is nothing
+        here that needs to be on Hermes' loop -- and a trigger waiting on a loop that is
+        busy answering a turn would be waiting for exactly the thing it defers to.
+        """
+        return self._announcer.submit(str(payload.get("text") or ""),
+                                      kind=str(payload.get("kind") or ""),
+                                      key=str(payload.get("key") or ""))
 
     # -- inbound ------------------------------------------------------------
 

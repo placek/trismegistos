@@ -23,7 +23,8 @@ from typing import Optional
 
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
-REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
+REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
+                    "trismegistos/graft": {"graft_wire"},
                     "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
                                              "record_outcome", "claude_task", "claude_status",
                                              "claude_stop"},
@@ -32,7 +33,14 @@ REQUIRED_PLUGINS = {"trismegistos/graft": {"graft_wire"},
 # while they sat broken. The gate is the one that decides whether an orchestrator asks
 # before it loads, so a silent failure there removes the gate without a word.
 REQUIRED_HOOK_PLUGINS = {"trismegistos/gate": {"pre_tool_call", "post_tool_call",
-                                               "on_session_end"}}
+                                               "on_session_end"},
+                         # announce also registers a tool (above), but two of its three
+                         # triggers are hooks and `register_hook` only WARNS on a name it
+                         # does not know -- so a renamed hook upstream would leave the robot
+                         # silent about every waiting decision with nothing failing.
+                         "trismegistos/announce": {"on_human_input_request",
+                                                   "on_human_input_resolved",
+                                                   "post_tool_call", "on_session_end"}}
 # The router llama.cpp serves, and the shim Hermes talks to instead. Two URLs on purpose:
 # config.yaml names only the shim, so the router has to be reached some other way.
 LLAMA_URL = os.environ.get("TRISMEGISTOS_LLAMA_URL", "http://127.0.0.1:8088/v1")
