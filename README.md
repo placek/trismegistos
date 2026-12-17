@@ -43,6 +43,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `headless` | drive a headless browser as the project's rendered-page seam |
 | `implement` | implement a spec or a set of tickets |
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
+| `journal` | write a short task list into the diurnus journal, through the `diurnus` profile |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
 | `perf` | performance work: baseline before code, budget from the goal |
 | `private-data` | what may leave a profile that reads mail or the calendar |

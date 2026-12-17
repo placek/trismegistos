@@ -4,7 +4,7 @@ Outside Hermes' own config.yaml for the reason graft's, gate's and escalate's ar
 migrates and validates that file, and this plugin should not depend on how it treats a key it
 does not know.
 
-Sectioned, unlike escalate's flat file, because the three triggers have nothing in common
+Sectioned, unlike escalate's flat file, because the four triggers have nothing in common
 except the socket they speak through -- a floor in seconds means a different thing to a
 delegated run than it does to a prompt waiting for an answer.
 """
@@ -51,6 +51,18 @@ DEFAULTS: Dict[str, Any] = {
         # announcing is long AND busy.
         "floor_s": 600,
         "floor_tools": 25,
+    },
+    "cards": {
+        "enabled": True,
+        # The board buddy asks on, and the prefix that says it was buddy asking. A card
+        # somebody wrote by hand is not announced: the robot speaking the result of work the
+        # person is watching happen is the chatter this plugin exists to avoid.
+        "board": "personal",
+        "title_prefix": "buddy:",
+        "poll_s": 20,
+        # The worker's summary is "1-3 sentences" by its own schema; this is the backstop for
+        # one that wrote an essay, and it truncates rather than refusing.
+        "max_chars": 220,
     },
     "runs": {
         "enabled": True,
