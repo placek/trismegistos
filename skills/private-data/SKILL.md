@@ -18,7 +18,7 @@ titling fires unprompted, so both would otherwise be the leak no tool restrictio
 and the journal's own files are mounted into no container, so the plugins are the only way to
 any of it. **None of that constrains what you write down.** The restriction stops being true
 at exactly the point where you put this content into something that leaves: a card for
-`heavy` or `claude`, which are the only two things here that are not local.
+`heavy` or `claudius`, which are the only two things here that are not local.
 
 ## The one rule
 

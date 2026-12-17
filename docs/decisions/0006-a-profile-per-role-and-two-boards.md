@@ -497,9 +497,9 @@ was a remarkable amount of machinery for reading one line.
 |---|---|---|
 | mail, calendar | `mail_search`, `mail_show`, `calendar_agenda` | the same — neither can write |
 | journal | reads **and writes** (`diurnus_note`) | reads only (`read_only: true`) |
-| kanban | board `default`, receivers `heavy` and `claude` | none, and no `kanban` toolset |
+| kanban | board `default`, receivers `heavy` and `claudius` | none, and no `kanban` toolset |
 
-`heavy` keeps its role. `claude` is new: a thin profile whose turn reads a card, calls
+`heavy` keeps its role. `claudius` is new: a thin profile whose turn reads a card, calls
 `claude_task`, watches the run, writes `RAPORT.md` into the card's workspace and closes the
 card. A kanban worker is always a Hermes session (`_worker_argv` is hardcoded to
 `hermes_cli.kanban_worker_client`), so `claude -p` can only ever be its subprocess.
@@ -523,7 +523,7 @@ conversation to whatever `auxiliary` names. So:
 ### What this does not change
 
 **Leak path B is still open and is now the only one.** A brief or a card body for `heavy` or
-`claude` leaves the machine, and nothing can tell a summary of a mail from a mail. Both the
+`claudius` leaves the machine, and nothing can tell a summary of a mail from a mail. Both the
 orchestrator's SOUL and `private-data` say it in as many words: a brief names a file and a
 question, never a quoted mail.
 

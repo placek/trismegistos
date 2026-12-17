@@ -24,7 +24,7 @@ Nothing in flight.
 - [graft/spec.md](../issues/graft/spec.md) — the graft plugin is implemented.
 - [profiles/spec.md](../issues/profiles/spec.md) — two entrypoints, the three
   reading profiles retired into plugins they carry directly, `read_only` for the
-  one tool that writes, and the kanban narrowed to `heavy` and the new `claude`.
+  one tool that writes, and the kanban narrowed to `heavy` and the new `claudius`.
   **Supersedes the diurnus work below from the same day**: that profile is gone,
   its plugin is not.
 - [diurnus/spec.md](../issues/diurnus/spec.md) — the journal has its own profile,

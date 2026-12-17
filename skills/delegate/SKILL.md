@@ -14,11 +14,11 @@ a card**, and there are exactly two receivers:
 | receiver | what it is | when |
 |---|---|---|
 | `heavy` | Hermes on `claude-sonnet-5`, through the Anthropic API | thinking over text: a design, a review, a long piece of reasoning where tools are not the point |
-| `claude` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | work in a repository: it reads the tree, edits, runs the checks, commits |
+| `claudius` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | work in a repository: it reads the tree, edits, runs the checks, commits |
 
-Both are Claude; the difference is tools and money. `claude` works in the repo and costs
+Both are Claude; the difference is tools and money. `claudius` works in the repo and costs
 subscription hours. `heavy` costs metered tokens and cannot touch a file. When the task is
-"make this pass", it is `claude`. When it is "tell me which of these three designs survives
+"make this pass", it is `claudius`. When it is "tell me which of these three designs survives
 contact", it is `heavy`.
 
 `delegate_task` is **off** in this profile (`agent.disabled_toolsets`), and there is no child
@@ -44,7 +44,7 @@ Context: <only what the receiver cannot find by reading the code>
 **No acceptance command means it is not ready to delegate.** Write the failing test first
 (`/tdd`), then hand over making it pass.
 
-**Nothing of Paweł's own data goes in a brief.** `heavy` and `claude` are the only things here
+**Nothing of Paweł's own data goes in a brief.** `heavy` and `claudius` are the only things here
 that are not local. A brief names a file and a question; it never carries a quoted mail, an
 agenda or a day from the journal. If the work genuinely needs that content, the work is yours.
 
@@ -89,7 +89,7 @@ The answer comes back in one of two shapes:
    `/verify` applies in full, and a stronger model's claim is still a claim.
 2. Read `git status` and `git diff --stat` in the checkout. Changes outside the brief's scope
    are a failure **even when the acceptance command passes**.
-3. `claude` commits its own work; `heavy` touches nothing. Reconcile what the summary says
+3. `claudius` commits its own work; `heavy` touches nothing. Reconcile what the summary says
    against what the tree shows, item by item, and finish the remainder inline.
 4. Record the attempt's outcome (receiver, verdict, what you had to finish). An unrecorded
    attempt is itself a finding.
