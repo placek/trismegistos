@@ -533,6 +533,25 @@ profiles: default-profile $(WRAPPER)
 	    plugins=''; \
 	    [ "$$id" = buddy ] && plugins='$(PROFILE_PLUGIN_buddy)'; \
 	    [ "$$id" = claudius ] && plugins='$(PROFILE_PLUGIN_claudius)'; \
+	    : "A bundled plugin this profile never asked for is not just clutter: hermes profile"; \
+	    : "create installs the catalog default: true entries into a fresh home BEFORE the repo"; \
+	    : "config (with allow_lazy_installs: false) is linked over it, and the gateway then"; \
+	    : "enables what it finds installed -- a write that replaces the symlink with a copy and"; \
+	    : "detaches the profile. Measured on claudius, 2026-12-17 13:25:25, between two MCP"; \
+	    : "discovery passes: three connectors joined plugins.enabled and the link was gone."; \
+	    : "Pruning them leaves the gateway nothing to reconcile. The install record goes with"; \
+	    : "them, because every plugin this stack wants is a symlink into the repo and has none."; \
+	    keep_tops=''; \
+	    for want in $$plugins; do keep_tops="$$keep_tops $${want%%/*}"; done; \
+	    pruned=0; \
+	    for entry in "$$home/plugins"/*; do \
+	        [ -e "$$entry" ] || continue; \
+	        base=$$(basename "$$entry"); \
+	        case " $$keep_tops " in *" $$base "*) continue;; esac; \
+	        rm -rf "$$entry"; pruned=1; \
+	        echo "  pruned bundled plugin $$base from $$id (it would rewrite config.yaml)"; \
+	    done; \
+	    if [ "$$pruned" = 1 ]; then printf '{}' > "$$home/plugins/.install-metadata.json"; fi; \
 	    if [ -n "$$plugins" ]; then \
 	        : "namespaces, plural: claudius is linked out of trismegistos/ and the robot out of"; \
 	        : "private/, so neither the mkdir nor the pruning may assume one. A missing"; \

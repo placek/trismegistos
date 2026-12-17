@@ -28,6 +28,7 @@ updated: 2026-12-17
 | [log/2026-12-17-the-journal-moves-in.md](log/2026-12-17-the-journal-moves-in.md) | log | done |
 | [log/2026-12-17-the-robot-stops-answering-the-door.md](log/2026-12-17-the-robot-stops-answering-the-door.md) | log | done |
 | [log/2026-12-17-the-profiles-that-were-answering-a-different-question.md](log/2026-12-17-the-profiles-that-were-answering-a-different-question.md) | log | done |
+| [log/2026-12-17-the-profile-that-was-hiding-the-binary.md](log/2026-12-17-the-profile-that-was-hiding-the-binary.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |

@@ -535,12 +535,30 @@ PATH is composed rather than appended: systemd has no append, so the drop-in rea
 unit's own baked PATH back out and puts graft, `claude`'s own directory and the system
 bins in front of it.
 
-`claude`'s directory is discovered with `command -v` (`CLAUDE_DIR`), like `SYSTEM_BINS`
+`claude`'s directory is discovered rather than assumed (`CLAUDE_DIR`), like `SYSTEM_BINS`
 is, because the escalation rung runs it as a subprocess of Hermes and the unit's PATH is
 not a login shell's. On this box it lives in the user's nix profile, which no service PATH
 carries: the first real `claude_task` died with "command not found" while a terminal found
 2.1.223. The plugin also resolves the binary itself (`runner.resolve_bin`), so this entry
 is the fast path rather than the only one.
+
+**It is no longer `command -v`.** `$(BIN_DIR)` holds one launcher per named profile and
+comes first on PATH, so a profile named after a binary hides it -- `profiles/claude/`
+existed for four hours on 2026-12-17 and in that time `command -v claude` answered with a
+Hermes launcher, which this very line would have baked into the gateway's PATH. `CLAUDE_BIN`
+therefore walks PATH itself and skips any candidate carrying the marker `bin/profile.in`
+writes. The marker and not the directory, because Claude Code's own native installer also
+lands in `~/.local/bin` and that one is the real thing. The profile is now `claudius`, and
+`test_stack` refuses a `PROFILE_IDS` entry named after a binary it would shadow.
+
+`make profiles` also **prunes** every plugin directory a profile's `PROFILE_PLUGIN_*` does
+not name, and empties `plugins/.install-metadata.json` when it does. Not tidiness: `hermes
+profile create` installs the catalog's `default: true` entries into a fresh home before the
+repo config (which carries `allow_lazy_installs: false`) is linked over it, and the gateway
+then enables what it finds installed -- a write that replaces the symlink with a regular
+copy and detaches the profile. Measured on `claudius` at 13:25:25, between two MCP discovery
+passes: `hermes-mobile-app-connector`, `qqbot` and `weixin` joined `plugins.enabled` and the
+link was gone. Pruning leaves the gateway nothing to reconcile.
 
 ## system-bins
 
