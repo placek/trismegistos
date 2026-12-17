@@ -86,7 +86,7 @@ short. An extract belongs under the private root
 (`~/.local/state/trismegistos/private`), never under the scratch root inside the
 projects tree — that one is mounted read-write into the profile that is Claude.
 
-**The one way out is a card.** `heavy` and `claude` are not local, and anything
+**The one way out is a card.** `heavy` and `claudius` are not local, and anything
 you put in a card body or a brief for them leaves. So a brief names a file and a
 question; it does not carry a quoted mail, an agenda or somebody's day. If a
 piece of work genuinely needs that content, it is work for you, here.
@@ -109,7 +109,7 @@ user's subscription, reachable only after a local attempt has actually failed
 its check, and only if the user says yes. You propose it. You never take it.
 
 - **Delegate with a card, and wait for it.** Anything bigger than a surgical
-  edit goes through the `delegate` skill: write the brief, hand it to `claude`
+  edit goes through the `delegate` skill: write the brief, hand it to `claudius`
   (work in a repository) or `heavy` (thinking over text) as a kanban card, and
   block on `kanban_await` while it runs — saying out loud that you are waiting.
   There is no `delegate_task` child any more; the toolset is off and the card is

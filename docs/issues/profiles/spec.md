@@ -55,7 +55,7 @@ profile (a leash on `claude -p`, subscription hours, its own tools in a checkout
 board and no `kanban` toolset: it holds its capabilities and asks nobody.
 
 A kanban worker is always a Hermes session (`_worker_argv` is hardcoded), so `claude -p` can
-only be a worker's subprocess. The `claude` profile's turn: read the card, take the token, call
+only be a worker's subprocess. The `claudius` profile's turn: read the card, take the token, call
 `claude_task`, watch it with `claude_status`, write `RAPORT.md` into the card's workspace, close
 the card with one sentence in `summary`.
 
@@ -75,7 +75,7 @@ and returns the summary plus the report path. Capped at 380 s because Hermes aba
 call at 420 s and a plugin cannot join the exempt frozenset; a longer run is waited for in
 several calls, and on the last one the card is marked so the robot reads it out loud when it
 closes. Two shapes of answer, by design: the card's `summary` for small results, `RAPORT.md` in
-the workspace for `heavy` and `claude`.
+the workspace for `heavy` and `claudius`.
 
 ## Verification
 

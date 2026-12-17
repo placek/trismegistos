@@ -20,7 +20,7 @@ which withdraws that decision's central mechanism.
   `title_generation` off; the private extract root mounted; the dispatcher tick
   at 10 s.
 - `profiles/buddy/config.yaml` — the three plugins read-only, `kanban` gone.
-- `profiles/claude/` — new: the leash on `claude -p`.
+- `profiles/claudius/` — new: the leash on `claude -p`.
 - `profiles/{mail,calendar,diurnus}/` — deleted, with their wrappers, the
   hand-picked skill sets and the `profile-skills` target.
 - `plugins/trismegistos/escalate/` — `claude_card`, `approval_token.py`,
@@ -54,7 +54,7 @@ reader would assume the current shape was always obvious.
 
 **`claude -p` cannot be a kanban worker.** `_worker_argv` is hardcoded to
 `hermes_cli.kanban_worker_client`, so a card's executor is always a Hermes
-session. The `claude` profile is that session with nothing else to do: read the
+session. The `claudius` profile is that session with nothing else to do: read the
 card, start the subprocess, watch it, write the report, close the card.
 
 **A worker has nobody to ask, and the gate knows it.** `claude_task`'s approval
@@ -72,7 +72,7 @@ built this morning becomes the backstop for a conversation that ends first.
 
 ## What is not covered
 
-Leak path B, still, and now it is the only one: a brief for `heavy` or `claude`
+Leak path B, still, and now it is the only one: a brief for `heavy` or `claudius`
 leaves the machine. The orchestrator's SOUL and `private-data` both say it in as
 many words — a brief names a file and a question, never a quoted mail — and
 nothing enforces it.

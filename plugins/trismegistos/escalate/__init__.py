@@ -4,7 +4,7 @@ Three doors onto one rung. `escalate` is the failure-driven one -- a local attem
 acceptance check, Laya weighs it, the user confirms, the call waits. `claude_task` is the
 one the user opens: work handed over whole, no judge, backgrounded, polled with
 `claude_status`. `claude_card` is the same hand-off shaped as a kanban card, executed by the
-`claude` profile and waited on with `kanban_await` -- which buys a row you can look at, a
+`claudius` profile and waited on with `kanban_await` -- which buys a row you can look at, a
 workspace for the report, and a summary the robot can read out loud when nobody is waiting
 any more.
 

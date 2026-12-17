@@ -194,6 +194,10 @@ class StackchanAdapter(BasePlatformAdapter):
             if verdict.transcript:
                 # One STT call per clip: the turn reuses this instead of transcribing again.
                 heard.remember(path, verdict.transcript)
+            # And kept for the length of this turn, because the one thing that must never be
+            # spoken out of this speaker is the sentence that was just said into it. See
+            # `_is_the_question_back`.
+            self._heard = verdict.transcript or ""
 
             event = MessageEvent(
                 text="",
@@ -275,7 +279,21 @@ class StackchanAdapter(BasePlatformAdapter):
         Either way the window has to be released, or a turn that ends in text and never calls
         ``send_voice`` leaves the robot deaf.
         """
+        # An interim send is a diagnostic for a chat window -- "your voice reply failed", a
+        # plugin notice, a progress line -- and this robot has no chat window. Speaking one
+        # costs the turn its answer twice over: it fills the one-shot reply slot, and the
+        # answer that follows lands in a slot the device has already emptied. The window is
+        # deliberately NOT released here: the turn is still running and its answer is still
+        # coming.
+        if (metadata or {}).get("_interim_send"):
+            logger.info("[buddy] not speaking an interim notice: %r", (content or "")[:60])
+            return SendResult(success=True)
+
         text, emotion = speech_text.split_expression(content or "")
+        if heard.is_the_question_back(text, getattr(self, "_heard", "")):
+            logger.warning("[buddy] refusing to say the question back: %r", text[:60])
+            self._window.finish()
+            return SendResult(success=True)
         if self._spoke:
             self._spoke = False
             if emotion:
@@ -313,7 +331,15 @@ class StackchanAdapter(BasePlatformAdapter):
 
     def prepare_tts_text(self, text: str) -> str:
         """What auto-TTS synthesises. The base class returns the reply unchanged; this strips
-        the markdown, bullets, emoji and stray body tags that a speaker cannot pronounce."""
+        the markdown, bullets, emoji and stray body tags that a speaker cannot pronounce.
+
+        And returns nothing at all for the question itself, which is the other way the echo
+        reaches the speaker: an empty string here is auto-TTS declining, which this adapter
+        already handles."""
+        if heard.is_the_question_back(text or "", getattr(self, "_heard", "")):
+            logger.warning("[buddy] refusing to synthesise the question back: %r",
+                           (text or "")[:60])
+            return ""
         return speech_text.for_speech(speech_text.split_expression(text or "")[0])
 
     async def send_typing(self, chat_id: str, metadata=None) -> None:

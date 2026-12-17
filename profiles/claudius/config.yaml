@@ -1,4 +1,10 @@
-# The `claude` profile: a card's worth of Claude Code, and nothing else.
+# The `claudius` profile: a card's worth of Claude Code, and nothing else.
+#
+# WHY NOT `claude`. It was called that for four hours. Every profile gets a wrapper script in
+# ~/.local/bin, and that directory precedes the nix profile on PATH -- so the wrapper SHADOWED
+# the Claude Code binary: `command -v claude` returned a Hermes launcher, and with it
+# `shutil.which("claude")` in `runner.resolve_bin` and the `CLAUDE_DIR` the Makefile bakes into
+# the gateway's drop-in. This profile's own instrument would have started this profile.
 #
 # This profile does almost nothing itself. Its whole turn is: read the card, take the approval
 # token out of it, call `claude_task`, watch the run with `claude_status`, write `RAPORT.md`
@@ -126,3 +132,8 @@ _default_plugins_installed:
   - hermes-mobile-app-connector
   - qqbot
   - weixin
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2

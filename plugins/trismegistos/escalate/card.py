@@ -40,8 +40,11 @@ logger = logging.getLogger(__name__)
 #: The board this stack dispatches on. buddy has none: the robot reads its three capabilities
 #: directly and asks nobody (the sixth amendment to docs/decisions/0006).
 BOARD = "default"
-#: The profile that executes these cards.
-ASSIGNEE = "claude"
+#: The profile that executes these cards. NOT `claude`: every profile gets a wrapper in
+#: ~/.local/bin, which precedes the nix profile on PATH, so a profile of that name shadows the
+#: Claude Code binary itself -- `shutil.which("claude")` in `runner.resolve_bin` then returns
+#: the wrapper and this rung launches Hermes.
+ASSIGNEE = "claudius"
 #: What a card's title gets when `kanban_await` gives up waiting, so the announce watcher
 #: knows this is one somebody stopped listening for.
 AWAIT_PREFIX = "await:"
