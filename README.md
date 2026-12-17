@@ -33,7 +33,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `branching` | git discipline: pin the base, cut a feature branch, atomic commits, `--no-ff` merge |
 | `conflicts` | resolve an in-progress merge or rebase |
 | `deepen` | scan a codebase for deepening opportunities and present them |
-| `delegate` | hand a bounded slice to a `delegate_task` child; verify; propose escalation |
+| `delegate` | hand a bounded slice to `heavy` or `claude` as a card; wait; verify; propose escalation |
 | `design` | deep-module vocabulary: module, interface, depth, seam, leverage |
 | `diagnose` | diagnosis loop for hard bugs and performance regressions |
 | `docs` | keep `docs/` navigable: state, decisions, log, findings, runbooks |
@@ -43,7 +43,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `headless` | drive a headless browser as the project's rendered-page seam |
 | `implement` | implement a spec or a set of tickets |
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
-| `journal` | write a short task list into the diurnus journal, through the `diurnus` profile |
+| `journal` | write a short task list into the diurnus journal |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
 | `perf` | performance work: baseline before code, budget from the goal |
 | `private-data` | what may leave a profile that reads mail or the calendar |

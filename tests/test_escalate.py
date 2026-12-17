@@ -632,3 +632,181 @@ def test_a_dirty_tree_is_named_in_the_approval_prompt(world):
     assert "uncommitted change" in seen["reason"]
     assert "unsandboxed shell" in seen["reason"], "the widest risk here is not the quota"
     assert lines(world)[0]["dirty"] >= 1 and lines(world)[0]["commit_sha"]
+
+
+class TestTheApprovalToken:
+    """`approval_token`: the operator's yes, carried from the session that asked to the worker
+    that spends it. A dispatched worker has no human in front of it — the gate fails closed —
+    so the alternative to this was a line in the card body, which the model that writes the
+    body could reproduce without ever deciding to."""
+
+    @pytest.fixture(autouse=True)
+    def home(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        return tmp_path
+
+    def test_a_token_works_once(self):
+        from escalate import approval_token
+
+        token = approval_token.mint("zrób X", "/srv/data/projects/x")
+        assert approval_token.consume(token, "zrób X", "/srv/data/projects/x") == (True, "")
+        used, why = approval_token.consume(token, "zrób X", "/srv/data/projects/x")
+        assert used is False and "zużyty" in why
+
+    def test_the_brief_is_normalised_before_it_is_bound(self):
+        """The brief reaches the worker through a card body and may come back re-wrapped."""
+        from escalate import approval_token
+
+        token = approval_token.mint("zrób X\n   teraz", "/srv/data/projects/x")
+        assert approval_token.consume(token, "zrób X teraz", "/srv/data/projects/x")[0] is True
+
+    def test_a_token_does_not_authorise_other_work(self):
+        from escalate import approval_token
+
+        token = approval_token.mint("sprawdź testy", "/srv/data/projects/x")
+        ok, why = approval_token.consume(token, "przepisz parser", "/srv/data/projects/x")
+        assert ok is False and "nie pasuje" in why
+
+    def test_a_mismatch_leaves_the_token_alone(self):
+        """Eating it on a mismatch would break the card it was actually minted for."""
+        from escalate import approval_token
+
+        token = approval_token.mint("sprawdź testy", "/srv/data/projects/x")
+        approval_token.consume(token, "coś innego", "/srv/data/projects/x")
+        assert approval_token.consume(token, "sprawdź testy", "/srv/data/projects/x")[0] is True
+
+    def test_a_token_does_not_authorise_another_directory(self):
+        from escalate import approval_token
+
+        token = approval_token.mint("zrób X", "/srv/data/projects/x")
+        assert approval_token.consume(token, "zrób X", "/srv/data/projects/y")[0] is False
+
+    def test_an_unused_token_perishes(self):
+        """An abandoned card must not leave a file that means "you may spend money" lying
+        about indefinitely."""
+        from escalate import approval_token
+
+        token = approval_token.mint("zrób X", "/x", now=1000.0)
+        later = 1000.0 + approval_token.TTL_S + 1
+        ok, why = approval_token.consume(token, "zrób X", "/x", now=later)
+        assert ok is False and "przeterminowany" in why
+
+    def test_no_token_at_all_says_so(self):
+        from escalate import approval_token
+
+        assert approval_token.consume("", "zrób X", "/x") == (False, "karta nie niesie tokenu zgody")
+
+    def test_sweeping_removes_only_the_expired(self):
+        from escalate import approval_token
+
+        old = approval_token.mint("stare", "/x", now=1000.0)
+        fresh = approval_token.mint("świeże", "/x", now=1000.0 + approval_token.TTL_S)
+        swept = approval_token.sweep(now=1000.0 + approval_token.TTL_S + 1)
+        assert swept == 1
+        assert approval_token.consume(old, "stare", "/x")[0] is False
+        assert approval_token.consume(fresh, "świeże", "/x",
+                                      now=1000.0 + approval_token.TTL_S + 1)[0] is True
+
+
+class TestTheCardDoor:
+    """`card`: the third door, and the wait that makes a board usable from one turn."""
+
+    @pytest.fixture(autouse=True)
+    def home(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        return tmp_path
+
+    def _cards(self, calls, answers, *, approve=True, clock=None):
+        from escalate import card as card_mod
+
+        def kanban(args):
+            calls.append(args)
+            return answers.pop(0) if answers else None
+
+        ticks = iter(clock or [0.0] * 200)
+        return card_mod.Cards(approver=lambda *a, **k: {"allowed": approve},
+                              kanban=kanban, clock=lambda: next(ticks),
+                              sleep=lambda _s: None)
+
+    def test_a_card_carries_the_brief_the_workdir_and_a_token(self, tmp_path):
+        calls, cards = [], None
+        cards = self._cards(calls, [{"id": "t7"}])
+        answer = json.loads(cards.create({"brief": "sprawdź testy",
+                                          "workdir": "/srv/data/projects/placek/trismegistos"}))
+        assert answer["status"] == "queued" and answer["task"] == "t7"
+        [create] = calls
+        assert create[0] == "create" and "--assignee" in create
+        body = create[create.index("--body") + 1]
+        assert "approval-token:" in body and "workdir:" in body
+        # And the token in the body is real: it opens exactly this work, once.
+        from escalate import approval_token
+        token = [line.split(": ", 1)[1] for line in body.splitlines()
+                 if line.startswith("approval-token:")][0]
+        assert approval_token.consume(token, "sprawdź testy",
+                                      "/srv/data/projects/placek/trismegistos")[0] is True
+
+    def test_a_refused_gate_creates_nothing(self):
+        calls = []
+        cards = self._cards(calls, [{"id": "t7"}], approve=False)
+        answer = json.loads(cards.create({"brief": "x",
+                                          "workdir": "/srv/data/projects/placek/trismegistos"}))
+        assert answer["status"] == "refused" and calls == []
+
+    def test_a_workdir_outside_the_roots_is_refused_before_the_gate(self):
+        calls = []
+        answer = json.loads(self._cards(calls, []).create({"brief": "x", "workdir": "/etc"}))
+        assert "error" in answer and calls == []
+
+    def test_waiting_returns_the_summary_and_the_report(self, tmp_path):
+        workspace = tmp_path / "ws"
+        workspace.mkdir()
+        (workspace / "RAPORT.md").write_text("co zrobił", encoding="utf-8")
+        row = {"id": "t7", "status": "done", "assignee": "claude",
+               "workspace_path": str(workspace),
+               "runs": [{"summary": "pierwsze podejście"}, {"summary": "zrobione, testy zielone"}]}
+        answer = json.loads(self._cards([], [row]).wait({"task": "t7"}))
+        assert answer["done"] is True
+        assert answer["summary"] == "zrobione, testy zielone"
+        assert answer["report"].endswith("RAPORT.md")
+
+    def test_a_report_that_was_never_written_is_not_named(self, tmp_path):
+        """A path to a file that is not there sends the model to read nothing and report that
+        the worker wrote nothing."""
+        row = {"id": "t7", "status": "done", "workspace_path": str(tmp_path), "runs": []}
+        answer = json.loads(self._cards([], [row]).wait({"task": "t7"}))
+        assert "report" not in answer
+
+    def test_a_card_still_running_comes_back_marked(self):
+        """The mark is what makes the robot read it out loud when it finally closes — which is
+        what happens if this conversation ends first."""
+        from escalate import card as card_mod
+
+        calls = []
+        running = {"id": "t7", "status": "running", "title": "claude: sprawdź testy"}
+        cards = self._cards(calls, [running, running], clock=[0.0, 0.0, 400.0, 400.0])
+        answer = json.loads(cards.wait({"task": "t7", "timeout_s": 300}))
+        assert answer["done"] is False and answer["task"] == "t7"
+        edit = [c for c in calls if c and c[0] == "edit"]
+        assert edit and edit[0][edit[0].index("--title") + 1].startswith(card_mod.AWAIT_PREFIX)
+
+    def test_a_card_already_marked_is_not_marked_twice(self):
+        from escalate import card as card_mod
+
+        calls = []
+        running = {"id": "t7", "status": "running",
+                   "title": f"{card_mod.AWAIT_PREFIX} claude: sprawdź testy"}
+        cards = self._cards(calls, [running, running], clock=[0.0, 0.0, 400.0, 400.0])
+        cards.wait({"task": "t7", "timeout_s": 300})
+        assert [c for c in calls if c and c[0] == "edit"] == []
+
+    def test_the_wait_is_capped_below_hermes_own_tool_deadline(self):
+        """Hermes abandons any sequential tool call at 420 s and a plugin cannot join the
+        exempt set; past that the model is told the tool failed, which reads as "broken"
+        rather than as "still working"."""
+        from escalate import card as card_mod
+
+        assert card_mod.MAX_WAIT_S < 420
+
+    def test_a_board_that_does_not_know_the_card_says_so(self):
+        answer = json.loads(self._cards([], [None]).wait({"task": "t7"}))
+        assert "error" in answer

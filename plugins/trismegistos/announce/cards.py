@@ -1,13 +1,14 @@
 """The answer to a question the robot asked, spoken when it finally arrives.
 
-`buddy` has no mail, calendar or journal tools any more. It asks for them with a card on the
-`personal` board, and a card is answered by a worker in another profile, minutes later, in a
-session that has no speaker attached to it. Without this watcher the answer would sit on a
-board nobody at that desk can see — which is the whole reason those plugins used to be loaded
-into the robot's own profile.
+A card outlives the turn that asked for it. `kanban_await` blocks a turn for up to 380 s --
+Hermes abandons any tool call at 420 s -- and a Claude Code run takes as long as it takes, so
+the asking session often stops waiting, and sometimes ends altogether. The answer then sits on
+a board nobody is looking at.
 
-So: every 20 s, in the gateway, read the board; for a card that is done and whose title says
-the robot asked for it, say its answer out loud.
+So: every 20 s, in the gateway, read the board; for a card that is done and that `kanban_await`
+MARKED as abandoned, say its summary out loud. A card waited through to the end is not
+announced -- the conversation already reported it, and saying it twice is the chatter this
+plugin exists to avoid.
 
 Three decisions worth keeping:
 
@@ -15,15 +16,16 @@ Three decisions worth keeping:
   Hermes maintains; `<root>/kanban/boards/personal/kanban.db` is a schema that can change
   under a plugin with no warning at all. Two subprocesses per finished card, at a 20-second
   tick, against a board that holds a handful of rows.
-* **The title says who asked.** `kanban_create` has no field for the creator, and `tenant`
-  means something else (multi-project isolation, and the dispatcher reads it). A `buddy:`
-  prefix is visible to a human on the board and binds nothing.
+* **The title carries the mark.** A card has no field for "nobody is waiting on this", and
+  `tenant` means something else (multi-project isolation, which the dispatcher reads). A
+  title prefix is visible to a person scanning the board, needs no schema, and is what
+  `kanban_await` already writes when it gives up.
 * **A claim file per card**, exactly as `runs.py` does it: the plugin loads in every process
   that uses this profile, and the same answer spoken twice is worse than late.
 
-What is NOT announced: a card somebody wrote by hand, a card still running, and a card whose
-worker left no words. The last one is deliberate -- "zrobione" with nothing to report is a
-sentence that makes somebody walk to a screen for nothing.
+What is NOT announced: a card the asking turn waited out, a card still running, and a card
+whose worker left no words. The last one is deliberate -- "zrobione" with nothing to report is
+a sentence that makes somebody walk to a screen for nothing.
 """
 from __future__ import annotations
 

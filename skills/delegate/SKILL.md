@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: "Hand work past a surgical edit to a delegate_task child, verify it yourself, escalate a failed check to Claude Code, or hand work to it when the user asks."
+description: "Hand work past a surgical edit to heavy or Claude Code as a kanban card, wait for it, verify what comes back; escalate a failed check through the judged door."
 metadata:
   hermes:
     tags: [procedure]
@@ -8,106 +8,116 @@ metadata:
 
 # Delegate
 
-You keep the plan and the gates; someone else types the code. Three receivers, and they
-are not interchangeable:
+You keep the plan and the gates; someone else types the code. **Everything you hand over is
+a card**, and there are exactly two receivers:
 
-| receiver | what it is | what it costs |
+| receiver | what it is | when |
 |---|---|---|
-| `delegate_task` child | **Claude through the API** (`delegation` in `config.yaml`), clean context, a handful at a time | tokens, metered |
-| `escalate` | Claude Code on the Max subscription, headless, in the ticket's checkout | the user's quota, and the user's say-so |
-| `claude_task` | the same Claude Code, through the door the **user** opens: a brief, not a failed check, in the background, polled with `claude_status` | their quota, and their own ask |
+| `heavy` | Hermes on `claude-sonnet-5`, through the Anthropic API | thinking over text: a design, a review, a long piece of reasoning where tools are not the point |
+| `claude` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | work in a repository: it reads the tree, edits, runs the checks, commits |
 
-The child goes first, and it is a stronger model than you — so the brief carries the work,
-not the reasoning: say what must be true afterwards and let it find the way. Escalation
-is for the run that needs Claude Code's own harness (its tools, its subagents, its hours),
-and it is not yours to spend.
+Both are Claude; the difference is tools and money. `claude` works in the repo and costs
+subscription hours. `heavy` costs metered tokens and cannot touch a file. When the task is
+"make this pass", it is `claude`. When it is "tell me which of these three designs survives
+contact", it is `heavy`.
 
-A child that hit a usage limit resolves back to you and can look like a failure
-([`RULES.md`](RULES.md)). Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate
-it. Spawning a child to fix a typo is as much a failure as grinding a task that does not
-fit and producing a half-change.
+`delegate_task` is **off** in this profile (`agent.disabled_toolsets`), and there is no child
+to spawn. Where older notes in this tree mention a child, read "a card".
 
-## 1. The artefact is a ticket
+Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate it.
+Spawning a card for a typo is as much a failure as grinding a task that does not fit and
+producing a half-change.
 
-One `docs/issues/` ticket per child, written to `/tickets`' standard. The child has no user to ask and none of
-this conversation, so the ticket carries everything: what to build, the exact acceptance
-command, what is out of scope. Hand it the ticket's path and the one instruction to leave its work uncommitted.
+## 1. The artefact is a brief
 
-If the work has no ticket yet and is small enough not to need one, a standalone brief in
-the same shape works:
+A card body is read cold, by a session that has none of this conversation. Same standard as a
+ticket, and for work that already has a `docs/issues/` ticket, name it rather than inline it:
 
 ```
 Goal: <one sentence, the behaviour that must exist afterwards>
 Where: <files / module / seam; what to read first>
 Acceptance: <the exact command that must pass, e.g. `pytest tests/test_x.py -q`>
-Constraints: touch nothing outside <paths>; no refactors; no new dependencies unless named here; leave the work uncommitted.
+Constraints: touch nothing outside <paths>; no refactors; no new dependencies unless named here.
 Context: <only what the receiver cannot find by reading the code>
 ```
 
-A brief handed over right now may name paths; a ticket that may sit for weeks may not.
-Same information, different shelf life.
-
 **No acceptance command means it is not ready to delegate.** Write the failing test first
-(`/tdd`), then delegate making it pass.
+(`/tdd`), then hand over making it pass.
 
-## 2. Run it
+**Nothing of Paweł's own data goes in a brief.** `heavy` and `claude` are the only things here
+that are not local. A brief names a file and a question; it never carries a quoted mail, an
+agenda or a day from the journal. If the work genuinely needs that content, the work is yours.
 
-`delegate_task(tasks=[{"goal": <the ticket path, or the brief>}])`. One child at a time:
-it holds the slot while you wait, and it sees only what you gave it.
+## 2. Hand it over
 
-## 3. Verify — every attempt, without exception
+For work in a repository:
 
-1. Run the acceptance command yourself. Read the output. The child's "done" is a claim;
-   `/verify` applies in full.
-2. Read `git status` and `git diff --stat`. Children never commit, so their whole change
-   is in the working tree. Changes outside the ticket's scope are a failure **even when
-   the acceptance command passes**.
-3. When the check passes, make the commits yourself: atomic, staged by name, in the shape
-   `branching` sets (a ticket's code first, then its `docs:` commit).
-4. A run that hit its iteration cap can report `completed` while leaving the ticket
-   half-done. Reconcile the ticket's acceptance checklist item by item against the
-   tree — not just the work that is present — verify what the child did, then finish
-   the remainder inline. There is no check output, so escalation stays off the table.
-5. Record the attempt's outcome (receiver, call count, verdict, what you had to
-   finish). If the outcome-recording mechanism is unavailable in this environment,
-   write that line into the work's log entry — an unrecorded attempt is itself a
-   finding.
+```
+claude_card(brief=<the brief>, workdir=<the checkout>)
+```
 
-## 4. On a failed check
+It asks the user first — that approval is carried to the run as a one-time token, so you
+cannot give it yourself and a card you write by hand with `kanban_create` will be refused by
+the worker. The call returns a card id.
 
-1. **Park it rather than building on it:** `git stash push -m "delegate <ticket>"`.
-   Nothing is lost, `escalate` does not look at the tree, and Claude Code starts from the
-   same clean base you gave the child.
+For thinking over text, `kanban_create(assignee="heavy", title=…, body=<the brief>)` on the
+`default` board. Those two assignees are the only ones the board has.
+
+## 3. Wait for it, and say that you are waiting
+
+```
+kanban_await(task=<id>)               # blocks up to 300 s, 380 s maximum
+```
+
+Hermes abandons any tool call at 420 s, so a long run comes back `done: false` with the same
+id. That is not a failure: tell the user it is still going and call again. Two things follow:
+
+- **Say it out loud before you block.** A silent turn that lasts five minutes reads as a hang.
+- **A card you stop waiting for is marked**, and the robot reads its summary out loud when it
+  closes. So abandoning a wait is a choice with a consequence, not a loss.
+
+The answer comes back in one of two shapes:
+
+- **In the card** — `summary` is one or two sentences. This is what mail-sized results use,
+  and what the robot reads aloud.
+- **In a file** — `report` names `RAPORT.md` in the card's workspace when the receiver wrote
+  one. Read it before you summarise it; a report you have not opened is not evidence.
+
+## 4. Verify — every card, without exception
+
+1. Run the acceptance command yourself. Read the output. The receiver's "done" is a claim;
+   `/verify` applies in full, and a stronger model's claim is still a claim.
+2. Read `git status` and `git diff --stat` in the checkout. Changes outside the brief's scope
+   are a failure **even when the acceptance command passes**.
+3. `claude` commits its own work; `heavy` touches nothing. Reconcile what the summary says
+   against what the tree shows, item by item, and finish the remainder inline.
+4. Record the attempt's outcome (receiver, verdict, what you had to finish). An unrecorded
+   attempt is itself a finding.
+
+## 5. On a failed check
+
+1. **Park it rather than building on it:** `git stash push -m "card <id>"`.
 2. Decide between three moves, and say which one you took:
    - retry with a tighter brief or a smaller slice;
    - do the work inline;
    - **propose escalating** (below). Proposing is free; the run is not.
 
-A failed check is the only thing that makes escalation available, and that is deliberate:
-judging a failure you watched happen is a far easier question than predicting one from a
-brief. Do not loop, and do not hand-patch a result into passing.
+Do not loop, and do not hand-patch a result into passing.
 
-## 4b. On an interrupted child
+## 6. The judged door
 
-`status=interrupted` is a stall, not a failed check: there is no check output, so
-escalation is off the table. A cap-hit run that still reports `completed` is the
-same shape in a different costume — verification step 4. What to verify and how
-to tighten the brief: [`INTERRUPTED.md`](INTERRUPTED.md).
+`escalate` is the other way to Claude Code and it answers a different question: *is this
+beyond the local model?* It takes a ticket whose check actually failed, asks Laya how far past
+a local attempt the work is, and puts the number to the **user**. It carries the outcome ledger
+and the limit lockout, and it shares the run-lock with the cards — two Claude runs never start
+at once. A failed check is what makes it available, deliberately: judging a failure you watched
+is a far easier question than predicting one from a brief.
 
-## 4c. When the user hands it over themselves
+The call, the three outcomes and the move each one calls for: [`ESCALATION.md`](ESCALATION.md).
 
-`claude_task(brief, workdir)` is the door you do not have to earn with a failed check — for
-the turn where the **user** says *give this to Claude Code*, not for one you reached alone.
-It is backgrounded: you get an id, the call returns, `claude_status` reports and collects
-it, and §3 applies in full to what comes back. [`HANDOFF.md`](HANDOFF.md) carries the
-brief's shape, how to get `workdir` right, the refusals and `claude_stop`.
-
-## 5. Proposing an escalation
-
-Proposing is free; the run is not. The call takes the ticket, the workdir, the trimmed
-failure output and one line on the attempt, then asks Laya and puts the decision to the
-**user** through the approval gate — you cannot approve it on their behalf. The call, the
-three outcomes and the move each one calls for: [`ESCALATION.md`](ESCALATION.md).
+`claude_task(brief, workdir)` is the same run without a card — the bare handle, for when
+nobody is going to wait and a row on the board would be noise. Prefer `claude_card` when you
+want to continue the conversation with the result: [`HANDOFF.md`](HANDOFF.md).
 
 ## Rules
 

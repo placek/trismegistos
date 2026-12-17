@@ -48,6 +48,35 @@ checked from the checkout are marked `TODO(verify)`.
 - Local models drift: re-read the task before declaring it done; reconcile
   the claim against the actual diff.
 
+## Delegation, and what the two entrypoints cost
+
+- **Compaction runs on the GPU slot now.** It went to OpenRouter precisely so side
+  jobs would not compete with the turn; the orchestrator reads mail, the calendar
+  and the journal since 2026-12-17, so it cannot. A long session pauses while it
+  compacts — rarely, and at the moment you are already waiting.
+- **Titling is off in the default profile**, so the conversation list carries the
+  instant derived title (its first line) and nothing better.
+- **Waiting on a card is polling dressed as waiting.** `kanban_await` caps at
+  380 s because Hermes abandons any tool call at 420 s, so a forty-minute Claude
+  run is about seven calls, each a model turn that does nothing but ask. A card
+  you stop waiting for is marked and read out loud when it closes.
+- **Nothing enforces who may be assigned what.** Two receivers, prose in
+  `delegate` and in the worker's SOUL. `kanban.dispatch_profiles` is deliberately
+  unset: it is fail-closed, and a profile added later and forgotten there would
+  have cards that never run with nothing in any log to say why.
+- **An approval token is state.** It is bound to the brief and the workdir, works
+  once, and expires in six hours — but an abandoned card leaves one on disk until
+  it does, and `claude_card` sweeps only when it mints the next one.
+- **Buddy pays prefill for five tool schemas.** On a profile whose whole
+  configuration is built around not carrying tools (measured there: schemas were
+  73% of the prompt). To be measured after a week of use; if a voice turn gets
+  noticeably slower, `mail_show` is the first candidate to drop.
+- **The robot can read a mail out loud in a room with other people in it.**
+  `mail_show` returns bodies. The knob is `mail.yaml` in buddy's home if that ever
+  needs to be `mail_search` only.
+- **Batch extraction has no profile of its own.** "Read two hundred mails and pull
+  the invoices" runs in the orchestrator's own session now, against its context.
+
 ## The journal, and the key that reaches it
 
 - The `diurnus` profile is the only one with the journal's tools, and the journal's

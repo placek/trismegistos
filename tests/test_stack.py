@@ -858,23 +858,34 @@ def _profile_config(profile_id: str) -> dict:
     return yaml.safe_load((ROOT / "profiles" / profile_id / "config.yaml").read_text())
 
 
-def test_the_private_namespace_is_not_linked_into_the_default_profile():
-    """The whole confidentiality restriction is this one exclusion.
+def test_the_private_namespace_reaches_the_orchestrator_and_the_robot():
+    """The exclusion that WAS the whole confidentiality restriction, and is now its opposite.
 
-    Plugin discovery scans `<home>/plugins` (plugins_discovery.py), so a namespace in
-    PLUGIN_NS is a namespace every session can see. `private` holds the mail and calendar
-    plugins and must reach exactly one named profile each. A wildcard over plugins/*/
-    would pick it up silently, and the failure would be invisible: the tools would simply
-    be there.
+    Plugin discovery scans `<home>/plugins`, so a namespace in PLUGIN_NS is one every session
+    in that home can see. `private` was kept out of it for as long as the rule was "mail and
+    the calendar must not be discoverable from a profile that talks to a remote model". On
+    2026-12-17 that rule retired: a lookup through a card cost a dispatcher tick and a cold
+    session, and the fear it was answering turned out to be about WRITING, not reading. The
+    orchestrator carries all three plugins now, and what replaced the exclusion is narrower --
+    `read_only` for the one plugin that can write, and local `auxiliary` in the profile that
+    reads this data (both asserted elsewhere in this file).
+
+    `PRIVATE_NS` stays as a name: `make profiles` still links `private/*` per named profile,
+    which is how the robot gets its read-only set and nothing else.
     """
-    assert "private" in _make_var("PRIVATE_NS")
-    assert "private" not in _make_var("PLUGIN_NS")
-    # The filter has to be applied, not merely declared.
-    assert "filter-out $(PRIVATE_NS)" in MAKEFILE
-    assert (ROOT / "plugins" / "private").is_dir(), "the namespace this excludes must exist"
+    assert "private" in _make_var("PRIVATE_NS"), "the namespace name is still needed per profile"
+    # PLUGIN_NS is computed, so what is asserted is the SHAPE of the expression: a plain
+    # wildcard over plugins/*/ with nothing filtered out of it. `_make_var` reads the Makefile
+    # as text and cannot expand `$(patsubst …)`.
+    expression = " ".join(_make_var("PLUGIN_NS"))
+    assert "wildcard" in expression and "plugins/*/" in expression
+    assert "filter-out" not in expression, (
+        "plugins/private is excluded from the default home again: mail_search, "
+        "calendar_agenda and diurnus_* would reach no ordinary session")
+    assert (ROOT / "plugins" / "private").is_dir()
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["buddy", "claude"])
 def test_a_local_only_profile_cannot_spawn_a_child(profile_id):
     """A child inherits the parent's toolsets, and DELEGATE_BLOCKED_TOOLS in
     agent/subagents/toolsets.py is a hardcoded frozenset rather than a config key -- so
@@ -883,7 +894,7 @@ def test_a_local_only_profile_cannot_spawn_a_child(profile_id):
     assert "delegation" in (_profile_config(profile_id)["agent"]["disabled_toolsets"] or [])
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["buddy", "claude"])
 def test_a_local_only_profile_runs_every_auxiliary_task_on_the_main_model(profile_id):
     """The two leaks a tool restriction cannot reach. `compression` ships the whole
     conversation and `title_generation` a few hundred tokens of it, both unprompted. In
@@ -896,7 +907,7 @@ def test_a_local_only_profile_runs_every_auxiliary_task_on_the_main_model(profil
         assert not auxiliary[task]["model"], f"{profile_id}: {task} must not pin a model"
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["buddy", "claude"])
 def test_a_local_only_profile_names_exactly_its_own_plugin(profile_id):
     """mail gets private/mail and calendar gets private/agenda -- one each, never both.
     Linking the namespace wholesale would put both manifests in both profiles, which is
@@ -917,13 +928,15 @@ def test_the_local_only_profiles_are_the_ones_whose_wrapper_drops_credentials():
     # And the Makefile must strip them from the profile's own .env as well: the wrapper
     # covers a launch through it, the .env covers every other way in.
     assert "profile-strip-credentials" in MAKEFILE
-    # buddy is local-only too: it hears whatever is said at the desk, and compaction ships
-    # a whole conversation to whatever auxiliary.compression names. It is NOT in
-    # PRIVATE_SKILL_IDS -- it reads no store, and has no `skills` toolset to carry rules
-    # with, because every toolset is prompt weight on a profile whose budget is latency.
-    # diurnus is in both: it keeps a journal of where somebody is every hour of the day.
-    assert set(_make_var("LOCAL_ONLY_IDS")) == {"mail", "calendar", "buddy", "diurnus"}
-    assert set(_make_var("PRIVATE_SKILL_IDS")) == {"mail", "calendar", "diurnus"}
+    # Two named profiles carry no remote credential: the robot (it hears whatever is said at
+    # the desk) and the claude worker (the subscription pays for its runs, and an API key in
+    # its env would quietly meter them instead). Neither carries skills: buddy has no `skills`
+    # toolset to surface them with, and the worker reads one card.
+    assert set(_make_var("LOCAL_ONLY_IDS")) == {"buddy", "claude"}
+    # And the hand-picked skill set is gone with the profiles that carried it: the orchestrator
+    # reads the operator's data now and carries the whole skills/ tree, so there is no subset
+    # to curate and no `profile-skills` target to curate it with.
+    assert "PRIVATE_SKILL_IDS" not in MAKEFILE and "profile-skills" not in MAKEFILE
 
 
 def test_every_declared_profile_has_a_config_in_this_repo():
@@ -968,7 +981,7 @@ def test_the_local_profiles_talk_to_the_low_effort_shim_not_the_judge():
     assert low_port, "EFFORT_LOW_PORT is not set in the Makefile"
     expected = f"http://127.0.0.1:{low_port.group(1)}/v1"
     judge_port = effort_port()
-    for profile_id in ("mail", "calendar", "diurnus"):
+    for profile_id in ("claude",):
         config = _profile_config(profile_id)
         assert config["model"]["base_url"] == expected, profile_id
         assert str(judge_port) not in config["model"]["base_url"], \
@@ -1021,11 +1034,13 @@ def test_the_private_extract_root_is_mounted_into_the_local_profiles_only():
     def mounts(config):
         return " ".join((config.get("terminal") or {}).get("docker_volumes") or [])
 
-    for profile_id in ("mail", "calendar", "diurnus"):
-        assert f"/{leaf}:" in mounts(_profile_config(profile_id)), profile_id
-    # The profiles that must not reach it: heavy, and the orchestrator.
+    # INVERTED on 2026-12-17, and the inversion is the whole point. The extract root existed
+    # so mail and calendar extracts were readable by the local profiles and not by heavy. Those
+    # profiles are gone and the orchestrator reads that data itself now, so it is the one that
+    # produces extracts -- and it is the one that needs the root.
+    assert f"/{leaf}:" in mounts(yaml.safe_load((ROOT / "profile" / "config.yaml").read_text()))
+    # The profile that must still not reach it, for exactly the original reason: it is Claude.
     assert f"/{leaf}:" not in mounts(_profile_config("heavy"))
-    assert f"/{leaf}:" not in mounts(yaml.safe_load((ROOT / "profile" / "config.yaml").read_text()))
 
 
 def test_the_journal_is_reachable_through_one_profile_and_no_shell():
@@ -1060,17 +1075,17 @@ def test_the_journal_is_reachable_through_one_profile_and_no_shell():
         return [m.split(":")[1] for m in mounts(config) if m.count(":") >= 1]
 
     # Every profile that mounts the tree masks the journal out of it...
-    for profile_id in ("mail", "calendar", "heavy", "buddy"):
+    for profile_id in ("heavy", "buddy", "claude"):
         config = _profile_config(profile_id)
         if any(journal.startswith(t.rstrip("/") + "/") for t in targets(config)):
             assert journal in targets(config), f"{profile_id}: the journal is not masked"
     # ...including the orchestrator, which is the one somebody would reach for by hand.
     default = yaml.safe_load((ROOT / "profile" / "config.yaml").read_text())
     assert journal in targets(default), "the default profile does not mask the journal"
-    # ...and diurnus does not mount it at all, by any path that covers it.
-    diurnus = targets(_profile_config("diurnus"))
-    assert not [t for t in diurnus if journal == t or journal.startswith(t.rstrip("/") + "/")], \
-        f"diurnus mounts the journal: {diurnus}"
+    # ...and that now includes the orchestrator, which carries the journal's TOOLS. The two
+    # halves are one statement: the plugin runs host-side in the gateway and is the only way
+    # in, so no container -- not even the one whose session may write -- sees the files.
+    assert journal in targets(default), "the orchestrator does not mask the journal"
 
 
 def test_the_journal_profile_reaches_git_through_the_gateways_agent_socket():
@@ -1091,61 +1106,52 @@ def test_the_journal_profile_reaches_git_through_the_gateways_agent_socket():
     assert "SSH_AUTH_SOCK" in limits, "the key's reach is not recorded as a known limit"
 
 
-def test_the_journal_profile_carries_a_narrower_skill_set():
-    """`scratch` describes a workspace under $(PROJECTS)/.scratch, and this profile mounts no
-    part of the projects tree -- so the skill would name a path its container cannot reach.
-    A narrower set is the point; it must still be a subset of the shared one and must still
-    carry the handling rule."""
-    shared = set(_make_var("PRIVATE_SKILLS"))
-    narrow = set(_make_var("PROFILE_SKILLS_diurnus"))
-    assert narrow < shared, f"{narrow} is not a narrower set than {shared}"
-    assert "private-data" in narrow, "the profile reads a store and must carry the rule"
-    assert "scratch" not in narrow, "scratch names a path this profile cannot reach"
-    # And the override has to be wired into the target, or it is a variable nothing reads.
-    assert "PROFILE_SKILLS=" in MAKEFILE and "PROFILE_SKILLS_diurnus" in MAKEFILE
+def test_the_handling_rule_reaches_the_profile_that_reads_the_data():
+    """`private-data` used to be hand-picked into three profiles that no longer exist.
+
+    The profile that reads mail, the calendar and the journal is now the orchestrator, and it
+    carries the WHOLE skills tree -- so the rule arrives by default and the hand-picking
+    machinery went away with the profiles. What has to be true instead is that the skill still
+    exists and that the system prompt points at it: a rule nobody is told to read is a rule
+    nobody reads.
+    """
+    assert (ROOT / "skills" / "private-data" / "SKILL.md").is_file()
+    soul = (ROOT / "profile" / "SOUL.md").read_text()
+    assert "private-data" in soul, "the orchestrator is not told where the handling rule is"
+    # And the one path that still leaves the machine is named there, because it is the only
+    # one left: a card for heavy or claude.
+    assert "heavy" in soul or "claude" in soul
 
 
-def test_the_local_profiles_carry_only_the_skills_their_data_needs():
-    skills = _make_var("PRIVATE_SKILLS")
-    assert "private-data" in skills, "the skill written for this posture is not in the set"
-    for name in skills:
-        assert (ROOT / "skills" / name / "SKILL.md").is_file(), name
-    # Small on purpose: a profile reading the operator's mail should not be carrying
-    # instructions about shipping branches. If this grows, say why in the commit.
-    assert len(skills) <= 5, f"the private skill set has grown to {skills}"
-
-
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
-def test_a_local_only_profile_states_its_purpose_in_the_system_prompt(profile_id):
+def test_the_orchestrator_states_how_it_handles_the_operators_data():
     """SOUL.md, not `agent.coding_instructions`, and the distinction is load-bearing.
 
     Operator instructions are emitted by RuntimeMode.system_prompt_parts, which opens with
-    `if not self.is_coding: return [], [], []` -- so with `coding_context: auto` and a
-    dispatched worker (not an interactive coding session) they would silently not appear at
-    all. SOUL.md is identity slot #1 and loads unconditionally from the profile's own home.
+    `if not self.is_coding: return [], [], []` -- so under any non-coding posture they would
+    silently not appear. SOUL.md is identity slot #1 and loads unconditionally.
+
+    This rule used to be parametrised over three profiles that existed to read mail, the
+    calendar and the journal. They are gone; the orchestrator reads that data itself, so it
+    is the one that has to carry the rules -- including the one that changed with them: the
+    content stays on this machine, and the only way out is a card for heavy or claude.
     """
-    soul = ROOT / "profiles" / profile_id / "SOUL.md"
-    assert soul.is_file(), f"{profile_id} has no system prompt"
-    text = soul.read_text()
-    # It has to say what the profile is FOR, that it cannot write, and where the rule lives.
-    assert "private-data" in text, "the system prompt does not point at the handling rule"
-    assert "read" in text.lower()
-    # And it must name the trap that is invisible from inside: default looks local and is
-    # not, because its compaction runs on OpenRouter.
-    assert "OpenRouter" in text, "the system prompt does not warn that `default` leaks"
+    soul = (ROOT / "profile" / "SOUL.md").read_text()
+    assert "private-data" in soul, "the system prompt does not point at the handling rule"
+    for tool in ("mail_search", "diurnus_note"):
+        assert tool in soul, f"the system prompt does not mention {tool}"
 
 
-def test_the_local_profiles_carry_their_purpose_where_it_is_always_read():
-    """The negative half of the rule above: these profiles must NOT rely on
+def test_the_named_profiles_carry_their_purpose_where_it_is_always_read():
+    """The negative half of the rule above: a profile must NOT rely on
     `agent.coding_instructions`, which is posture-gated and would vanish for a worker."""
-    for profile_id in ("mail", "calendar", "diurnus"):
+    for profile_id in ("buddy", "claude"):
         agent_cfg = _profile_config(profile_id).get("agent") or {}
         assert not agent_cfg.get("coding_instructions"), (
             f"{profile_id} puts standing rules in coding_instructions, which "
             "system_prompt_parts drops whenever the coding posture is inactive")
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["heavy", "buddy", "claude"])
 def test_a_named_profile_names_the_toolsets_its_session_gets(profile_id):
     """Learned from the mail profile coming up with no mail tools at all.
 
@@ -1165,9 +1171,14 @@ def test_a_named_profile_names_the_toolsets_its_session_gets(profile_id):
     assert "coding" in cli, (
         f"{profile_id}: platform_toolsets.cli does not name `coding`, so a session falls "
         "back to hermes-cli and the profile's own tools disappear")
-    # A dispatched worker that cannot call kanban_comment/kanban_complete cannot report,
-    # and the card hangs in progress until the heartbeat gives up on it.
-    assert "kanban" in cli, f"{profile_id}: no kanban toolset, so a worker cannot report"
+    # A dispatched worker that cannot call kanban_comment/kanban_complete cannot report, and
+    # the card hangs in progress until the heartbeat gives up on it. Only a card RECEIVER
+    # needs it: buddy holds its capabilities and answers from them, so a `kanban` toolset
+    # there is prefill for tools it cannot use -- which this rule demanded for exactly one day.
+    if profile_id in ("heavy", "claude"):
+        assert "kanban" in cli, f"{profile_id}: no kanban toolset, so it cannot report"
+    else:
+        assert "kanban" not in cli, f"{profile_id}: carries kanban and receives no cards"
     # And the fallback must not be relied on through the posture instead: `auto` is chosen
     # deliberately, so the posture cannot be what supplies the toolset.
     assert (config.get("agent") or {}).get("coding_context") == "auto", (
@@ -1182,7 +1193,7 @@ def test_a_named_profile_names_the_toolsets_its_session_gets(profile_id):
 EGRESS_TOOLSETS = ("browser", "web", "connections", "code_execution", "vision")
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["buddy", "claude"])
 def test_a_local_only_profile_has_no_way_to_carry_the_data_out_itself(profile_id):
     """Having no remote credential keeps a remote MODEL out; this keeps the AGENT from
     taking the data somewhere. They are different holes and the second one was real: the
@@ -1197,7 +1208,7 @@ def test_a_local_only_profile_has_no_way_to_carry_the_data_out_itself(profile_id
     assert missing == [], f"{profile_id}: {missing} not disabled, so the agent can reach out"
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["buddy", "claude"])
 def test_a_local_only_profile_runs_an_air_gapped_container(profile_id):
     """`curl` from terminal() is an egress path that no credential check and no disabled
     toolset would catch. It costs nothing to close: the plugins run HOST-side, so notmuch
@@ -1211,28 +1222,13 @@ def test_a_local_only_profile_runs_an_air_gapped_container(profile_id):
     assert "--network=host" not in " ".join(terminal.get("docker_extra_args") or [])
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
-def test_a_local_only_profile_is_told_no_web_route_exists(profile_id):
-    """The failure was a model reaching for a Google login page, and half of that fix is
-    the tools being gone. The other half is saying so: a profile that finds its one tool
-    erroring should report the error, not invent a route around it."""
-    soul = (ROOT / "profiles" / profile_id / "SOUL.md").read_text()
-    assert "no browser" in soul, f"{profile_id}: the system prompt does not rule out a browser"
-
-
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "diurnus"])
-def test_a_local_only_profile_can_recognise_its_own_staleness(profile_id):
-    """A session's tool list is fixed when the session starts and no config edit retrofits
-    an open conversation -- so a profile can find its one tool missing and have no way to
-    know why. It cost a turn once: the calendar profile spent it trying to authorise a
-    Google account that does not exist here, because the tools it had were a browser and a
-    connections manager from before the egress fix."""
-    # Whitespace-normalised: this prose is hard-wrapped like the rest of the repo's, so a
-    # contiguous-substring check fails on a sentence that merely crossed a line.
-    soul = " ".join((ROOT / "profiles" / profile_id / "SOUL.md").read_text().split())
-    assert "older than a configuration change" in soul, (
-        f"{profile_id}: nothing tells the profile how to recognise a stale session")
-    assert "new session" in soul
+def test_the_claude_worker_is_told_what_it_is_not():
+    """The worker's SOUL has to rule out the two things a model in its position invents: doing
+    the work itself, and starting a run whose approval it cannot find. Its toolsets make both
+    impossible, and saying so is what stops a turn being spent discovering that."""
+    soul = (ROOT / "profiles" / "claude" / "SOUL.md").read_text()
+    assert "You do not do the work" in soul
+    assert "token" in soul, "nothing tells the worker that a card without one is unauthorised"
 
 
 def test_buddy_talks_to_the_no_think_shim_and_carries_almost_no_tools():
@@ -1260,19 +1256,20 @@ def test_buddy_talks_to_the_no_think_shim_and_carries_almost_no_tools():
     toolsets = config["platform_toolsets"]
     assert set(toolsets) == {"cli", "local", "buddy"}
     for surface, names in toolsets.items():
-        assert len(names) <= 4, f"buddy/{surface} grew to {names}; say what it bought in prefill"
-        # `kanban` IS required, which this rule used to forbid. The ban was right while the
-        # profile held mail, agenda and diurnus itself; with those gone, a card is the ONLY
-        # way it can reach any of them, and a robot that cannot ask answers "nie wiem"
-        # forever. It is the fourth toolset and the cap above is what keeps it the last.
-        assert "kanban" in names, surface
+        assert len(names) <= 3, f"buddy/{surface} grew to {names}; say what it bought in prefill"
+        # No `kanban`, and this rule has now been written three ways in one day: forbidden
+        # (the profile held its capabilities), required (they were taken away and it had to
+        # ask by card), forbidden again (they came back read-only, so there is nothing left
+        # to ask for). The last shape is the cheapest: a card fewer between a question and
+        # its answer, and one toolset fewer of prefill on a profile whose budget is latency.
+        assert "kanban" not in names, surface
         # `coding` IS required too, which this rule also used to forbid. It is the toolset
         # the stackchan body tools register into, so without it the profile has a robot and
         # no way to move it -- the exact failure the mail profile shipped with.
         assert "coding" in names, surface
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["heavy", "buddy", "claude"])
 def test_a_named_profile_cannot_be_detached_by_hermes_seeding_its_plugins(profile_id):
     """Hermes installs every catalog entry marked `default: true` into a fresh home and
     records the set in config.yaml -- and that write replaces a symlink into this repo with
@@ -1289,29 +1286,26 @@ def test_a_named_profile_cannot_be_detached_by_hermes_seeding_its_plugins(profil
         f"{profile_id}: Hermes may seed its plugin selection and detach config.yaml")
 
 
-def test_buddy_asks_for_capabilities_rather_than_holding_them():
-    """The reversal of the fourth amendment, and the reason it is affordable now.
+def test_buddy_holds_its_capabilities_and_cannot_write_with_them():
+    """What the robot may touch, and the one thing it may not.
 
-    buddy used to carry private/mail, private/agenda and private/diurnus itself, because
-    there is no synchronous cross-profile call in Hermes: `delegate_task` cannot target
-    another profile (`_derive_owner_profile_home` derives a child's home from the PARENT's
-    session) and a card costs a 60s dispatcher tick plus a cold worker -- no mechanism for a
-    turn that answers in two seconds.
+    It carries mail, the calendar and the journal itself -- no card, no dispatcher tick, no
+    cold worker between a spoken question and its answer. Two of those three cannot write
+    anything at all: the subcommand is a literal in each plugin and no path reaches
+    `notmuch tag` or `gcalcli add`. The third can, so `make profiles` writes `read_only: true`
+    into this profile's own diurnus.yaml and the plugin then registers its readers only.
 
-    What changed is that the robot speaks OUTSIDE a turn now (`POST /announce`), so an answer
-    arriving a minute later has somewhere to go. A live microphone with a real shell is the
-    last place the mail store should be readable from, so it asks: a card on `personal`, and
-    the announce plugin reads the finished card out loud.
+    That switch is the whole safety argument for giving a no-think profile these tools, so it
+    is asserted here (the Makefile writes it) and in `make check` (the session does not have
+    the writer).
     """
     enabled = _profile_config("buddy")["plugins"]["enabled"]
     assert set(enabled) == set(_make_var("PROFILE_PLUGIN_buddy")), (
         "the profile's plugins.enabled and the Makefile's link list disagree")
-    # The robot's body, and nothing else: a platform, which registers the three body tools.
-    assert enabled == ["private/stackchan"]
-    # The toolset that makes asking possible. Without it the profile cannot reach mail, the
-    # calendar or the journal at all, and would answer "nie wiem" to all three forever.
-    for surface in ("cli", "local", "buddy"):
-        assert "kanban" in _profile_config("buddy")["platform_toolsets"][surface], surface
+    assert set(enabled) == {"private/agenda", "private/diurnus", "private/mail",
+                            "private/stackchan"}
+    # The switch, written where the links are made. Without it the robot gets diurnus_note.
+    assert "read_only: true" in MAKEFILE and "diurnus.yaml" in MAKEFILE
 
 
 def test_the_stackchan_plugin_is_a_platform_that_speaks_deterministically():
@@ -1338,7 +1332,7 @@ def test_the_stackchan_plugin_is_a_platform_that_speaks_deterministically():
     assert "self.cache_audio_from_bytes" not in code
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["heavy", "buddy", "claude"])
 def test_a_named_profile_declares_the_desktop_surface_too(profile_id):
     """`local` is the desktop and the TUI, and it is NOT `cli`.
 
@@ -1357,7 +1351,7 @@ def test_a_named_profile_declares_the_desktop_surface_too(profile_id):
     assert toolsets["local"] == toolsets["cli"], f"{profile_id}: the two surfaces disagree"
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["heavy", "buddy", "claude"])
 def test_every_profile_listens_in_polish_on_the_same_model(profile_id):
     """Hermes' own default is `en`, and a profile with no `stt:` block of its own silently
     gets it. mail, calendar and heavy shipped that way: three of five profiles listening in
@@ -1408,7 +1402,7 @@ def test_the_robot_platform_is_started_and_not_merely_registered():
         "the buddy platform is registered but never started: no listener for the robot")
 
 
-@pytest.mark.parametrize("profile_id", ["mail", "calendar", "heavy", "buddy", "diurnus"])
+@pytest.mark.parametrize("profile_id", ["heavy", "buddy", "claude"])
 def test_every_profile_speaks_with_the_same_local_voice(profile_id):
     """Two defaults closed in one rule.
 
@@ -1468,7 +1462,9 @@ def test_reloading_hermes_installs_every_profile():
     assert re.search(r"^reload-hermes: .*\bprofiles\b", MAKEFILE, re.M), \
         "make reload-hermes does not install the named profiles"
     recipe = MAKEFILE[MAKEFILE.index("\nprofiles: "):]
-    recipe = recipe[:recipe.index("\nprofile-skills:")]
+    # Up to the next target, whatever it is: `profile-skills` used to follow `profiles` and
+    # was deleted with the hand-picked skill sets, so the slice cannot be keyed to its name.
+    recipe = recipe[:recipe.index("\n\n", recipe.index("\n\t"))]
     assert "continue;" in recipe and "exit 1" not in recipe.split("is not created yet")[0][-200:], \
         "a missing profile must be skipped, not fatal -- reset depends on this target"
 

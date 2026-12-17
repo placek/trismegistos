@@ -1,6 +1,7 @@
 """Plugin `diurnus` — the journal Paweł actually keeps, read out of its own repository.
 
 - `config.py`  — where the checkout is, and the Polish,
+- `settings.py`— `diurnus.yaml`, per profile, carrying `read_only`,
 - `journal.py` — the `[x]it` format: reading it, and composing a line that will parse,
 - `git.py`     — pull, commit, push, and the ssh key this host reaches them with,
 - `schemas.py` — what the model is told it can look up and write,
@@ -30,13 +31,18 @@ whole file over one bad line, and that same file feeds the calendar import". Tha
 real and did not go away -- it is answered by `append_to_backlog`, which rolls the file back if
 the write would add a single parse error, rather than by a queue whose drainer no longer exists.
 
-**One profile, and that is the restriction.** `private/diurnus` is linked into
-`profiles/diurnus/` and into no other home, so nothing else can discover these tools -- not the
-robot at the desk, not the orchestrator, and certainly not the profile that talks to Claude.
-The journal's own checkout is also mounted into no container: this package runs host-side in
-the gateway, so `terminal()` and `read_file` cannot reach the files even in the profile that
-owns them. Asking for the journal means calling one of three tools, which is the only shape in
-which "only diurnus has access" is a fact rather than a promise.
+**Two profiles, and the difference between them is the writer.** The orchestrator carries the
+full set; the robot at the desk carries only the readers, because `read_only: true` in its own
+`diurnus.yaml` stops `diurnus_note` from ever being registered there. That switch exists for
+one reason: buddy answers out loud in two seconds, which it can only do with
+`enable_thinking: false`, and a model that does not think has no business committing to a git
+repository. The robot can say what is on today; it cannot write into the day.
+
+The journal's own checkout is mounted into no container at all. This package runs host-side in
+the gateway, so `terminal()` and `read_file` cannot reach the files from any profile, and every
+other container has an empty directory mounted over the path. Asking for the journal means
+calling one of these tools -- which is the only shape in which "the tools are the access" is a
+fact rather than a promise.
 
 The package is `diurnus` and not `journal` or `xit` — nothing in the standard library is called
 that, which is the trap `agenda` was named around after a package called `calendar` once
@@ -47,7 +53,7 @@ from __future__ import annotations
 
 import logging
 
-from . import config, journal, schemas, tools
+from . import config, journal, schemas, settings, tools
 
 logger = logging.getLogger(__name__)
 
@@ -59,9 +65,24 @@ __version__ = "2.0.0"
 TOOLSET = "coding"
 
 
+#: The tools a read-only profile gets. Named rather than derived from "everything that does
+#: not write", because the question a reader of this file asks is "what does the robot have",
+#: and a negative definition answers it only after reading three more files.
+READERS = ("diurnus_today", "diurnus_backlog")
+
+
 def register(ctx) -> None:
-    """Called once at startup: bind the tools."""
+    """Called once at startup: bind the tools.
+
+    Under `read_only` the writer is not registered at all -- not disabled, not guarded inside
+    the handler. A tool that is absent cannot be called by a model that misread its own
+    instructions, which is the difference between a switch and a request.
+    """
+    cfg = settings.load()
+    allowed = READERS if settings.read_only(cfg) else tuple(s["name"] for s in schemas.ALL)
     for schema in schemas.ALL:
+        if schema["name"] not in allowed:
+            continue
         handler = tools.HANDLERS.get(schema["name"])
         if handler is None:  # pragma: no cover - guards a typo in the tables
             logger.warning("diurnus: no handler for %s", schema["name"])
@@ -79,6 +100,9 @@ def register(ctx) -> None:
         logger.warning("diurnus: %d tools registered, but %s is not a git checkout",
                        len(schemas.ALL), config.REPO)
         return
+    if settings.read_only(cfg):
+        logger.info("diurnus: read-only in %s -- %s registered, diurnus_note withheld",
+                    settings.hermes_home(), list(READERS))
     today = journal.today()
     if today is None:
         logger.warning("diurnus: %d tools registered; %s has no day files",
@@ -87,4 +111,4 @@ def register(ctx) -> None:
     day, _ = journal.read_day(today)
     backlog, _ = journal.read_backlog()
     logger.info("diurnus: %d tools registered; today = %s, %d dziś / %d backlog",
-                len(schemas.ALL), today, len(day), len(backlog))
+                len(allowed), today, len(day), len(backlog))

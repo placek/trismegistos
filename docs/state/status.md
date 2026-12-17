@@ -22,11 +22,16 @@ Nothing in flight.
   `claude_status` / `claude_stop`: the user-asked hand-off, backgrounded.
   Built and tested; the live walk-through on alpha is pending.
 - [graft/spec.md](../issues/graft/spec.md) — the graft plugin is implemented.
+- [profiles/spec.md](../issues/profiles/spec.md) — two entrypoints, the three
+  reading profiles retired into plugins they carry directly, `read_only` for the
+  one tool that writes, and the kanban narrowed to `heavy` and the new `claude`.
+  **Supersedes the diurnus work below from the same day**: that profile is gone,
+  its plugin is not.
 - [diurnus/spec.md](../issues/diurnus/spec.md) — the journal has its own profile,
   read straight out of its repository; the snapshot path, its two systemd units
   and its note queue are gone, here and in `placek/buddy` (branch
-  `retire/diurnus`, unmerged). Offline checks pass; the seven live steps need
-  `make profiles` and a gateway restart.
+  `retire/diurnus`, merged). The reader and the writer survive the supersession;
+  the profile does not.
 - [announce/spec.md](../issues/announce/spec.md) — the robot says three things
   without being asked: long work finished, a decision waiting, a Claude Code
   hand-off that stopped. Built and tested offline (including the socket contract);

@@ -1,6 +1,6 @@
 ---
 name: journal
-description: "Notatka do dziennika diurnus: krótka lista zadań zlecona kartą profilowi diurnus."
+description: "Notatka do dziennika diurnus: krótka lista zadań dopisana do BACKLOG-u, po potwierdzeniu treści."
 metadata:
   hermes:
     tags: [procedure]
@@ -9,13 +9,18 @@ metadata:
 # Journal
 
 Zapisanie czegoś w dzienniku Pawła - zwykle kilku zadań, powiedzianych w jednym
-zdaniu. Dziennik to osobne repozytorium w formacie `[x]it`, a dostęp do niego ma
-**wyłącznie profil `diurnus`**: jego trzy narzędzia działają host-side i żaden
-inny profil ich nie widzi ani nie dosięgnie plików. Dlatego ten skill niczego nie
-zapisuje sam - **zleca to kartą**.
+zdaniu. Dziennik to osobne repozytorium w formacie `[x]it`; `diurnus_note`
+dopisuje do jego BACKLOG-u, commituje i pushuje, więc wpis jest w telefonie
+minutę później.
 
 Odpala się na prośbę autora ("zapisz to", "dopisz do zadań", "zanotuj"), nigdy z
 własnej inicjatywy.
+
+Ten skill istnieje, bo zapis do cudzego dziennika ma jedną właściwość, której nie
+ma żaden inny zapis w tym repo: **nie da się go zrecenzować**. Nie ma diffa do
+przeczytania ani testu do odpalenia - jest tylko to, co autor powiedział, i to,
+co zrozumiałeś. Stąd cała procedura niżej sprowadza się do jednego: pokazać
+wpisy, zanim pojadą.
 
 ## Co powstaje
 
@@ -58,50 +63,34 @@ Pokaż listę autorowi dokładnie w tej postaci, w jakiej pojedzie, i poczekaj n
 Przy jednej, oczywistej pozycji powtórzenie jej w zdaniu potwierdzającym
 wystarcza za listę.
 
-## Zlecenie
+## Zapis
 
-Karta na tablicy **`personal`**, przypisana profilowi **`diurnus`**:
-
-```
-kanban_create(
-  board="personal",
-  assignee="diurnus",
-  title="dziennik: <ile> pozycji",        # albo sama treść, gdy jest jedna
-  body=<treść poniżej>,
-)
-```
-
-Treść karty ma jeden kształt, bo po drugiej stronie wystarczy ją przepisać w
-wywołanie `diurnus_note` - nie opisuj zadania prozą:
+Jedno wywołanie na całą listę:
 
 ```
-Dopisz do backlogu dziennika:
-
-kind: task
-category: zakupy        # pomiń tę linię, gdy kategorii nie było
-
-- Kupić baterie do wagi
-- Oddzwonić do przychodni
-
-Zrób to jednym wywołaniem diurnus_note i zamknij kartę tym, co zwróciło
-`spoken_confirmation`.
+diurnus_note(items=["Kupić baterie do wagi", "Oddzwonić do przychodni"],
+             kind="task",          # albo "note", gdy to nie jest rzecz do zrobienia
+             category="zakupy")    # pomiń, gdy kategorii nie było
 ```
 
-Pozycje różnych rodzajów (`task` i `note`) idą **osobnymi kartami**, bo `kind`
-dotyczy całego wywołania.
+Pozycje różnych rodzajów idą **osobnymi wywołaniami**: `kind` dotyczy całej listy.
+
+Narzędzie samo pullu­je przed zapisem, sprawdza, czy wpis parsuje się w formacie
+aplikacji, i wycofuje zapis, gdyby miał popsuć plik - aplikacja odrzuca cały plik
+za jedną złą linię, a ten sam plik karmi import kalendarza. Nie obchodź tego
+`terminal()`-em: dziennik nie jest zamontowany w żadnym kontenerze, a te trzy
+narzędzia to jedyne wejście.
 
 ## Co mówisz autorowi
 
-Oddajesz numer karty i mówisz, co się stanie: wpisy trafią do dziennika, gdy
-dispatcher podejmie kartę - zwykle w ciągu minuty - a wynik wróci komentarzem.
+To, co zwróciło narzędzie, a nie to, czego się spodziewasz. Odpowiedź niesie
+`spoken_confirmation` i trzy osobne stany, bo znaczą trzy różne rzeczy:
+zapisane i wysłane (jest w telefonie), zapisane i niewysłane (jest w repo, nie w
+telefonie), niezacommitowane (nie ma go nigdzie, a następny pull się o to
+wywali). `verify` wiąże tu tak samo jak wszędzie: "zapisane" bez odpowiedzi
+narzędzia to twierdzenie bez dowodu.
 
-**Nie pisz, że zapisane.** Do czasu zamknięcia karty nic nie jest w dzienniku, a
-`verify` wiąże tu tak samo jak wszędzie: "zrobione" wymaga dowodu z tej sesji, a
-dowodem jest dopiero komentarz workera. Jeśli autor chce potwierdzenia od razu,
-powiedz, że możesz sprawdzić kartę za chwilę (`kanban_show`), i zrób to, gdy
-poprosi.
-
-Gdy karty nie udało się założyć - nie ma tablicy `personal`, nie ma narzędzi
-kanbanowych w tej sesji - powiedz to wprost i oddaj listę w odpowiedzi, żeby
-autor mógł ją wkleić sam. Lista ułożona i niezlecona jest nadal warta pokazania;
+Gdy `diurnus_note` nie ma w tej sesji - bo profil czyta dziennik tylko do odczytu
+(tak jest u robota) - powiedz to wprost i oddaj listę w odpowiedzi, żeby autor
+mógł ją zapisać sam. Lista ułożona i niezapisana jest nadal warta pokazania;
 cicha porażka nie jest.

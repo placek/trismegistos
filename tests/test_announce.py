@@ -537,9 +537,9 @@ class TestTheWireBetweenThem:
         assert speak("Gotowe.")["spoken"] is False
 
 
-class TestAnAnswerTheRobotAskedFor:
-    """`cards`. buddy has no mail, calendar or journal tools; it asks by card, and the answer
-    arrives minutes later in a session with no speaker attached to it."""
+class TestAnAnswerNobodyIsWaitingFor:
+    """`cards`. A card outlives the turn that asked for it: `kanban_await` gives up after at
+    most 380 s and marks the card, and the answer then sits on a board nobody is looking at."""
 
     def setup_method(self):
         self.said = []
@@ -552,13 +552,13 @@ class TestAnAnswerTheRobotAskedFor:
         from announce import cards as cards_mod
 
         self.claims = tmp_path / "cards"
-        cfg = {"cards": {"enabled": True, "board": "personal", "title_prefix": "buddy:", **over}}
+        cfg = {"cards": {"enabled": True, "board": "personal", "title_prefix": "await:", **over}}
         return cards_mod.Cards(cfg, self.speak, claims_dir=self.claims,
                                read_board=lambda: board,
                                read_card=lambda card_id: (details or {}).get(card_id, {}))
 
-    def test_a_finished_card_the_robot_asked_for_is_read_out_once(self, tmp_path):
-        board = [{"id": "t1", "title": "buddy: co mam w mailu", "status": "done"}]
+    def test_a_finished_card_nobody_waited_for_is_read_out_once(self, tmp_path):
+        board = [{"id": "t1", "title": "await: claude: przepisz parser", "status": "done"}]
         details = {"t1": {"runs": [{"summary": "Dwa maile od Tandemu, oba o fakturach."}]}}
         watcher = self.build(tmp_path, board, details)
         assert watcher.tick() == ["t1"]
@@ -568,7 +568,7 @@ class TestAnAnswerTheRobotAskedFor:
     def test_the_last_run_is_the_one_that_answers(self, tmp_path):
         """A card can be retried; the summary that matters is the one from the run that
         finished it, not the first attempt's."""
-        board = [{"id": "t1", "title": "buddy: pytanie", "status": "done"}]
+        board = [{"id": "t1", "title": "await: claude: pytanie", "status": "done"}]
         details = {"t1": {"runs": [{"summary": "pierwsze podejście"}, {"summary": "ostatnie"}]}}
         self.build(tmp_path, board, details).tick()
         assert self.said[0][0] == "ostatnie"
@@ -576,32 +576,33 @@ class TestAnAnswerTheRobotAskedFor:
     def test_a_worker_that_used_the_legacy_field_is_still_heard(self, tmp_path):
         """`kanban_complete` takes `summary` (which lands on the RUN) and `result` (which lands
         on the TASK). A worker using either should reach the room."""
-        board = [{"id": "t1", "title": "buddy: pytanie", "status": "done", "result": "gotowe"}]
+        board = [{"id": "t1", "title": "await: claude: pytanie", "status": "done", "result": "gotowe"}]
         self.build(tmp_path, board, {"t1": {}}).tick()
         assert self.said[0][0] == "gotowe"
 
-    def test_a_card_nobody_asked_for_by_voice_is_not_announced(self, tmp_path):
-        """A card written by hand is work the person is watching happen; speaking its result
-        at them is the chatter this plugin exists to avoid."""
-        board = [{"id": "t1", "title": "dziennik: 2 pozycje", "status": "done"}]
+    def test_a_card_somebody_waited_out_is_not_announced(self, tmp_path):
+        """An unmarked card is one the asking turn waited through to the end — the
+        conversation already reported it, and saying it twice is the chatter this plugin
+        exists to avoid."""
+        board = [{"id": "t1", "title": "claude: sprawdź testy", "status": "done"}]
         details = {"t1": {"runs": [{"summary": "dopisane"}]}}
         assert self.build(tmp_path, board, details).tick() == []
         assert self.said == []
 
     def test_a_card_still_running_waits(self, tmp_path):
-        board = [{"id": "t1", "title": "buddy: pytanie", "status": "running"}]
+        board = [{"id": "t1", "title": "await: claude: pytanie", "status": "running"}]
         assert self.build(tmp_path, board, {"t1": {}}).tick() == []
 
     def test_a_card_that_finished_with_no_words_is_claimed_in_silence(self, tmp_path):
         """"Gotowe" with nothing in it sends somebody to a screen for nothing — and the next
         pass would reach the same conclusion, so it is claimed rather than re-read."""
-        board = [{"id": "t1", "title": "buddy: pytanie", "status": "done"}]
+        board = [{"id": "t1", "title": "await: claude: pytanie", "status": "done"}]
         watcher = self.build(tmp_path, board, {"t1": {"runs": [{"summary": "   "}]}})
         assert watcher.tick() == [] and self.said == []
         assert (self.claims / "t1").exists()
 
     def test_an_essay_is_truncated_rather_than_refused(self, tmp_path):
-        board = [{"id": "t1", "title": "buddy: pytanie", "status": "done"}]
+        board = [{"id": "t1", "title": "await: claude: pytanie", "status": "done"}]
         details = {"t1": {"runs": [{"summary": "x" * 400}]}}
         self.build(tmp_path, board, details, max_chars=50).tick()
         assert len(self.said[0][0]) == 50

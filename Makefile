@@ -148,47 +148,45 @@ PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
 DIR_LINKS     := $(HERMES_HOME)/skills
 # see docs/makefile-notes.md#private-ns
 PRIVATE_NS    := private
-PLUGIN_NS     := $(filter-out $(PRIVATE_NS),$(patsubst plugins/%/,%,$(wildcard plugins/*/)))
+# Every namespace under plugins/, INCLUDING `private` since 2026-12-17. It was excluded for
+# as long as the restriction was "mail and calendar must not be discoverable from a profile
+# that talks to a remote model"; that restriction is retired (the sixth amendment to
+# docs/decisions/0006) and the orchestrator carries all three on purpose. What replaced it is
+# narrower and lives per profile: `read_only` for the one plugin that can write, and
+# `auxiliary` pinned to the local model in the profile that now reads this data.
+PLUGIN_NS     := $(patsubst plugins/%/,%,$(wildcard plugins/*/))
 PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
 # Named profiles, one per role; the default profile (this repo's `profile/`) is the
 # orchestrator and is not in this list. Hermes stores them under <home>/profiles/<id>/ and
 # each one IS a HERMES_HOME -- proved rather than assumed: get_hermes_home() pointed at a
 # profile dir returns it, and its plugins/ is that profile's own.
-PROFILE_IDS   := heavy mail calendar buddy diurnus
+PROFILE_IDS   := heavy buddy claude
 # The profiles that must never reach a remote model. Their wrapper unsets remote
 # credentials and `make check` fails if a remote key reappears in their .env. `buddy` is
 # here with the other two: it hears whatever is said at the desk, and compaction ships a
 # whole conversation to whatever auxiliary.compression names.
-LOCAL_ONLY_IDS := mail calendar buddy diurnus
-# The subset that reads a STORE of the operator's data and therefore needs the handling
-# rules. Separate from the list above because the two questions are different: buddy takes
-# no credentials AND needs no skills -- it has no `skills` toolset to surface them with,
-# since every toolset is prompt weight on a profile whose budget is latency.
-PRIVATE_SKILL_IDS := mail calendar diurnus
+LOCAL_ONLY_IDS := buddy claude
 # Which plugin each local-only profile gets. One plugin, not the namespace: linking
 # plugins/private wholesale would put BOTH manifests in BOTH profiles.
-PROFILE_PLUGIN_mail     := private/mail
-PROFILE_PLUGIN_calendar := private/agenda
-PROFILE_PLUGIN_diurnus  := private/diurnus
-# buddy gets the robot's own platform and nothing else. It used to carry mail, agenda and
-# diurnus on the argument that a two-second voice turn cannot wait for a card; it can now,
-# because the robot speaks outside a turn (`POST /announce`) and the announce plugin reads a
-# finished card out loud. A live microphone in a room does not get to read the mail store.
-PROFILE_PLUGIN_buddy    := private/stackchan
+# buddy reads Paweł's own data and writes none of it. mail and agenda cannot write at all
+# (the subcommand is a literal in each; no path reaches `notmuch tag` or `gcalcli add`), and
+# diurnus is held to its readers by `read_only: true` in this profile's own diurnus.yaml,
+# written by this target below. The reason is the profile's own shape: it answers out loud in
+# two seconds, which needs `enable_thinking: false`, and a model that does not think has no
+# business committing to a git repository.
+PROFILE_PLUGIN_buddy    := private/agenda private/diurnus private/mail private/stackchan
+# The card receiver, and the first profile to be linked a plugin from the `trismegistos`
+# namespace: this one spends the subscription rather than reading the operator's data.
+PROFILE_PLUGIN_claude   := trismegistos/escalate
 # see docs/makefile-notes.md#profile-soul-buddy
 PROFILE_SOUL_buddy := /srv/data/projects/placek/buddy/hermes/SOUL.md
+# One board, and two profiles are ever assigned anything on it. buddy has none: it reads its
+# three capabilities itself and asks nobody.
 PROFILE_BOARD_heavy     := default
-PROFILE_BOARD_mail      := personal
-PROFILE_BOARD_calendar  := personal
-PROFILE_BOARD_buddy     := personal
-PROFILE_BOARD_diurnus   := personal
-# see docs/makefile-notes.md#private-skills
-PRIVATE_SKILLS := private-data scratch verify
-# diurnus gets a narrower set, and the missing one is the point: `scratch` describes a
-# workspace under $(PROJECTS)/.scratch, and this profile mounts no part of the projects tree
-# (see profiles/diurnus/config.yaml, point 5). A skill naming a path the container cannot
-# reach is a wasted turn, not a harmless extra.
-PROFILE_SKILLS_diurnus := private-data verify
+PROFILE_BOARD_claude    := default
+# The hand-picked skill set is gone with the three profiles that carried it (2026-12-17).
+# The profile that reads the operator's data is the orchestrator now, and it carries the whole
+# skills/ tree -- so `private-data` arrives by default and there is no subset to curate.
 # The journal's own checkout. Mounted into NO container: the diurnus plugin runs host-side,
 # so its three tools are the only way in, and the masking mount below is what makes that true
 # of the profiles that DO mount the projects tree.
@@ -226,7 +224,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
-	profiles profile-strip-credentials profile-skills enable-gateway gateway-env voices doctor \
+	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report \
         install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
@@ -520,34 +518,43 @@ profiles: default-profile $(WRAPPER)
 	    mkdir -p "$$home/plugins"; \
 	    touch "$$home/.no-bundled-skills"; \
 	    plugins=''; \
-	    [ "$$id" = mail ] && plugins='$(PROFILE_PLUGIN_mail)'; \
-	    [ "$$id" = calendar ] && plugins='$(PROFILE_PLUGIN_calendar)'; \
 	    [ "$$id" = buddy ] && plugins='$(PROFILE_PLUGIN_buddy)'; \
-	    [ "$$id" = diurnus ] && plugins='$(PROFILE_PLUGIN_diurnus)'; \
+	    [ "$$id" = claude ] && plugins='$(PROFILE_PLUGIN_claude)'; \
 	    if [ -n "$$plugins" ]; then \
-	        mkdir -p "$$home/plugins/$(PRIVATE_NS)"; \
-	        for entry in "$$home/plugins/$(PRIVATE_NS)"/*; do \
-	            [ -e "$$entry" ] || continue; \
-	            keep=0; \
-	            for want in $$plugins; do \
-	                [ "$(PRIVATE_NS)/$$(basename "$$entry")" = "$$want" ] && keep=1; \
+	        : "namespaces, plural: claude is linked out of trismegistos/ and the robot out of"; \
+	        : "private/, so neither the mkdir nor the pruning may assume one. A missing"; \
+	        : "namespace directory is what ln reports as 'no such file' naming the LEAF, which"; \
+	        : "reads as a missing plugin and sends you looking in the repo for a plugin that"; \
+	        : "was there all along."; \
+	        for want in $$plugins; do mkdir -p "$$home/plugins/$$(dirname $$want)"; done; \
+	        for ns in $$(for want in $$plugins; do dirname $$want; done | sort -u); do \
+	            for entry in "$$home/plugins/$$ns"/*; do \
+	                [ -e "$$entry" ] || continue; \
+	                keep=0; \
+	                for want in $$plugins; do \
+	                    [ "$$ns/$$(basename "$$entry")" = "$$want" ] && keep=1; \
+	                done; \
+	                [ "$$keep" = 1 ] || { rm -rf "$$entry"; echo "  unlinked $$ns/$$(basename "$$entry") from $$id"; }; \
 	            done; \
-	            [ "$$keep" = 1 ] || { rm -rf "$$entry"; echo "  unlinked $$(basename "$$entry") from $$id"; }; \
 	        done; \
 	        for want in $$plugins; do \
 	            test -d $(REPO)/plugins/$$want || { echo "no such plugin: plugins/$$want" >&2; exit 1; }; \
 	            ln -sfn $(REPO)/plugins/$$want "$$home/plugins/$$want"; \
 	        done; \
 	    fi; \
+	    if [ "$$id" = buddy ]; then \
+	        printf '%s\n' \
+	          '# Written by `make profiles`. The robot reads the journal and does not write it:' \
+	          '# it answers out loud in two seconds, which needs `enable_thinking: false`, and a' \
+	          '# model that does not think has no business committing to a git repository. With' \
+	          '# this on, the plugin registers diurnus_today and diurnus_backlog and NOT' \
+	          '# diurnus_note -- withheld, not guarded: a tool that is absent cannot be called.' \
+	          'read_only: true' > "$$home/diurnus.yaml"; \
+	        echo "  diurnus.yaml: read_only for $$id"; \
+	    fi; \
 	    case " $(LOCAL_ONLY_IDS) " in \
 	        *" $$id "*) \
 	            $(MAKE) --no-print-directory profile-strip-credentials PROFILE_HOME="$$home"; \
-	            skills='$(PRIVATE_SKILLS)'; \
-	            [ "$$id" = diurnus ] && skills='$(PROFILE_SKILLS_diurnus)'; \
-	            case " $(PRIVATE_SKILL_IDS) " in \
-	                *" $$id "*) $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home" \
-	                    PROFILE_SKILLS="$$skills";; \
-	            esac; \
 	            mkdir -p $(PRIVATE_ROOT); chmod 700 $(PRIVATE_ROOT); \
 	            mkdir -p $(EMPTY_ROOT); chmod 555 $(EMPTY_ROOT); \
 	            sed -e '/@LOCAL_ONLY_BEGIN@/d' -e '/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
@@ -555,37 +562,13 @@ profiles: default-profile $(WRAPPER)
 	    esac; \
 	    board=default; \
 	    [ "$$id" = heavy ] && board='$(PROFILE_BOARD_heavy)'; \
-	    [ "$$id" = mail ] && board='$(PROFILE_BOARD_mail)'; \
-	    [ "$$id" = calendar ] && board='$(PROFILE_BOARD_calendar)'; \
-	    [ "$$id" = buddy ] && board='$(PROFILE_BOARD_buddy)'; \
-	    [ "$$id" = diurnus ] && board='$(PROFILE_BOARD_diurnus)'; \
+	    [ "$$id" = claude ] && board='$(PROFILE_BOARD_claude)'; \
 	    sed -i -e 's|@KANBAN_BOARD@|'"$$board"'|g' $(BIN_DIR)/$$id.tmp; \
 	    sed -i -e 's|@HERMES_HOME@|'"$$home"'|g' -e 's|@PREFIX@|$(PREFIX)|g' \
 	           -e 's|@PROJECTS@|$(PROJECTS)|g' -e 's|@PROFILE@|'"$$id"'|g' $(BIN_DIR)/$$id.tmp; \
 	    chmod +x $(BIN_DIR)/$$id.tmp; mv $(BIN_DIR)/$$id.tmp $(BIN_DIR)/$$id; \
 	    echo "profile $$id: config linked, plugins [$${plugins:-none}], board $$board, wrapper $(BIN_DIR)/$$id"; \
 	done
-
-# see docs/makefile-notes.md#profile-skills
-profile-skills: PROFILE_SKILLS ?= $(PRIVATE_SKILLS)
-profile-skills:
-	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
-	@root="$(PROFILE_HOME)/skills"; \
-	if [ -L "$$root" ]; then rm "$$root"; fi; \
-	mkdir -p "$$root"; \
-	for entry in "$$root"/*; do \
-	    [ -e "$$entry" ] || continue; \
-	    name=$$(basename "$$entry"); \
-	    case " $(PROFILE_SKILLS) " in \
-	        *" $$name "*) ;; \
-	        *) rm -rf "$$entry"; echo "  removed skill $$name from $$root";; \
-	    esac; \
-	done; \
-	for name in $(PROFILE_SKILLS); do \
-	    test -d $(REPO)/skills/$$name || { echo "no such skill: skills/$$name" >&2; exit 1; }; \
-	    ln -sfn $(REPO)/skills/$$name "$$root/$$name"; \
-	done; \
-	echo "  skills in $$root: $(PROFILE_SKILLS)"
 
 profile-strip-credentials:
 	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }

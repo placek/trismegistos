@@ -54,11 +54,16 @@ DEFAULTS: Dict[str, Any] = {
     },
     "cards": {
         "enabled": True,
-        # The board buddy asks on, and the prefix that says it was buddy asking. A card
-        # somebody wrote by hand is not announced: the robot speaking the result of work the
-        # person is watching happen is the chatter this plugin exists to avoid.
-        "board": "personal",
-        "title_prefix": "buddy:",
+        # The board and the prefix that say "nobody is listening for this one any more".
+        # `kanban_await` marks a card when it stops waiting for it, and only those are read
+        # out: a card the orchestrator waited through to the end has already been reported in
+        # the conversation, and saying it again out loud is the chatter this plugin avoids.
+        #
+        # buddy no longer writes cards at all -- it reads mail, the calendar and the journal
+        # itself, read-only (the sixth amendment to docs/decisions/0006). So the only board
+        # here is the one heavy and claude work on.
+        "board": "default",
+        "title_prefix": "await:",
         "poll_s": 20,
         # The worker's summary is "1-3 sentences" by its own schema; this is the backstop for
         # one that wrote an essay, and it truncates rather than refusing.
