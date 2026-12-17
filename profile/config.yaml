@@ -57,6 +57,12 @@ terminal:
   # place that could invalidate it.
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The journal, masked out. `diurnus` is the only profile allowed near it, and that
+    # claim is only true if the bytes are out of reach too: the projects mount above
+    # would otherwise put Paweł's whole day one `cat` away from every ordinary session.
+    # An empty read-only directory over the path is the enforcement; the three
+    # `diurnus_*` tools, host-side in that one profile, are the access.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
     # Read-only on purpose: the agent reads what you put there, and cannot write back.
     - /home/placek/Downloads:/home/pn/Downloads:ro
     - /home/placek/Documents:/home/pn/Documents:ro

@@ -1,0 +1,197 @@
+# The `diurnus` profile: keeps Paweł's journal, and is the only thing that can.
+#
+# The journal is a git checkout in [x]it format (`/srv/data/projects/placek/diurnus-data`):
+# one file per day, plus BACKLOG.xit, synced with the phone through GitHub. This profile reads
+# today and the backlog out of it, adds entries to the backlog, and pulls before every call.
+#
+# NOTHING here may reach a remote provider, for the same reason as `mail` and `calendar`: a
+# journal is a whereabouts log -- every hour of the day, the children's pickup, the parish, the
+# doctor -- and a model that reads it must be one that runs on this machine. The same four
+# things enforce it, in descending order of how hard they are to undo by editing a config file:
+#
+#   1. The plugin is symlinked into THIS profile's plugins/ and no other, so the manifest for
+#      diurnus_today/diurnus_backlog/diurnus_note is not discoverable from a profile that talks
+#      to Claude or OpenRouter. Verified by `make check`: `['private/diurnus'] and nothing else`.
+#   2. No remote credentials in this profile's .env. `hermes profile create` COPIES
+#      OPENROUTER_API_KEY and ANTHROPIC_API_KEY from the parent home -- measured, 73 and 106
+#      bytes -- so they are stripped on install and `make check` fails if they return.
+#   3. `delegation` is off (below), so no child can be spawned to carry the journal out.
+#   4. Every auxiliary task inherits the main model, which is local (below).
+#
+# And one thing the other two local profiles do NOT have, because this one can write:
+#
+#   5. The journal's checkout is mounted into NO container, including this one. Hermes' file
+#      tools follow the terminal backend (`_get_file_ops(task_id)`, and
+#      `env_uses_host_filesystem` is strict `is True`), so `read_file` and `terminal()` resolve
+#      inside the container -- and a path with no mount does not exist for either. The plugin
+#      runs host-side in the gateway, so the three tools are the ONLY way to the journal, from
+#      here and from anywhere. That is what makes "only diurnus has access" a fact: every other
+#      profile mounts /srv/data/projects, heavy included, so a mount here would have proved
+#      nothing.
+#
+# What NONE of this stops: a human copying an entry onto the `default` board, where the heavy
+# profile reads it. Code cannot tell a summary of a journal from a journal. See
+# docs/decisions/0006.
+
+# The LOW-effort shim on 8091, not the Laya shim on 8090. Reading a day's list or appending a
+# line to a backlog is not a reasoning problem, and asking Laya per turn spends a 421M
+# classifier call on a question whose answer never changes. The dial has to live in a shim
+# because Qwen3.8 reads reasoning_effort out of chat_template_kwargs and nothing in Hermes can
+# put it there -- there is no main-model request-override key. Pointing straight at llama.cpp
+# is the tempting wrong fix: with no reasoning_effort at all the template defaults to XHIGH.
+model:
+  default: orchestrator
+  provider: llama-router
+  base_url: http://127.0.0.1:8091/v1
+  context_length: 131072
+
+custom_providers:
+  - name: llama-router
+    base_url: http://127.0.0.1:8091/v1
+    model: orchestrator
+    models:
+      orchestrator: {}
+    models_discovered: true
+
+agent:
+  # No `delegate_task` at all. A child inherits the parent's toolsets, and
+  # DELEGATE_BLOCKED_TOOLS in agent/subagents/toolsets.py is a hardcoded frozenset rather than
+  # a config key -- so diurnus_today cannot be kept from a child by configuration. The only
+  # reliable answer is that there are no children here.
+  disabled_toolsets:
+    - delegation
+    # Every toolset that can reach the network, stripped by name. NOT redundant with having no
+    # credentials: those keep a remote MODEL out, these keep the agent from putting the data
+    # somewhere itself. Learned the hard way on the calendar profile, which went looking for
+    # Google Calendar through `manage_connections` and a browser instead of calling its own
+    # tool, because it had both.
+    #
+    # Named individually because `coding` is a COMPOSITE: platform_toolsets names
+    # [coding, kanban] and that expands to fourteen toolsets including browser, web,
+    # connections, code_execution and vision. disabled_toolsets strips a name "even out of
+    # composite" (tui_gateway/agent_factory, _load_disabled_toolsets), which is the only lever
+    # that reaches inside the expansion.
+    #
+    # vision and code_execution are on the list for a second reason: both run on a remote
+    # provider, so they are the same leak as an auxiliary pin wearing a different name.
+    - browser
+    - web
+    - connections
+    - code_execution
+    - vision
+  # Deliberately NOT `focus`. Focus collapses the toolset to `coding` plus MCP servers
+  # (agent/coding_context.py, _posture_toolsets), and this profile runs as a dispatched kanban
+  # worker as often as it runs interactively -- it needs the kanban tools to report back on the
+  # card it was dispatched for. That card is how the `journal` skill asks it for anything.
+  coding_context: auto
+
+# `auto` on every task means "inherit the main model", and the main model here is the local
+# router. This is the block that closes the two leaks a tool restriction cannot: compression
+# ships the WHOLE conversation, and title_generation a few hundred tokens of it. Both are
+# pinned to OpenRouter in the default profile; here they must not be.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    enabled: true
+    # The derived title is the first line of the conversation -- which here is a question about
+    # somebody's day. Keeping the upgrade on is fine ONLY because the model doing it is local.
+    model_upgrade_enabled: true
+    provider: auto
+    model: ""
+
+# The session's toolsets, and this key is NOT optional -- it was learned by the mail profile
+# coming up with no mail tools at all.
+#
+# tui_gateway/agent_factory._load_enabled_toolsets resolves in three steps: an explicit
+# HERMES_TUI_TOOLSETS pin, else the coding posture, else "the configured CLI toolsets". Step two
+# returns something only under `coding_context: focus`, and this profile is deliberately on
+# `auto` so a dispatched worker keeps its kanban tools. So resolution falls through to step
+# three, and step three with no platform_toolsets key is `hermes-cli` (tools/toolsets.py,
+# _platform_default_toolset) -- a surface with neither `coding` nor any plugin tool.
+#
+# `coding` carries the plugin's own tools (they register there); `kanban` is how a dispatched
+# worker reports on the card it was given.
+platform_toolsets:
+  cli:
+    - coding
+    - kanban
+  # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
+  # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
+  # `hermes-local` composite, which for a profile whose plugins register into `coding` is ZERO
+  # tools. Measured on calendar: cli 28 tools, local 0 -- which is why a desktop session went
+  # looking for .ics files on disk.
+  local:
+    - coding
+    - kanban
+
+# The switch that stops Hermes seeding its own plugin selection into this file. It matters here
+# for a reason that is not about plugins at all: the seeding WRITES config.yaml, and config.yaml
+# is a symlink into the repo -- so the write replaces it with a regular copy and the profile
+# silently detaches. Measured on `buddy`, which came up with hermes-mobile-app-connector, qqbot
+# and weixin in plugins.enabled and a 4191-byte file where a link had been.
+security:
+  allow_lazy_installs: false
+
+# Polish, named rather than inherited. Hermes' own default is `en`, and a profile with no `stt:`
+# block silently gets it -- which is how mail, calendar and heavy ended up listening in English
+# while the default profile listened in Polish. Nothing reports it: a Polish sentence
+# transcribed as English comes back as plausible nonsense, not as an error.
+#
+# `model` MUST match every other profile's. The local whisper model is a process-global
+# singleton keyed by name (transcriber.py:344) and one multiplexed gateway serves them all, so
+# two different names evict and reload each other on every alternation.
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
+# Piper, named rather than inherited. Hermes' default provider is `edge` -- Microsoft's CLOUD
+# voice -- and a profile with no `tts:` block silently gets it. Latent rather than live here
+# (auto_tts is off and `tts` is not in the toolsets), but it is the same class of hole as the
+# egress toolsets: a default that sends audio off this machine, waiting for somebody to switch
+# one thing on.
+tts:
+  provider: piper
+  piper:
+    voice: pl_PL-bass-high
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed": without it the path is <HERMES_HOME>/cache/piper-voices, which is PER
+    # PROFILE, so a named profile tries to fetch 63 MB on its first spoken reply.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+
+plugins:
+  enabled:
+    - private/diurnus
+  disabled: []
+
+# The sandbox, with one mount and deliberately not two. The private extract root is here for
+# the same reason it is in mail and calendar: a reference on a card has to mean one thing
+# across the local profiles, and the path must resolve identically on the host (where the
+# plugins run) and in the container (where terminal() runs).
+#
+# /srv/data/projects is ABSENT, and that absence is point 5 at the top of this file: it is what
+# keeps the journal's own checkout out of reach of the shell and of read_file. Adding it back
+# would quietly undo the only part of "sole access" that is enforced rather than promised.
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /home/placek/.local/state/trismegistos/private:/home/placek/.local/state/trismegistos/private
+  docker_env:
+    HOME: /home/pn
+    TZ: Europe/Warsaw
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+  # No network in the container at all (`--network=none`; Hermes' own word for it is
+  # air-gapped). The plugin runs HOST-side, so its `git pull` is unaffected -- that is the
+  # whole reason the git half lives in the plugin and not in a shell command. Without this,
+  # `curl` from terminal() is an egress path that no credential check and no disabled toolset
+  # would catch.
+  docker_network: false
+
+timezone: Europe/Warsaw

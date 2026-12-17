@@ -48,6 +48,30 @@ checked from the checkout are marked `TODO(verify)`.
 - Local models drift: re-read the task before declaring it done; reconcile
   the claim against the actual diff.
 
+## The journal, and the key that reaches it
+
+- The `diurnus` profile is the only one with the journal's tools, and the journal's
+  checkout is masked out of every other container — but **`make check` proves the
+  mask, not the filesystem**. Anything running as the operator outside a container
+  (this repo's own tooling, a shell, Claude Code on the host) reads
+  `/srv/data/projects/placek/diurnus-data` as a normal directory.
+- **The gateway now carries `SSH_AUTH_SOCK`**, so the diurnus plugin can pull and
+  push the journal. While it is set, the gateway process can reach every repository
+  the operator's gpg-agent key can reach — not just this one. That is the cost of
+  the pull happening host-side rather than in an air-gapped container, and it was
+  accepted knowingly: the alternative was a deploy key per repository, which nobody
+  would rotate.
+- A failed pull does not stop a read. The answer carries `pull` and the agent is
+  told to say so, but the data are then the last local state — a journal that is
+  minutes old reads exactly like a current one, which is why the field exists.
+- `diurnus_note` can leave work half done, and says which half: an entry committed
+  but not pushed is invisible to the phone, and an entry that could not be committed
+  blocks the next `git pull --rebase` until somebody looks.
+- The `[x]it` parser in `plugins/private/diurnus/journal.py` is a faithful subset of
+  the app's, not the app's. A format change in diurnus can make lines unreadable
+  here; they are reported per line (`unread`) rather than guessed at, and a write
+  that would add a parse error is rolled back.
+
 ## What the robot announces
 
 - Nothing here knows whether anybody is at the desk. The only liveness the

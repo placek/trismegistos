@@ -154,33 +154,50 @@ PLUGIN_LINKS  := $(addprefix $(HERMES_HOME)/plugins/,$(PLUGIN_NS))
 # orchestrator and is not in this list. Hermes stores them under <home>/profiles/<id>/ and
 # each one IS a HERMES_HOME -- proved rather than assumed: get_hermes_home() pointed at a
 # profile dir returns it, and its plugins/ is that profile's own.
-PROFILE_IDS   := heavy mail calendar buddy
+PROFILE_IDS   := heavy mail calendar buddy diurnus
 # The profiles that must never reach a remote model. Their wrapper unsets remote
 # credentials and `make check` fails if a remote key reappears in their .env. `buddy` is
 # here with the other two: it hears whatever is said at the desk, and compaction ships a
 # whole conversation to whatever auxiliary.compression names.
-LOCAL_ONLY_IDS := mail calendar buddy
+LOCAL_ONLY_IDS := mail calendar buddy diurnus
 # The subset that reads a STORE of the operator's data and therefore needs the handling
 # rules. Separate from the list above because the two questions are different: buddy takes
 # no credentials AND needs no skills -- it has no `skills` toolset to surface them with,
 # since every toolset is prompt weight on a profile whose budget is latency.
-PRIVATE_SKILL_IDS := mail calendar
+PRIVATE_SKILL_IDS := mail calendar diurnus
 # Which plugin each local-only profile gets. One plugin, not the namespace: linking
 # plugins/private wholesale would put BOTH manifests in BOTH profiles.
 PROFILE_PLUGIN_mail     := private/mail
 PROFILE_PLUGIN_calendar := private/agenda
-# buddy gets the same host-side capabilities as the two profiles above plus the robot's own
-# platform. A LIST, where the others are one each: there is no synchronous cross-profile call
-# in Hermes, so "ask the mail profile" is not a thing a two-second voice turn can do.
-PROFILE_PLUGIN_buddy    := private/mail private/agenda private/diurnus private/stackchan
+PROFILE_PLUGIN_diurnus  := private/diurnus
+# buddy gets the robot's own platform and nothing else. It used to carry mail, agenda and
+# diurnus on the argument that a two-second voice turn cannot wait for a card; it can now,
+# because the robot speaks outside a turn (`POST /announce`) and the announce plugin reads a
+# finished card out loud. A live microphone in a room does not get to read the mail store.
+PROFILE_PLUGIN_buddy    := private/stackchan
 # see docs/makefile-notes.md#profile-soul-buddy
 PROFILE_SOUL_buddy := /srv/data/projects/placek/buddy/hermes/SOUL.md
 PROFILE_BOARD_heavy     := default
 PROFILE_BOARD_mail      := personal
 PROFILE_BOARD_calendar  := personal
 PROFILE_BOARD_buddy     := personal
+PROFILE_BOARD_diurnus   := personal
 # see docs/makefile-notes.md#private-skills
 PRIVATE_SKILLS := private-data scratch verify
+# diurnus gets a narrower set, and the missing one is the point: `scratch` describes a
+# workspace under $(PROJECTS)/.scratch, and this profile mounts no part of the projects tree
+# (see profiles/diurnus/config.yaml, point 5). A skill naming a path the container cannot
+# reach is a wasted turn, not a harmless extra.
+PROFILE_SKILLS_diurnus := private-data verify
+# The journal's own checkout. Mounted into NO container: the diurnus plugin runs host-side,
+# so its three tools are the only way in, and the masking mount below is what makes that true
+# of the profiles that DO mount the projects tree.
+JOURNAL_ROOT  ?= $(PROJECTS)/placek/diurnus-data
+# An empty, read-only directory, mounted over JOURNAL_ROOT in every container that mounts the
+# projects tree. Docker honours a mount over a subpath of another mount whatever the order, so
+# this is a real mask rather than a convention: the journal is one `cat` away from any profile
+# with the projects mount, and `cat` is not a tool any check could see.
+EMPTY_ROOT    ?= $(STATE)/empty
 # Extracts that must be readable by the local profiles and unreadable by heavy. Mounted
 # into their containers and into no other; NOT the scratch root, which lives inside the
 # projects tree heavy mounts read-write.
@@ -506,6 +523,7 @@ profiles: default-profile $(WRAPPER)
 	    [ "$$id" = mail ] && plugins='$(PROFILE_PLUGIN_mail)'; \
 	    [ "$$id" = calendar ] && plugins='$(PROFILE_PLUGIN_calendar)'; \
 	    [ "$$id" = buddy ] && plugins='$(PROFILE_PLUGIN_buddy)'; \
+	    [ "$$id" = diurnus ] && plugins='$(PROFILE_PLUGIN_diurnus)'; \
 	    if [ -n "$$plugins" ]; then \
 	        mkdir -p "$$home/plugins/$(PRIVATE_NS)"; \
 	        for entry in "$$home/plugins/$(PRIVATE_NS)"/*; do \
@@ -524,10 +542,14 @@ profiles: default-profile $(WRAPPER)
 	    case " $(LOCAL_ONLY_IDS) " in \
 	        *" $$id "*) \
 	            $(MAKE) --no-print-directory profile-strip-credentials PROFILE_HOME="$$home"; \
+	            skills='$(PRIVATE_SKILLS)'; \
+	            [ "$$id" = diurnus ] && skills='$(PROFILE_SKILLS_diurnus)'; \
 	            case " $(PRIVATE_SKILL_IDS) " in \
-	                *" $$id "*) $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home";; \
+	                *" $$id "*) $(MAKE) --no-print-directory profile-skills PROFILE_HOME="$$home" \
+	                    PROFILE_SKILLS="$$skills";; \
 	            esac; \
 	            mkdir -p $(PRIVATE_ROOT); chmod 700 $(PRIVATE_ROOT); \
+	            mkdir -p $(EMPTY_ROOT); chmod 555 $(EMPTY_ROOT); \
 	            sed -e '/@LOCAL_ONLY_BEGIN@/d' -e '/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
 	        *) sed -e '/@LOCAL_ONLY_BEGIN@/,/@LOCAL_ONLY_END@/d' bin/profile.in > $(BIN_DIR)/$$id.tmp;; \
 	    esac; \
@@ -536,6 +558,7 @@ profiles: default-profile $(WRAPPER)
 	    [ "$$id" = mail ] && board='$(PROFILE_BOARD_mail)'; \
 	    [ "$$id" = calendar ] && board='$(PROFILE_BOARD_calendar)'; \
 	    [ "$$id" = buddy ] && board='$(PROFILE_BOARD_buddy)'; \
+	    [ "$$id" = diurnus ] && board='$(PROFILE_BOARD_diurnus)'; \
 	    sed -i -e 's|@KANBAN_BOARD@|'"$$board"'|g' $(BIN_DIR)/$$id.tmp; \
 	    sed -i -e 's|@HERMES_HOME@|'"$$home"'|g' -e 's|@PREFIX@|$(PREFIX)|g' \
 	           -e 's|@PROJECTS@|$(PROJECTS)|g' -e 's|@PROFILE@|'"$$id"'|g' $(BIN_DIR)/$$id.tmp; \
@@ -544,6 +567,7 @@ profiles: default-profile $(WRAPPER)
 	done
 
 # see docs/makefile-notes.md#profile-skills
+profile-skills: PROFILE_SKILLS ?= $(PRIVATE_SKILLS)
 profile-skills:
 	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
 	@root="$(PROFILE_HOME)/skills"; \
@@ -552,16 +576,16 @@ profile-skills:
 	for entry in "$$root"/*; do \
 	    [ -e "$$entry" ] || continue; \
 	    name=$$(basename "$$entry"); \
-	    case " $(PRIVATE_SKILLS) " in \
+	    case " $(PROFILE_SKILLS) " in \
 	        *" $$name "*) ;; \
 	        *) rm -rf "$$entry"; echo "  removed skill $$name from $$root";; \
 	    esac; \
 	done; \
-	for name in $(PRIVATE_SKILLS); do \
+	for name in $(PROFILE_SKILLS); do \
 	    test -d $(REPO)/skills/$$name || { echo "no such skill: skills/$$name" >&2; exit 1; }; \
 	    ln -sfn $(REPO)/skills/$$name "$$root/$$name"; \
 	done; \
-	echo "  skills in $$root: $(PRIVATE_SKILLS)"
+	echo "  skills in $$root: $(PROFILE_SKILLS)"
 
 profile-strip-credentials:
 	@test -n "$(PROFILE_HOME)" || { echo "PROFILE_HOME= is required" >&2; exit 1; }
@@ -590,7 +614,8 @@ gateway-env:
 	      echo "[Service]"; \
 	      echo "Environment=PATH=$(GRAFT_DIR)/node_modules/.bin:$(if $(CLAUDE_DIR),$(CLAUDE_DIR):,)$(SYSTEM_BINS):$$base"; \
 	      echo "Environment=HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN)"; \
-	      echo "Environment=DO_NOT_TRACK=1"; } > $$dir/10-trismegistos.conf; \
+	      echo "Environment=DO_NOT_TRACK=1"; \
+	      echo "Environment=SSH_AUTH_SOCK=%t/gnupg/S.gpg-agent.ssh"; } > $$dir/10-trismegistos.conf; \
 	    systemctl --user daemon-reload; systemctl --user restart $$unit; \
 	    echo "gateway drop-in: $$dir/10-trismegistos.conf"
 
