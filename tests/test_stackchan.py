@@ -164,6 +164,24 @@ class TestCommandQueue:
         assert q.drain() == []
 
 
+def _tone(seconds: float, level: int, rate: int = 22050, jitter: bool = False) -> bytes:
+    """A WAV of a constant level, optionally re-encoded badly enough to change every byte --
+    which is what the platform's own round trip does to a clip it hands back."""
+    import math, struct, wave, io
+    frames = int(rate * seconds)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        body = bytearray()
+        for i in range(frames):
+            value = level if not jitter else int(level * (0.97 + 0.03 * math.sin(i / 97.0)))
+            body += struct.pack("<h", max(-32768, min(32767, value)))
+        handle.writeframes(bytes(body))
+    return buffer.getvalue()
+
+
 class TestTurnWindow:
     """One robot, one conversation. A second clip arriving while the agent is still
     thinking must not start a second turn -- the model would answer both and the speaker
@@ -189,6 +207,42 @@ class TestTurnWindow:
 
         assert w.take_reply() is None, "an interrupted reply was still delivered"
         assert w.begin() is True
+
+    def test_the_question_is_never_handed_back_as_the_answer(self):
+        """2026-12-17, from the room: the robot repeats you and the answer turns up only in
+        Hermes' chat. Something in the voice path offers the inbound clip about two seconds
+        after it arrives, before the agent has answered; the real answer lands afterwards, in a
+        slot whoever polled first has already emptied. The window knows both, so it refuses."""
+        from stackchan import device
+        clip = _tone(2.0, 6000)
+        w = device.TurnWindow()
+        w.begin(clip)
+
+        w.offer_reply(_tone(2.0, 6000, jitter=True), 22050)     # the clip, re-encoded
+
+        assert w.take_reply() is None, "the question was offered as the answer"
+
+    def test_a_real_answer_of_the_same_length_still_gets_through(self):
+        """The refusal compares shape as well as length: silence against a tone is not the same
+        recording, and an answer thrown away would be worse than an echo."""
+        from stackchan import device
+        w = device.TurnWindow()
+        w.begin(_tone(2.0, 6000))
+
+        w.offer_reply(_tone(2.0, 0), 22050)
+
+        assert w.take_reply() is not None, "a real answer was refused as an echo"
+
+    def test_a_turn_with_no_clip_behind_it_refuses_nothing(self):
+        """`begin()` with no audio -- every caller but the device -- must not start comparing
+        the answer against an empty question."""
+        from stackchan import device
+        w = device.TurnWindow()
+        w.begin()
+
+        w.offer_reply(_tone(1.0, 6000), 22050)
+
+        assert w.take_reply() is not None
 
     def test_a_reply_is_delivered_exactly_once(self):
         """The device fetches it and plays it; a second fetch must not replay the answer."""

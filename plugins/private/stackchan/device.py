@@ -14,11 +14,14 @@ arrives. Holding a path here means holding a path to a file Hermes has already d
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid
 from collections import OrderedDict, deque
 from typing import Any, Deque, Dict, List, NamedTuple, Optional
+
+logger = logging.getLogger(__name__)
 
 
 class Reply(NamedTuple):
@@ -155,6 +158,9 @@ class TurnWindow:
                 return False
             self._busy = True
             self._started = now
+            if self._reply is not None:
+                logger.info("[buddy] window %04x: a new turn cleared %d bytes nobody collected",
+                            id(self) & 0xffff, len(self._reply.audio))
             self._reply = None
             return True
 
@@ -163,10 +169,19 @@ class TurnWindow:
             self._busy = False
 
     def offer_reply(self, audio: bytes, rate: int, channels: int = 1) -> None:
-        """Hand the finished audio over for the device to collect."""
+        """Hand the finished audio over for the device to collect.
+
+        Logged, because this window was the one part of the turn with no record at all: the
+        adapter logs what it synthesised and the base logs what it sent, and when the robot
+        started speaking audio neither of them had produced, there was nothing to read. The
+        stack is there for exactly that question -- WHO filled it -- and comes out once it has
+        been answered.
+        """
         with self._lock:
             self._reply = Reply(audio=audio, rate=int(rate), channels=int(channels))
             self._reply_at = time.monotonic()
+        logger.info("[buddy] window %04x: %d bytes offered at %d Hz", id(self) & 0xffff,
+                    len(audio), int(rate))
 
     def take_reply(self) -> Optional[Reply]:
         """The pending reply, once, and only while it is still worth hearing.
@@ -178,11 +193,16 @@ class TurnWindow:
         """
         with self._lock:
             reply, self._reply = self._reply, None
-            if reply is None:
-                return None
-            if (time.monotonic() - self._reply_at) > self._reply_ttl_s:
-                return None
-            return reply
+            age = time.monotonic() - self._reply_at
+        if reply is None:
+            return None
+        if age > self._reply_ttl_s:
+            logger.info("[buddy] window: dropped %d bytes that had waited %.0fs",
+                        len(reply.audio), age)
+            return None
+        logger.info("[buddy] window %04x: handed over %d bytes after %.1fs",
+                    id(self) & 0xffff, len(reply.audio), age)
+        return reply
 
     def interrupt(self) -> None:
         """Screen touch: the person changed their mind mid-answer. Drop the reply AND free
