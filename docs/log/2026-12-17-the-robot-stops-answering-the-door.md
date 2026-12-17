@@ -54,6 +54,22 @@ before the clip is handled, so a drop that forgets `finish()` answers 409 to
 every later clip for `turn_ttl_s` — 180 seconds of a deaf robot per cough. It is
 the oldest bug in this plugin and it was one `return` away from coming back.
 
+## Measured on the live gateway
+
+The robot's own history said which of the two sentinels it had been getting: **341 messages
+containing "empty or inaudible" and none at all containing "could not be transcribed"** — so
+STT was working and silence, not deafness, was the whole of it. 335 of those turns answered
+"Nie słyszę", at up to 51 an hour, the last one at 09:59 today.
+
+After the gate, through the platform's own socket:
+
+- three silent clips in a row → `202` each (so the window is released; a second clip after an
+  unreleased one would have been `409`), `X-Buddy-Turn: idle`, **no new messages in the
+  session at all**, and three `nothing was said (cisza) -- no turn` lines in the log;
+- one real Polish sentence (piper, the profile's own voice) → a turn, `"Powiedz tylko,
+  słyszycie."` as the user message, `Słyszę, tak.` as the answer, and a spoken reply handed to
+  the device 2.8 s after the clip arrived.
+
 ## What is not covered
 
 STT inventing words onto silence. A hallucinated "dziękuję" has a transcript and
