@@ -23,17 +23,23 @@ every decision still lands in the same log.
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from . import background, lockout, log, runlock, runner, settings
+from . import approval_token
 from .tool import request_approval
 
 # How much of the brief the gate prompt shows. Consent to hand work over is consent to
 # *this* work: a prompt that named only the directory would be asking about the blast
 # radius while hiding the instruction.
 _BRIEF_IN_PROMPT = 300
+
+#: What `gateway/session_kanban.py` stamps on a dispatched worker's environment. Its presence
+#: is how this tool knows there is no human in front of it.
+WORKER_MARKER = "kanban"
 
 TASK_SCHEMA = {
     "description": "Hand a piece of work to Claude Code on the Max subscription: it runs natively "
@@ -56,6 +62,14 @@ TASK_SCHEMA = {
         "max_turns": {"type": "integer",
                       "description": "Override the turn cap; clamped to "
                                      "escalate.background_max_turns_ceiling."},
+        "approval_token": {
+            "type": "string",
+            "description": ("Only when you are running a kanban card: the `approval-token` "
+                            "line from the card body. It is the operator's yes, minted where "
+                            "somebody was present to give it, and it works once. In an "
+                            "ordinary session leave it out — the gate asks the user instead, "
+                            "and a token you made up is refused."),
+        },
     },
     "required": ["brief", "workdir"],
     },
@@ -176,7 +190,7 @@ class Handoff:
                             common: dict, workdir: Path, ticket: Optional[Path],
                             brief: str) -> str:
         sha, dirty = runner.git_state(workdir)
-        approved, gate = self._ask_user(workdir, ticket, brief, dirty)
+        approved, gate = self._authorise(args, workdir, ticket, brief, dirty)
         row = {**common, "workdir": str(workdir), "commit_sha": sha, "dirty": dirty,
                "ticket": str(ticket.relative_to(workdir)) if ticket else None,
                "gate": gate.get("reason") or gate.get("action")}
@@ -207,6 +221,26 @@ class Handoff:
                     "will report when it is done. Call claude_status when they next write or ask; "
                     "do not launch a second one, and do not edit that checkout while it runs.",
         })
+
+    def _authorise(self, args: Dict[str, Any], workdir: Path, ticket: Optional[Path],
+                   brief: str, dirty: Optional[int]) -> tuple:
+        """The yes, from whichever side of the fence this call is on.
+
+        In an interactive session it is the gate, asked now. In a dispatched worker there is
+        nobody to ask -- the gate fails closed and would simply refuse -- so the yes is the
+        one-time token the card carries, minted by `claude_card` in the session where a human
+        WAS present. Consuming it here is what makes one approval authorise exactly one run.
+
+        The branch is on the environment, not on an argument: a model cannot put itself on
+        the worker side of it by passing a flag.
+        """
+        if os.environ.get("HERMES_SESSION_SOURCE") != WORKER_MARKER:
+            return self._ask_user(workdir, ticket, brief, dirty)
+        ok, why = approval_token.consume(str(args.get("approval_token") or ""),
+                                         brief, str(workdir))
+        if ok:
+            return True, {"action": "token", "reason": "approval carried from the card"}
+        return False, {"action": "no_token", "reason": why, "blocked_no_human": True}
 
     def _ask_user(self, workdir: Path, ticket: Optional[Path], brief: str,
                   dirty: Optional[int]) -> tuple:

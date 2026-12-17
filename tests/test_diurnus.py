@@ -316,3 +316,68 @@ class TestTheSettingsFile:
         (tmp_path / config.SETTINGS).write_text('format = "md"\n', encoding="utf-8")
         assert journal.is_xit(tmp_path) is False
         assert journal.is_xit(repo=tmp_path / "nope") is True  # absent: assume the normal one
+
+
+class TestTheReadOnlySwitch:
+    """`settings` plus `register`: which tools a profile gets, decided by its own home.
+
+    The switch exists for one reason: buddy answers out loud in two seconds, which it can only
+    do with `enable_thinking: false`, and a model that does not think has no business
+    committing to a git repository. Mail and the calendar need no such switch — neither can
+    write anything at all.
+    """
+
+    def test_a_home_with_no_file_keeps_the_writer(self, tmp_path):
+        """The orchestrator's home has no diurnus.yaml, and that must mean "everything"."""
+        from diurnus import settings
+
+        assert settings.read_only(settings.load(tmp_path / "absent.yaml")) is False
+
+    def test_read_only_is_read_from_the_profiles_own_file(self, tmp_path):
+        from diurnus import settings
+
+        path = tmp_path / "diurnus.yaml"
+        path.write_text("read_only: true\n", encoding="utf-8")
+        assert settings.read_only(settings.load(path)) is True
+
+    def test_a_broken_file_is_not_swallowed(self, tmp_path):
+        """The one case this does not forgive: a typo in the profile that is supposed to be
+        read-only would otherwise hand the robot a writer."""
+        import pytest as _pytest
+
+        from diurnus import settings
+
+        path = tmp_path / "diurnus.yaml"
+        path.write_text("- to nie jest mapa\n", encoding="utf-8")
+        with _pytest.raises(ValueError, match="mapping"):
+            settings.load(path)
+
+    def test_a_read_only_profile_never_registers_the_writer(self, tmp_path, monkeypatch):
+        """Not disabled, not guarded inside the handler: absent. A tool that is not there
+        cannot be called by a model that misread its own instructions."""
+        import diurnus
+
+        monkeypatch.setenv("TRISMEGISTOS_DIURNUS_CONFIG", str(tmp_path / "diurnus.yaml"))
+        (tmp_path / "diurnus.yaml").write_text("read_only: true\n", encoding="utf-8")
+        registered = []
+        diurnus.register(_Ctx(registered))
+        assert registered == list(diurnus.READERS)
+        assert "diurnus_note" not in registered
+
+    def test_a_writing_profile_registers_all_three(self, tmp_path, monkeypatch):
+        import diurnus
+
+        monkeypatch.setenv("TRISMEGISTOS_DIURNUS_CONFIG", str(tmp_path / "absent.yaml"))
+        registered = []
+        diurnus.register(_Ctx(registered))
+        assert registered == ["diurnus_today", "diurnus_backlog", "diurnus_note"]
+
+
+class _Ctx:
+    """The plugin context, reduced to the one call `register` makes."""
+
+    def __init__(self, sink):
+        self._sink = sink
+
+    def register_tool(self, name, **_):
+        self._sink.append(name)

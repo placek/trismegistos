@@ -57,6 +57,17 @@ terminal:
   # place that could invalidate it.
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The private extract root, and this mount is INVERTED from what decision 0006 wrote.
+    # It existed so an extract of a mail or an agenda was readable by the local profiles and
+    # unreadable by heavy -- and this profile was deliberately NOT given it, because its
+    # compaction went to OpenRouter. Both halves of that changed on 2026-12-17: the profiles
+    # that produced extracts are gone and this one reads that data itself, and `auxiliary`
+    # above is local now. So the extract root belongs here, and still nowhere near heavy.
+    #
+    # Deliberately NOT the scratch root from decision 0002: that lives at
+    # /srv/data/projects/.scratch/<session>/, inside the tree heavy mounts read-write, so a
+    # temp file there would read as a precaution and be plain text to Claude.
+    - /home/placek/.local/state/trismegistos/private:/home/placek/.local/state/trismegistos/private
     # The journal, masked out. `diurnus` is the only profile allowed near it, and that
     # claim is only true if the bytes are out of reach too: the projects mount above
     # would otherwise put Paweł's whole day one `cat` away from every ordinary session.
@@ -304,8 +315,14 @@ auxiliary:
   # the derived title standing. Verified alternates, both reasoning-disablable:
   #   nvidia/nemotron-3.5-lightning:free   3B active, free, 1M ctx, 0.65 s
   #   inclusionai/ling-3.0-flash           $0.021/M, 262k ctx, 0.82 s
+  # OFF since 2026-12-17, and the pins below are kept as the record of what was measured
+  # rather than as live settings. This profile can now read mail, the calendar and the
+  # journal, so every auxiliary call it makes may carry somebody's day in it — and titling is
+  # the only one that fires UNPROMPTED, once per session, for a string nobody reads twice.
+  # Disabling it is cheaper than moving it: the instant derived title (the conversation's
+  # first line) stays, and that was always good enough.
   title_generation:
-    enabled: true
+    enabled: false
     # A model call that fails leaves the instant derived title in place, which
     # is why a title is the safe place to try an unproven model.
     model_upgrade_enabled: true
@@ -344,9 +361,20 @@ auxiliary:
   # Alternates:
   #   inclusionai/ling-3.0-flash   $0.021/$0.063, 262k ctx, cheaper
   #   qwen/qwen3.7-flash           $0.03/$0.13, 1M ctx, same family as local
+  # LOCAL since 2026-12-17. Everything above this line is the measurement that justified
+  # sending compaction to OpenRouter, and all of it still holds — except the premise. This
+  # profile now carries mail_show, calendar_agenda and diurnus_today, so the conversation
+  # compaction is handed may contain a mail body, an agenda and somebody's whole day. That
+  # cannot leave the machine, whatever it costs here.
+  #
+  # What it costs, stated plainly: a full-context compaction now runs on the local 27B, on
+  # the same single llama.cpp slot the turn itself uses, so a long coding session pauses
+  # while it happens. It fires only when a conversation runs out of context, which is rare
+  # and is the moment you are already waiting anyway. `provider: auto` means "the main
+  # model"; the OpenRouter pins stay as comments, not as values.
   compression:
-    provider: openrouter
-    model: deepseek/deepseek-v4.1-flash
+    provider: auto
+    model: ""
     # Summarising is not reasoning; thinking tokens here are pure latency.
     reasoning_effort: none
     # Informational only: Hermes clamps compression to a 300 s floor
@@ -508,6 +536,18 @@ plugins:
   #   slash command you type never reaches the hook, and one yes covers the tree that
   #   orchestrator names. Also sweeps $TRISMEGISTOS_SCRATCH/<session>/ at session end.
   #   Settings in gate.yaml beside this file.
+  # private/mail, private/agenda, private/diurnus — local, plugins/private/. The reading and
+  #   writing surface for Paweł's own data: mail_search, mail_show, calendar_agenda,
+  #   diurnus_today, diurnus_backlog, diurnus_note. They used to live in three profiles of
+  #   their own, reached by a kanban card; a quick lookup then cost a dispatcher tick and a
+  #   cold session, which is a heavy answer to a question that was never about privacy. The
+  #   fear was a model WRITING without thinking, and only one of these can write at all —
+  #   so the boundary moved to `read_only` in each profile's own diurnus.yaml, and the
+  #   profiles went away. See the sixth amendment to docs/decisions/0006.
+  #
+  #   THE PRICE, paid in `auxiliary` below: a session here can now hold a mail body, and
+  #   compaction ships the whole conversation to whatever that block names. It names the
+  #   local model from now on, and titling is off.
   # trismegistos/announce — local: announce_done, plus two hooks and a watcher thread. The
   #   robot on the desk, told out loud about the three things worth leaving the keyboard for:
   #   long work that finished (the tool, refused below a measured floor so a quick edit can
@@ -541,6 +581,9 @@ plugins:
   enabled:
     - mnemosyne
     - platforms/telegram
+    - private/agenda
+    - private/diurnus
+    - private/mail
     - trismegistos/announce
     - trismegistos/escalate
     - trismegistos/gate

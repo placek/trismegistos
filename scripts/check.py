@@ -24,10 +24,14 @@ from typing import Optional
 import stack  # scripts/stack.py: the settings that must agree between presets and config
 
 REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
+                    "private/mail": {"mail_search", "mail_show"},
+                    "private/agenda": {"calendar_agenda"},
+                    "private/diurnus": {"diurnus_today", "diurnus_backlog",
+                                        "diurnus_note"},
                     "trismegistos/graft": {"graft_wire"},
                     "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
                                              "record_outcome", "claude_task", "claude_status",
-                                             "claude_stop"},
+                                             "claude_stop", "claude_card", "kanban_await"},
                     "web/defuddle": {"web_research"}}
 # Hooks-only plugins: they register no tools, so the loop above would report them as fine
 # while they sat broken. The gate is the one that decides whether an orchestrator asks
@@ -802,20 +806,25 @@ def check_approval_context() -> None:
 # borrow a capability with. It is on this list for the same reason as the other two -- it hears
 # whatever is said at the desk, and compaction ships a whole conversation to whatever
 # auxiliary.compression names.
+# What each named profile is linked, exactly. Two profiles, because mail, calendar and diurnus
+# stopped being profiles on 2026-12-17 and became plugins the two entrypoints carry: a quick
+# lookup through a card cost a dispatcher tick and a cold session, which was a heavy answer to
+# a question that turned out to be about WRITING, not about reading. See the sixth amendment to
+# docs/decisions/0006.
 LOCAL_ONLY_PROFILES = {
-    "mail": {"private/mail"},
-    "calendar": {"private/agenda"},
-    "diurnus": {"private/diurnus"},
-    # The robot's body and nothing else. It carried mail, agenda and diurnus until the robot
-    # learned to speak outside a turn: a card on `personal` plus an announcement when that card
-    # closes is now a mechanism a voice turn can use, so a live microphone in a room no longer
-    # has the mail store in its own tool list.
-    "buddy": {"private/stackchan"},
+    # The robot: its body, plus Paweł's own data read-only. `read_only: true` in its own
+    # diurnus.yaml is what withholds the one tool here that can write.
+    "buddy": {"private/agenda", "private/diurnus", "private/mail", "private/stackchan"},
+    # The card receiver. Not private data at all -- it spends the subscription.
+    "claude": {"trismegistos/escalate"},
 }
 # The profiles that read a STORE of the operator's data and therefore carry the handling
 # skills. buddy does not: it has no `skills` toolset to surface them with, because every
 # toolset is prompt weight on a profile whose budget is latency.
-PRIVATE_SKILL_PROFILES = ("mail", "calendar", "diurnus")
+# Nothing: neither remaining named profile carries skills. buddy has no `skills` toolset to
+# surface them with (every toolset is prompt weight on a profile whose budget is latency), and
+# the claude worker reads one card and forwards it.
+PRIVATE_SKILL_PROFILES = ()
 # Keys that would let a local-only profile reach a remote model. Emptied by
 # `make profile-strip-credentials`; present-and-set means the restriction is off.
 REMOTE_KEYS = ("ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY")
@@ -959,13 +968,19 @@ def _session_tools(profile_home: Path) -> dict | None:
 # The tools each local-only profile exists to provide. A profile whose session does not
 # carry these is a profile that cannot do its job -- which is exactly how this failed once:
 # the plugin loaded and registered both tools, and the session had neither.
-PROFILE_TOOLS = {"mail": ("mail_search", "mail_show"), "calendar": ("calendar_agenda",),
-                 "diurnus": ("diurnus_today", "diurnus_backlog", "diurnus_note"),
-                 # The robot's three, plus the one it asks everything else with: with mail,
-                 # agenda and diurnus gone from this profile, a session without `kanban_create`
-                 # cannot reach them at all and the robot would answer "nie wiem" forever.
-                 "buddy": ("stackchan_say", "stackchan_status", "stackchan_battery",
-                           "kanban_create")}
+PROFILE_TOOLS = {
+    # The robot's body, plus the five readers it answers questions from.
+    "buddy": ("stackchan_say", "stackchan_status", "stackchan_battery",
+              "mail_search", "mail_show", "calendar_agenda",
+              "diurnus_today", "diurnus_backlog"),
+    # The worker's whole job: start the run, watch it, report on the card.
+    "claude": ("claude_task", "claude_status", "kanban_comment", "kanban_complete"),
+}
+#: Tools that must NOT reach a profile's session. The positive list above cannot express this
+#: and it is the half that matters here: `read_only` withholding `diurnus_note` from the robot
+#: is the entire reason the three plugins could come back into a no-think profile at all. A
+#: regression would be invisible -- the robot would simply start committing.
+PROFILE_TOOLS_FORBIDDEN = {"buddy": ("diurnus_note",)}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking
@@ -1176,15 +1191,46 @@ def check_private_profiles() -> None:
     human does not paste a mail into a card on the other board, is not checkable at all
     and is recorded in decision 0006 rather than here.
     """
-    print("private profiles (mail, calendar, buddy)")
+    print("named profiles (buddy, claude)")
     home = Path(os.environ["HERMES_HOME"])
 
-    # 1. The default profile must not see them at all. Discovery scans <home>/plugins, so
-    #    a `private` link here would put mail_search in every ordinary session.
+    # 1. The default profile DOES see them, and this rule is the inverse of what it was until
+    #    2026-12-17. The restriction used to be "mail and the calendar must not be discoverable
+    #    from a profile that talks to a remote model", enforced by keeping `private` out of
+    #    this home. It is retired: the orchestrator carries all three on purpose, because a
+    #    quick lookup through a card cost a dispatcher tick and a cold session. What replaced
+    #    it is in rule 1b below -- the conversation that may now hold a mail body must not be
+    #    compacted off this machine.
     if (home / "plugins" / "private").exists():
-        fail("plugins/private is linked into the DEFAULT profile: mail tools in every session")
+        ok("the default profile carries the private plugins (mail, calendar, journal)")
     else:
-        ok("the default profile cannot discover the private plugins")
+        fail("plugins/private is NOT linked into the default profile: mail_search, "
+             "calendar_agenda and diurnus_* reach no ordinary session (`make install`)")
+
+    # 1b. ...and therefore every auxiliary task here runs on the local model. `compression` is
+    #    handed the WHOLE conversation and `title_generation` fires unprompted; with mail in
+    #    that conversation, an OpenRouter pin here is the leak the retired restriction existed
+    #    to prevent. Titling is expected OFF: it is the only unprompted one and the least
+    #    useful.
+    try:
+        import hermes_yaml
+        default_cfg = hermes_yaml.safe_load((home / "config.yaml").read_text()) or {}
+    except Exception as exc:                                        # noqa: BLE001
+        fail(f"cannot read the default profile's config.yaml: {exc}")
+        default_cfg = {}
+    aux = default_cfg.get("auxiliary") or {}
+    remote = [task for task in ("compression", "title_generation")
+              if (aux.get(task) or {}).get("enabled", True)
+              and ((aux.get(task) or {}).get("provider") not in (None, "", "auto")
+                   or (aux.get(task) or {}).get("model"))]
+    if remote:
+        fail(f"the default profile pins auxiliary {remote} off the local model while carrying "
+             "mail_show: a compaction would ship somebody's mail to that provider")
+    elif (aux.get("title_generation") or {}).get("enabled", True):
+        warn("title_generation is on in the default profile: it is local, but it is also the "
+             "only auxiliary task that fires unprompted, for a string nobody reads twice")
+    else:
+        ok("the default profile keeps every auxiliary task local, titling off")
 
     for profile_id, plugin in sorted(LOCAL_ONLY_PROFILES.items()):
         profile_home = home / "profiles" / profile_id
@@ -1192,13 +1238,19 @@ def check_private_profiles() -> None:
             warn(f"profile '{profile_id}' is not created yet (`make profiles` says how)")
             continue
 
-        # 2. Exactly its own plugin, and not the other one. Linking the namespace instead
-        #    of the plugin would put both manifests in both profiles.
-        installed = {f"private/{p.name}" for p in (profile_home / "plugins" / "private").iterdir()
-                     if p.is_dir() or p.is_symlink()} if (profile_home / "plugins" / "private").is_dir() else set()
+        # 2. Exactly what it is meant to carry, across every namespace. Named rather than
+        #    counted: `claude` is linked out of `trismegistos/` and the robot out of
+        #    `private/`, and a plugin that appears in the wrong home is the failure this
+        #    catches -- the robot acquiring `claude_task`, say.
+        installed = set()
+        for namespace in ("private", "trismegistos"):
+            root = profile_home / "plugins" / namespace
+            if root.is_dir():
+                installed |= {f"{namespace}/{entry.name}" for entry in root.iterdir()
+                              if entry.is_dir() or entry.is_symlink()}
         expected = set(plugin or ())
         if installed == expected:
-            ok(f"{profile_id}: {sorted(expected) or 'no private plugin'} and nothing else")
+            ok(f"{profile_id}: {sorted(expected) or 'no plugin'} and nothing else")
         else:
             fail(f"{profile_id}: expected {sorted(expected) or 'nothing'}, "
                  f"found {sorted(installed) or 'nothing'}")
@@ -1289,7 +1341,13 @@ def check_private_profiles() -> None:
                 leaked = [tool for tool in sorted(have)
                           if any(tool.startswith(m) or tool == m for m in EGRESS_MARKERS)]
                 missing = [t for t in PROFILE_TOOLS[profile_id] if t not in have]
-                if missing:
+                forbidden = [t for t in PROFILE_TOOLS_FORBIDDEN.get(profile_id, ())
+                             if t in have]
+                if forbidden:
+                    fail(f"{profile_id}/{surface}: {forbidden} IS in the session and must not "
+                         f"be -- check `read_only` in {profile_home}/diurnus.yaml; a profile "
+                         "that does not think must not be able to commit")
+                elif missing:
                     fail(f"{profile_id}/{surface}: {missing} not in the session "
                          f"(toolsets {resolved['toolsets']}) -- declare "
                          f"platform_toolsets.{surface}")
@@ -1459,7 +1517,13 @@ def _check_journal_mount(profile_id: str, config: dict) -> None:
 # them is a different question from the session having them, and only the second one
 # matters -- see check_default_session.
 DEFAULT_PROFILE_TOOLS = ("claude_task", "claude_status", "claude_stop", "escalate",
-                         "escalation_status", "record_outcome", "graft_wire")
+                         "escalation_status", "record_outcome", "graft_wire",
+                         # The card door and the wait that makes a board usable from one turn.
+                         "claude_card", "kanban_await",
+                         # Paweł's own data, read here and written in the one place it may be:
+                         # this is the profile that thinks before it commits.
+                         "mail_search", "mail_show", "calendar_agenda",
+                         "diurnus_today", "diurnus_backlog", "diurnus_note")
 
 
 def check_default_session() -> None:

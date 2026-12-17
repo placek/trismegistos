@@ -13,10 +13,11 @@
 #      `reasoning_effort: low` leaves 155 characters of reasoning and 52 completion tokens
 #      where `enable_thinking: false` leaves 0 and 13.
 #
-# This profile is not a kanban WORKER -- nothing is ever assigned to `buddy`, because a card
-# dispatched to a robot would run a turn with nobody in the room. It does WRITE cards now:
-# mail, the calendar and the journal were taken off it, and asking for them is what the
-# `kanban` toolset below is for. See docs/decisions/0006 and its fifth amendment.
+# Nothing on the kanban at all: no board of its own, no cards assigned to it, no `kanban`
+# toolset to pay prefill for. A card dispatched to a robot would run a turn with nobody in the
+# room, and a card written BY the robot was a one-day experiment that the sixth amendment to
+# docs/decisions/0006 undid -- the three capabilities are back in this profile instead,
+# read-only.
 
 # The NO-THINK shim on 8092, not the `low` one on 8091 and not Laya's on 8090. All three
 # are the same effort/server.py; this one injects `enable_thinking: false` rather than a
@@ -52,19 +53,16 @@ agent:
     - code_execution
     - vision
 
-# Four toolsets, and each one earns its place out loud:
+# Three toolsets, and each one earns its place out loud:
 #   terminal  -- "what time is it" is answered by running `date`, which is what Hermes' own
 #                prompt tells the agent to do rather than guess.
 #   memory    -- a companion that forgets everything between turns is a search box.
 #   clarify   -- somebody is standing there and can answer a question.
-#   kanban    -- the fourth, added when mail, agenda and diurnus were taken OFF this profile.
-#                It is how the robot asks for them now: a card on `personal` with assignee
-#                `mail`, `calendar` or `diurnus`, and the answer comes back out loud when the
-#                card closes (the announce plugin watches the board). It costs what the
-#                argument above says a toolset costs -- about a second of prefill whenever the
-#                prompt cache has been evicted -- and it buys the only thing that made the
-#                stricter isolation possible: a way to ask at all. A live microphone in a room
-#                does not get to read the mail store itself.
+# `kanban` was here for one day, between the morning of 2026-12-17 and the evening of the
+# same day, as the way for the robot to ASK another profile for mail, the calendar or the
+# journal. It is gone again, and so is the asking: the three plugins are back in this profile,
+# read-only, so there is nothing left to ask for. One toolset of prefill saved, and a card
+# fewer between a question and its answer.
 # Everything else was left out on the token argument above, not on principle. If one is
 # added back, say in the commit what it bought and what it cost in prefill.
 #
@@ -83,7 +81,6 @@ platform_toolsets:
     - coding
     - memory
     - clarify
-    - kanban
   # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
   # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
   # `hermes-local` composite, which for a profile whose plugins register into `coding` is
@@ -94,12 +91,10 @@ platform_toolsets:
     - coding
     - memory
     - clarify
-    - kanban
   buddy:
     - coding
     - memory
     - clarify
-    - kanban
 
 # No pins: `auto` means the main model, and the main model is local. This profile hears
 # personal things -- what is on somebody's mind at the desk -- so the same rule the mail
@@ -128,18 +123,21 @@ security:
 
 plugins:
   enabled:
-    # The robot itself, and nothing else: a gateway PLATFORM, not a toolset. Registers `buddy`.
+    # Paweł's own data, READ-ONLY, and the asymmetry is the whole point of this profile's
+    # relationship with it. `mail` and `agenda` need no switch: neither can write anything,
+    # by construction -- the subcommand is a literal in each plugin and no path reaches
+    # `notmuch tag` or `gcalcli add`. `diurnus` CAN write, so `make profiles` drops a
+    # `diurnus.yaml` with `read_only: true` into this profile's home, and the plugin then
+    # registers only `diurnus_today` and `diurnus_backlog`.
     #
-    # It used to carry private/mail, private/agenda and private/diurnus as well, on the
-    # argument that there is no synchronous cross-profile call in Hermes -- true, and the
-    # reason the kanban route was rejected: it costs a 60s dispatcher tick plus a cold worker,
-    # which is not a mechanism for a turn that answers in two seconds.
-    #
-    # What changed is that the robot can now speak OUTSIDE a turn (`POST /announce`, the
-    # stackchan platform's own socket). An answer that arrives a minute later finally has
-    # somewhere to go, so the card is a mechanism after all -- and this profile is a live
-    # microphone in a room, which is the last place the mail store should be readable from.
-    # It asks now, and the announce plugin reads the answer out when the card closes.
+    # The reason is this profile's own configuration: it answers out loud in about two
+    # seconds, which it can only do with `enable_thinking: false`, and a model that does not
+    # think has no business committing to a git repository. It can say what is on today; it
+    # cannot write into the day.
+    - private/agenda
+    - private/diurnus
+    - private/mail
+    # The robot itself: a gateway PLATFORM, not a toolset. Registers `buddy`.
     - private/stackchan
   disabled: []
 
