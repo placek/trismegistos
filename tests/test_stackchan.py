@@ -476,3 +476,97 @@ class TestDeviceAPI:
 
         assert status == 200 and api["json"].loads(body)["commands"] == []
         assert waited >= 0.3, "the poll came back at once on an empty queue"
+
+
+class TestTheGateOnAnInboundClip:
+    """`heard`: whether anything was actually said, decided before a turn exists.
+
+    The device records on its own wake word, which fires on doors, coughs and the television.
+    Each false firing used to become a turn whose transcript core replaced with its own
+    sentinel, which the model read out as "nie słyszę" -- a dozen an hour, each also a line in
+    the chat.
+    """
+
+    def test_a_sentence_passes_and_carries_its_transcript(self):
+        from stackchan import heard
+
+        verdict = heard.judge("Co mam dziś?", '"Co mam dziś?"\n[User sent audio: /tmp/x.wav]')
+        assert (verdict.action, verdict.transcript) == ("speak", "Co mam dziś?")
+        assert verdict.drop is False
+
+    def test_cores_own_silence_sentinel_is_the_thing_dropped(self):
+        """The exact note `transcribe_one_clip` returns for an empty transcript. Matching the
+        SILENCE note rather than the failure one is the safe direction: an upstream rewording
+        costs a spoken "nie słyszę", never a deaf robot."""
+        note = ("[The user sent a voice message but it came through empty or inaudible — "
+                "speech-to-text returned no words. Do not guess at the content; ask the user "
+                "to resend or type it out.]")
+        assert heard_judge(None, note).action == "drop"
+
+    def test_a_failed_transcription_still_reaches_the_agent(self):
+        """Silence and deafness are opposite situations. A broken transcriber must not make
+        the robot quietly ignore everything said to it -- the agent has to be able to say so."""
+        note = ("[voice message could not be transcribed automatically; the audio is "
+                "available at: /tmp/x.wav]")
+        assert heard_judge(None, note).action == "deaf"
+
+    def test_a_transcript_with_no_words_in_it_is_not_speech(self):
+        for text in ("...", "???", "   ", "[muzyka]"):
+            assert heard_judge(text, "").drop is True, text
+
+    def test_a_configured_hallucination_is_refused_whole(self):
+        """`ignore` is for the phrases THIS room's STT invents out of silence, added once they
+        have been seen in the log. A full match, so a sentence that merely contains one is
+        still heard."""
+        cfg = {"ignore": [r"dziękuję(\.|!)?", r"napisy stworzone przez .*"]}
+        assert heard_judge("Dziękuję.", "", cfg).drop is True
+        assert heard_judge("Napisy stworzone przez społeczność Amara.org", "", cfg).drop is True
+        assert heard_judge("Dziękuję, to wszystko na dziś", "", cfg).action == "speak"
+
+    def test_a_broken_pattern_does_not_make_the_robot_deaf(self):
+        assert heard_judge("Co mam dziś?", "", {"ignore": ["("]}).action == "speak"
+
+    def test_the_gate_transcribes_once_and_hands_the_text_on(self):
+        """The whole point of using core's gate transcriber: the turn that follows reuses this
+        transcript instead of running STT a second time."""
+        import asyncio
+
+        from stackchan import heard
+
+        calls = []
+
+        async def transcribe(path):
+            calls.append(path)
+            return "Zapisz mleko", f'"Zapisz mleko"\n[User sent audio: {path}]'
+
+        verdict = asyncio.run(heard.at_the_gate("/tmp/clip.wav", transcribe=transcribe))
+        assert calls == ["/tmp/clip.wav"]
+        assert verdict.transcript == "Zapisz mleko"
+
+    def test_a_transcriber_that_raises_lets_the_clip_through(self):
+        import asyncio
+
+        from stackchan import heard
+
+        async def boom(path):
+            raise RuntimeError("whisper is gone")
+
+        assert asyncio.run(heard.at_the_gate("/tmp/clip.wav", transcribe=boom)).action == "deaf"
+
+    def test_switching_the_gate_off_restores_the_old_behaviour(self):
+        import asyncio
+
+        from stackchan import heard
+
+        async def transcribe(path):  # pragma: no cover - must not be called
+            raise AssertionError("the gate ran with enabled: false")
+
+        verdict = asyncio.run(heard.at_the_gate("/tmp/clip.wav", cfg={"enabled": False},
+                                               transcribe=transcribe))
+        assert verdict.action == "deaf" and verdict.drop is False
+
+
+def heard_judge(transcript, note, cfg=None):
+    from stackchan import heard
+
+    return heard.judge(transcript, note, cfg)

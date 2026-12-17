@@ -72,6 +72,21 @@ checked from the checkout are marked `TODO(verify)`.
   here; they are reported per line (`unread`) rather than guessed at, and a write
   that would add a parse error is rolled back.
 
+## What the robot hears
+
+- A clip is transcribed at the gate and a turn starts only if there were words,
+  so a wake-word false firing is silent now. What that cannot catch is STT
+  **inventing** words onto silence — a hallucinated "dziękuję" has a transcript
+  and is therefore speech. `gate.ignore` in `stackchan.yaml` takes regexes for
+  the ones this room actually produces; it is empty by default, because a list
+  written without measuring is a list that refuses real sentences.
+- Silence and deafness are told apart by the wording of core's own sentinel. If
+  a Hermes update rewords it, the gate stops dropping anything and the robot goes
+  back to answering "nie słyszę" — noisy rather than deaf, and `make check` fails
+  on it.
+- A dropped clip is never echoed anywhere: no turn, no chat line, no face. The
+  device still perks up, because the wake word fired on the board.
+
 ## What the robot announces
 
 - Nothing here knows whether anybody is at the desk. The only liveness the

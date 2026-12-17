@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict
 
-from . import announcer
+from . import announcer, heard
 
 DEFAULTS: Dict[str, Any] = {
     "enabled": True,
@@ -47,6 +47,11 @@ DEFAULTS: Dict[str, Any] = {
     "turn_ttl_s": 180,
     # Longest clip the device may upload. 16 kHz mono 16-bit is 32 kB/s, so this is ~60s.
     "max_upload_bytes": 2_000_000,
+    # The gate on an inbound clip: whether anything was actually said. The device records on
+    # its own wake word, which fires on doors and coughs, and a turn on silence is a spoken
+    # "nie słyszę" plus a line in the chat. Keys and reasoning live with the policy, in
+    # heard.py.
+    "gate": dict(heard.DEFAULTS),
     # `POST /announce`: when the stack may push a line at the speaker from outside a turn.
     # The keys and the reasoning behind each number live with the policy that reads them,
     # in announcer.py, so there is one place to change a limit and no copy to drift.

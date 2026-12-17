@@ -33,7 +33,7 @@ from gateway.config import Platform, PlatformConfig
 from gateway.platforms.base import BasePlatformAdapter, SendResult, cache_audio_from_bytes_async
 from gateway.platforms.event import MessageEvent, MessageType
 
-from . import announcer, audio, body, device, http_api, settings, speech_text
+from . import announcer, audio, body, device, heard, http_api, settings, speech_text
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,17 @@ CHAT_ID = "stackchan"
 def check_requirements() -> bool:
     """Nothing to install: a socket and the standard library."""
     return True
+
+
+def _forget_clip(path: str) -> None:
+    """Remove a cached clip no turn will ever read. Never raises: a file that is already gone
+    is the normal case when two drops race, and a cache that cannot be written to is Hermes'
+    problem rather than this turn's."""
+    import os
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 class StackchanAdapter(BasePlatformAdapter):
@@ -162,10 +173,32 @@ class StackchanAdapter(BasePlatformAdapter):
             # it as `self.cache_audio_from_bytes` raises AttributeError inside this try, which
             # would drop EVERY clip and log it as "the turn fell over".
             path = await cache_audio_from_bytes_async(audio, ext=".wav")
+            source = self.build_source(CHAT_ID, chat_name="Stack-chan", chat_type="dm")
+
+            # The gate. The wake word fires on doors, coughs and the television, and each of
+            # those used to become a turn whose transcript core replaced with "came through
+            # empty or inaudible", which the model dutifully read out as "nie słyszę" -- a
+            # dozen an hour, each one also a line in the chat. Transcribe first; start a turn
+            # only if there were words. See `heard.py` for what is and is not dropped.
+            verdict = await heard.at_the_gate(
+                path, adapter=self, source=source, cfg=self._cfg.get("gate") or {})
+            if verdict.drop:
+                logger.info("[buddy] nothing was said (%s) -- no turn", verdict.reason)
+                # Both halves matter. The clip is removed because nothing will ever read it
+                # (core's own gate does the same with the clips it fetched only to check), and
+                # the window is released because `_on_turn` took it -- leaving it held answers
+                # 409 to every later clip until `turn_ttl_s`, which is this plugin's oldest bug.
+                await asyncio.to_thread(_forget_clip, path)
+                self._window.finish()
+                return
+            if verdict.transcript:
+                # One STT call per clip: the turn reuses this instead of transcribing again.
+                heard.remember(path, verdict.transcript)
+
             event = MessageEvent(
                 text="",
                 message_type=MessageType.VOICE,     # the ONLY type Hermes auto-transcribes
-                source=self.build_source(CHAT_ID, chat_name="Stack-chan", chat_type="dm"),
+                source=source,
                 media_urls=[str(path)],
                 media_types=["audio/wav"])
             logger.info("[buddy] handing %d bytes of speech to Hermes", len(audio))

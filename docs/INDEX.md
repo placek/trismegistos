@@ -26,6 +26,7 @@ updated: 2026-12-17
 | [log/2026-12-17-the-bridge-the-model-could-not-cross.md](log/2026-12-17-the-bridge-the-model-could-not-cross.md) | log | done |
 | [log/2026-12-17-the-robot-speaks-first.md](log/2026-12-17-the-robot-speaks-first.md) | log | done |
 | [log/2026-12-17-the-journal-moves-in.md](log/2026-12-17-the-journal-moves-in.md) | log | done |
+| [log/2026-12-17-the-robot-stops-answering-the-door.md](log/2026-12-17-the-robot-stops-answering-the-door.md) | log | done |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
