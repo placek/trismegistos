@@ -1372,6 +1372,31 @@ def check_private_profiles() -> None:
                 fail(f"{profile_id}: the stackchan adapter does not register `trusted_inbound` -- "
                      "every clip will be dropped at the ingress gate for having no user_id, silently")
 
+            # The gate that stops a turn on silence recognises core's empty-transcript sentinel
+            # by its own words. If that wording changes upstream, the gate stops dropping
+            # anything -- the robot goes back to saying "nie słyszę" at every door and cough,
+            # which is noisy rather than deaf, and is exactly the kind of silent regression
+            # worth a check. Read from the pinned Hermes rather than remembered.
+            try:
+                from gateway import run_inbound_transcription as _stt_src
+                from hermes_plugins.private__stackchan import heard as _heard  # noqa: F401
+                _marker_present = _heard.SILENCE_MARKER in Path(_stt_src.__file__).read_text(
+                    encoding="utf-8")
+            except Exception:                                           # noqa: BLE001
+                # The plugin is imported under a different name per Hermes home; fall back to
+                # the repo's own copy, which is the file that would be edited anyway.
+                _heard_src = (Path(__file__).resolve().parents[1]
+                              / "plugins/private/stackchan/heard.py").read_text(encoding="utf-8")
+                _marker = _heard_src.split('SILENCE_MARKER = "')[1].split('"')[0]
+                from gateway import run_inbound_transcription as _stt_src
+                _marker_present = _marker in Path(_stt_src.__file__).read_text(encoding="utf-8")
+            if _marker_present:
+                ok(f"{profile_id}: the silence sentinel the clip gate matches still exists in core")
+            else:
+                fail(f"{profile_id}: core no longer says what the clip gate looks for -- every "
+                     "wake-word false firing will become a spoken 'nie słyszę' again "
+                     "(plugins/private/stackchan/heard.py: SILENCE_MARKER)")
+
         # 11. The container has no network. The plugins run HOST-side, so notmuch and gcalcli
         #    are unaffected; the container writes an extract to a mounted path and needs
         #    nothing from the network to do it. Without this, `curl` from terminal() is an

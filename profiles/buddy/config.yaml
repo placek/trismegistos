@@ -176,6 +176,12 @@ gateway:
       enabled: true
 
 # ── the voice loop, which is now Hermes' and not a bridge's ───────────────────────────────
+# One thing about it is NOT Hermes': whether a clip becomes a turn at all. The device records
+# on its own wake word, which fires on doors, coughs and the television, and core answers an
+# empty transcript with a sentinel that tells the model to ask the user to resend -- which it
+# read out loud, a dozen times an hour. `plugins/private/stackchan/heard.py` transcribes the
+# clip at the gate and starts a turn only if there were words; `gate:` in stackchan.yaml is
+# where it is tuned or switched off.
 # Inbound: the adapter marks a clip MessageType.VOICE, which is the one type Hermes
 # transcribes deterministically on the way in (run_inbound_transcription.py:208). There is no
 # STT tool in core to forget to call -- `_CONFIG_ONLY_TOOLSETS = {"stt"}` -- which is exactly
