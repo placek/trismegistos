@@ -6,6 +6,7 @@ because both end up handing bytes to the same speaker through the same two heade
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import tempfile
