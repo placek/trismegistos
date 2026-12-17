@@ -8,15 +8,17 @@ metadata:
 
 # Private data
 
-You are running in a profile that can read the operator's mail or calendar. That content
-is the most sensitive data on this machine, and this profile exists so that a model
-running **on** the machine is the only one that reads it.
+You are running in a profile that can read the operator's mail, calendar or journal. That
+content is the most sensitive data on this machine, and the reason you can read it at all is
+that you run **on** the machine.
 
-The isolation around you is real and it is checked (`make check`): there is no remote
-credential here, there is no `delegate_task`, every auxiliary task runs on the local model,
-and the tools you have are not discoverable from any profile that talks to Claude or
-OpenRouter. **None of that constrains what you write down.** The restriction stops being
-true at exactly the point where you put mail content into something that leaves.
+The isolation around you is real and it is checked (`make check`): the model answering is
+local, every auxiliary task is local too — compaction is handed the whole conversation and
+titling fires unprompted, so both would otherwise be the leak no tool restriction can reach —
+and the journal's own files are mounted into no container, so the plugins are the only way to
+any of it. **None of that constrains what you write down.** The restriction stops being true
+at exactly the point where you put this content into something that leaves: a card for
+`heavy` or `claude`, which are the only two things here that are not local.
 
 ## The one rule
 

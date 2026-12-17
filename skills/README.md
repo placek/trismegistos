@@ -70,7 +70,7 @@ its work to another procedure, but it starts and finishes inside one run.
 
 | Skill | What it does |
 |---|---|
-| `delegate` | Hands work bigger than a surgical edit to a `delegate_task` child as a ticket, verifies what comes back, and proposes escalating to Claude Code when the check fails |
+| `delegate` | Hands work bigger than a surgical edit to `heavy` or `claude` as a kanban card, waits for it with `kanban_await`, verifies what comes back, and proposes the judged door when a check fails |
 | `diagnose` | The diagnosis loop: build a tight red loop first, reproduce, minimise, rank falsifiable hypotheses, instrument, fix behind a regression test |
 | `refactor` | Changes shape without changing behaviour: one named technique per step, tests green before and after, red means revert |
 | `threats` | Threat-models one diff along four axes: injection, secrets, trust boundaries, dependencies |
@@ -87,7 +87,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `status` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
-| `journal` | Turns what was just said into backlog entries for Paweł's diurnus journal and hands them to the `diurnus` profile as a card — the only profile that can reach it |
+| `journal` | Turns what was just said into backlog entries for Paweł's diurnus journal, confirms them, and writes them with `diurnus_note` |
 
 ## Orchestrators
 
@@ -117,7 +117,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
-| The diurnus journal: what may be written to it and by whom | `journal` | nothing else writes it — the tools live in one profile |
+| The diurnus journal: what may be written to it and by whom | `journal` | `diurnus_note` is the only writer, and the robot does not have it |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |
