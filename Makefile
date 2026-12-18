@@ -19,6 +19,9 @@
 #|                      and leftovers from older installs. Start here when something is off
 #|
 #| ── These CHANGE the machine ──────────────────────────────────────────────────────────
+#|   make update        the one entrypoint: `install`, then restarts the gateway so the new
+#|                      code is in the session, then `doctor`. Refuses while a session is
+#|                      mid-turn; FORCE=1 interrupts it. Moving a pin is NOT part of it
 #|   make profiles      writes EVERY profile -- default, heavy, mail, calendar, buddy:
 #|                      links each config, SOUL.md, avatar and plugins, strips remote
 #|                      keys from the local-only ones, rewrites ~/.local/bin/<name>
@@ -253,7 +256,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
-        install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
+        update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
         hermes profile runtime memory defuddle graft sandbox llama effort wrapper hermesctl desktop-build menu
 
@@ -388,6 +391,21 @@ $(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
 # ======================================================================================
 # Setting up and changing it
 # ======================================================================================
+
+# The one entrypoint: bring the machine to everything this repo pins, and make it live.
+#
+# `install` already does the first half -- every target under it is a stamp or a real file, so
+# it only works where something moved (hermes.rev, GRAFT_VERSION, LAYA_VERSION,
+# llama/image.lock, the models) and is a no-op everywhere else. What it does NOT do is restart
+# a gateway that is already running: `enable-gateway` installs the unit `--if-missing` and
+# starts it only when it is stopped, so new plugin and tool code lands on disk and not in the
+# session -- the trap in docs/log/2026-12-16-the-tools-the-session-never-had.md.
+#
+# Moving a pin is deliberately NOT here: `pin-hermes` and `pin-llama` change what the repo
+# asks for; this target gets the machine to whatever that currently is.
+update: install
+	$(MAKE) reload-hermes
+	@$(MAKE) --no-print-directory doctor
 
 install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort corpus wrapper hermesctl desktop-build menu
 	$(MAKE) profiles
