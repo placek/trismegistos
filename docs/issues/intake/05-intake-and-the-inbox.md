@@ -122,3 +122,8 @@ to read the group.
 
 What is left is a live run, and it is deliberately not mine: this material is worked on in a
 local profile or not at all (`private-data`), and the write commits and pushes to his phone.
+
+2026-12-18, after the restart — `intake`, `journal` and `diurnus` are in `skills list`, and
+`corpus_search` / `corpus_show` are loaded and in the coding toolset. Everything this ticket
+needs is now in a session; what is left is the run itself, in a local profile, on
+`corpus:20261218-1001`.

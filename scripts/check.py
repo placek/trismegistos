@@ -28,6 +28,7 @@ REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
                     "private/agenda": {"calendar_agenda"},
                     "private/diurnus": {"diurnus_today", "diurnus_backlog",
                                         "diurnus_note"},
+                    "private/corpus": {"corpus_search", "corpus_show"},
                     "trismegistos/graft": {"graft_wire"},
                     "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
                                              "record_outcome", "claude_task", "claude_status",
@@ -122,7 +123,11 @@ def check_plugins() -> None:
     # the same mistake one level up as hardcoding graft's set used to be one level down.
     # record_outcome shipped on 2026-12-02 and reached 2026-12-14 never once tested for
     # toolset membership -- the one trap this check exists for.
-    sets = [t for k, t in registered_by_plugin.items() if k.startswith("trismegistos/")]
+    # `private/` is in here too since the sixth amendment to decision 0006 moved those plugins
+    # out of profiles of their own and into this one, where `coding_context: focus` collapses
+    # the tool list to this toolset -- the same trap, one directory over.
+    sets = [t for k, t in registered_by_plugin.items()
+            if k.startswith(("trismegistos/", "private/"))]
     wanted = set().union(*sets) if sets else set()
     missing = wanted - coding
     if missing:

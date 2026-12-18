@@ -1,6 +1,6 @@
 # 04: A rule skill for the journal's model, and the language rule
 
-Status: in-progress
+Status: done
 Type: enhancement
 Blocked by: 03
 
@@ -50,9 +50,10 @@ English while the content they produce is in the operator's language is now sett
 - [x] Rows exist in both indexes and `make test` passes (501 passed, 1 skipped) — including
       the four stack rules that bind a new rule skill: the README index, `method`'s
       act-to-rule table, the category table, and exactly one category.
-- [ ] `skills list` shows it, and the gate hook reads its tag. **Needs a Hermes restart**:
-      the skills root is a symlink to this repo, so the directory is already live and only
-      the loading is not.
+- [x] `skills list` shows it (`diurnus … enabled`, after `make reload-hermes` on
+      2026-12-18), and the gate hook reads its tag — `trismegistos/gate: loaded, hooks
+      ['on_session_end', 'post_tool_call', 'pre_tool_call']` in the same `make check`, over a
+      skills tree whose tags `make test` holds to the category tables.
 
 ## Out of scope
 

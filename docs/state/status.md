@@ -18,15 +18,9 @@ Nothing in flight.
 - [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
   entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
   three app-side criteria need the phone.
-- [intake/02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
-  — `corpus_search` / `corpus_show`, read-only by construction, and the corpus rules in
-  `private-data`. Needs a Hermes restart to reach a session.
-- [intake/04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) — the
-  `diurnus` rule skill and the language rule in `authoring`. Needs the same restart to appear
-  in `skills list`.
 - [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
-  `intake` procedure and `journal`'s two gates. The inbox category exists and the writer
-  accepts it; what is left is a Hermes restart and one real run in a local profile.
+  `intake` procedure and `journal`'s two gates. Everything is in a session after the restart;
+  what is left is one real run in a local profile, on `corpus:20261218-1001`.
 
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on
@@ -75,6 +69,11 @@ Nothing in flight.
   — the recorder's card becomes stamped transcripts in `~/.corpus`, picked up by a two-minute
   timer, announced out loud and starting no session. Two real meetings through it on
   2026-12-18.
+- [intake/02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
+  — `corpus_search` / `corpus_show`, read-only by construction, bounded in parts, and the
+  corpus rules in `private-data`. Loaded and in the coding toolset.
+- [intake/04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) — the
+  `diurnus` rule skill, and the language rule in `authoring`.
 
 - [adopt-docs-layout.md](../issues/adopt-docs-layout.md) — the full docs
   layout, recorded in

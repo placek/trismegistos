@@ -1,6 +1,6 @@
 # 02: The corpus plugin, and the rules for what leaves it
 
-Status: in-progress
+Status: done
 Type: enhancement
 Blocked by: 01
 
@@ -53,9 +53,9 @@ file for what it is rather than what it contains.
 - [x] `make test` passes, including the stack-consistency rules in `tests/test_stack.py`
       (501 passed, 1 skipped, 2026-12-18).
 - [x] `private-data` carries the corpus rules, and no other skill restates them.
-- [ ] The tools reach a session. **Needs a Hermes restart**: the plugin is registered in
-      `profile/config.yaml` (which is the live config) and the `private` namespace is already
-      linked into `$HERMES_HOME`, so discovery is in place and the loading is not.
+- [x] The tools reach a session — `make reload-hermes`, 2026-12-18 11:06: `private/corpus:
+      loaded, tools ['corpus_search', 'corpus_show']`, and both are in the `coding` toolset,
+      which is what `coding_context: focus` collapses the session's tools to.
 
 ## Out of scope
 
@@ -77,3 +77,20 @@ The corpus rules went into `private-data` as [`CORPUS.md`](../../../skills/priva
 rather than into its body: the body was 107 bytes under the tested 6 KB cap. The same pass
 disclosed the `default`-is-not-safe section into `AUXILIARY.md`, which is where its branch
 belongs anyway — it only fires when somebody is about to route content there.
+
+2026-12-18, after the restart — loaded and visible. Two things the restart taught:
+
+**`scripts/check.py` did not know about the plugin**, so `make check` said "all checks passed"
+over a plugin it never looked at. `REQUIRED_PLUGINS` now carries `private/corpus` and its two
+tools; the check prints them, which is where the evidence above comes from.
+
+**The coding-toolset assertion covered `trismegistos/` only.** Since the sixth amendment to
+decision 0006 moved the private plugins into this profile, they are under the same
+`coding_context: focus` that collapses the tool list — the same trap one directory over. It
+now covers `private/` as well, and all five tools (mail, agenda, diurnus, corpus) are in.
+
+One red herring worth recording: the log line `capability_check plugin=private/corpus
+capability=tools.override decision=deny` is **not** a failure. Hermes records every
+non-bundled plugin's override policy as a lease at load time (`plugins_loader.py:
+_track_tool_override_policy`), and the same line appears 39 times for mail, agenda and
+diurnus, which work.
