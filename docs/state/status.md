@@ -25,8 +25,8 @@ Nothing in flight.
   `diurnus` rule skill and the language rule in `authoring`. Needs the same restart to appear
   in `skills list`.
 - [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
-  `intake` procedure and `journal`'s two gates. Blocked on one category row in the journal's
-  own settings (`skrzynka`), which is the operator's data, and on a restart.
+  `intake` procedure and `journal`'s two gates. The inbox category exists and the writer
+  accepts it; what is left is a Hermes restart and one real run in a local profile.
 
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on

@@ -48,9 +48,13 @@ transcript, a pasted conversation, a document) in, candidate items out, appended
 
 ## Acceptance criteria
 
-- [ ] A corpus record becomes candidate items in the `Skrzynka` group, visible in the app on
-      the phone. **Blocked on one row in the journal's own settings** — see Comments — and on
-      a Hermes restart.
+- [x] The writer accepts the inbox: `skrzynka` is in the journal's category table
+      (commit `7c7e33f`, `project = true`), the plugin resolves it by tag and by name, and
+      `journal.projects()` reads `Skrzynka` as a group. A composed batch round-trips through
+      the reader with its term, its category and its `src:` line.
+- [ ] … and the items appear in the app's `Skrzynka` section on the phone. **Needs a Hermes
+      restart and one real run** — the write itself is a commit and a push to his repository,
+      so it is his to start.
 - [ ] An item whose date was spoken carries that date; recomputing from a record transcribed
       days later still yields the date the speaker meant. **Needs a live run.**
 - [ ] An item whose date was not spoken carries none, and no proposed date appears anywhere.
@@ -100,3 +104,21 @@ way, which is why it is not done here.
 The rest of the ticket is a skill, and a skill is verified by a session running it: the three
 criteria about what an item carries need a Hermes restart and one real record. `1001.md` (28
 minutes, 377 stamped lines) is the record to try it on.
+
+2026-12-18, later — `skrzynka` added by the operator (`Dodanie skrzynki`, `project = true`,
+icon `inbox`). Verified without writing anything: the category resolves, `Skrzynka` is a
+project group, and what `intake` would compose reads back with every field intact —
+
+```
+[ ] Oddzwonić do przychodni w sprawie skierowania -> 2027-01-05 #skrzynka
+    src: corpus:20261218-1001
+```
+
+One mechanism worth knowing for `plan` and ticket 07: when the app files an item into a
+project group it **strips the tag** (`files.ts: lineOf`, `inProject`) — membership becomes
+positional. So an item written with `#skrzynka` loses that tag on the app's next save and is
+in the group instead. Anything later that looks for inbox items by tag would find none; it has
+to read the group.
+
+What is left is a live run, and it is deliberately not mine: this material is worked on in a
+local profile or not at all (`private-data`), and the write commits and pushes to his phone.
