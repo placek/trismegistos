@@ -15,10 +15,6 @@ Nothing in flight.
 
 ## Implemented, verification pending
 
-- [intake/01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
-  — the card becomes transcripts: `scripts/corpus.py`, two units, `make corpus`. Proven on
-  the device itself; what is left is `systemctl --user enable --now trismegistos-corpus.path`,
-  one real recording, and one run that reaches the robot.
 - [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
   entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
   three app-side criteria need the phone.
@@ -71,6 +67,11 @@ Nothing in flight.
 - [kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)
 
 ## Done
+
+- [intake/01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
+  — the recorder's card becomes stamped transcripts in `~/.corpus`, picked up by a two-minute
+  timer, announced out loud and starting no session. Two real meetings through it on
+  2026-12-18.
 
 - [adopt-docs-layout.md](../issues/adopt-docs-layout.md) — the full docs
   layout, recorded in

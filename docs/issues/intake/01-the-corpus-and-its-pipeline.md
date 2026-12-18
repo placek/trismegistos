@@ -1,6 +1,6 @@
 # 01: The corpus and the pipeline that fills it
 
-Status: in-progress
+Status: done
 Type: enhancement
 Blocked by: none
 
@@ -74,9 +74,10 @@ A pipeline that runs when the recorder is plugged in, and the store it writes in
 - [x] The run touches no GPU (`-ng`), and a run during a live llama.cpp session completes —
       which is also the proof: with the GPU backend, `whisper_init_from_file_with_params`
       aborts against llama.cpp's slot, so a successful run is a run that stayed off it.
-- [ ] A finished run announces itself and starts no session. **Starts no session (there is no
-      code that could); the announcement itself has only ever been run with
-      `--no-announce`.**
+- [x] A finished run announces itself and starts no session — live, 2026-12-18 10:34:32:
+      `[buddy] announced (corpus): Przepisałem 2 nagrania do korpusu.` The robot spoke it
+      through Piper (200 ms of TTS) and nothing else ran: no session, no model turn, no
+      llama.cpp — the agent log around it carries only housekeeping.
 
 ## Out of scope
 
@@ -159,3 +160,20 @@ stitched clips where somebody repeats themselves across the seam lose the repeat
 header counts it.
 
 `make vad-model` fetches Silero (885 KB); without it the run says so and transcribes anyway.
+
+2026-12-18, fourth pass — done. The timer picked up a second card on its own and transcribed
+two sessions in one run: 2,190 s of audio in 4 min 13 s wall (1 h 3 min CPU, 1.6 GB peak).
+
+| record | span | stamped lines | „zastrzeżone" | repeats | dropped |
+|---|---|---|---|---|---|
+| `0902.md` (redone with VAD) | 09:02:55 → 09:10:21 | 71 | 0 | 0 | 1 |
+| `1001.md` | 10:01:09 → 10:29:07 | 377 | 0 | 0 | 3 |
+
+**What looked like an agent waking up was Piper.** The announcement reaches Hermes as
+`POST /announce` on the buddy platform, which spoke the line through local TTS in 200 ms.
+Nothing started a session, which is what decision 0007 requires and what the log shows.
+
+Still unmeasured, and the next recording answers it: `Gain:5` and `Bit:4` were written to the
+card by the 10:30 run, which is AFTER the 10:01 recording was made — so both records here are
+still the clipping ones. `sox stats` on the next recording is the check: peaks off full scale
+and a peak count near zero means `Gain:5` was enough; another 500 clipped samples means 4.
