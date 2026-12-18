@@ -68,3 +68,10 @@ an existing item" cannot happen until the edit path exists. The skill handles th
 `journal` handles a read-only profile: when no tool can change an entry, say so and hand the
 accepted list back for the app. A list he approved and you cannot write is still worth
 handing over; pretending it was written is not.
+
+2026-12-18, later — ticket 07 landed, so the write half exists: `plan` writes an accepted date
+with `diurnus_edit`, one call per item, taking the identifier the backlog gave it plus the text
+it read. The skill says to re-read the backlog before writing a list composed a while ago,
+because that identifier is an ordinal for every item the app has not touched. Splitting and
+merging are now possible too, and the skill carries the one rule that matters there: only on
+his yes, because `diurnus_drop` destroys something he wrote.

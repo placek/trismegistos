@@ -213,6 +213,42 @@ class TestReadingAFile:
         assert (item.text, item.spoken) == ("", "Siła")
 
 
+class TestWhereAnItemSits:
+    """An item's own lines in the file, so a change can be spliced in place.
+
+    Needed because editing is positional: the backlog groups by POSITION (an item inside a
+    project group carries no tag of its own), so a changed item has to go back exactly where
+    it was rather than be appended somewhere correct-looking.
+    """
+
+    SRC = ("[ ] pierwsza\n"
+           "[ ] druga -> 2027-01-05\n"
+           "    opis drugiej\n"
+           "    [ ] krok\n"
+           "[ ] trzecia\n"
+           "\n"
+           "KPITech\n"
+           "[ ] projektowa\n")
+
+    def items(self, cats):
+        found, errors = journal.parse_items(self.SRC, place="backlog", source="BACKLOG.xit",
+                                            cats=cats, group_tags={"KPITech": "kpitech"})
+        assert errors == []
+        return found
+
+    def test_every_item_knows_its_head_line(self, cats):
+        assert [i.line for i in self.items(cats)] == [1, 2, 5, 8]
+
+    def test_an_item_with_a_continuation_spans_its_lines(self, cats):
+        assert [i.lines for i in self.items(cats)] == [1, 3, 1, 1]
+
+    def test_the_span_covers_exactly_the_item(self, cats):
+        """The second item is its head plus two continuation lines — 2, 3 and 4."""
+        second = self.items(cats)[1]
+        block = self.SRC.split("\n")[second.line - 1:second.line - 1 + second.lines]
+        assert block == ["[ ] druga -> 2027-01-05", "    opis drugiej", "    [ ] krok"]
+
+
 class TestWhichDayIsToday:
     def test_today_is_the_newest_day_file_not_the_clock(self, repo):
         """The app's today is the newest day file; it appears at its own midnight rollover, so
@@ -506,6 +542,132 @@ class TestWhatTheModelMayAskFor:
             tools.entries({"items": [{"due": "2027-01-13"}]}, cats)
 
 
+class TestChangingAnItemThatIsAlreadyThere:
+    """`edit_in_backlog`: the second half of the write surface (decision 0007, ticket 07).
+
+    Addressed by the identifier the READER handed out, which is the app's `#id=` only for a
+    recurring item — the real journal carries one on three items out of seven — and otherwise
+    `BACKLOG.xit:<n>`, an ordinal that moves when anything above it is added or removed. So
+    every change also states the text it expects to find, and a mismatch is a refusal rather
+    than a write to the wrong line.
+    """
+
+    SRC = ("[ ] pierwsza\n"
+           "[ ] Przegląd NIU\n"
+           "    dowód w szufladzie\n"
+           "[ ] PLAY -> 2027-01-05 #repeat=\"FREQ=MONTHLY;BYMONTHDAY=5\" #id=abc123\n"
+           "\n"
+           "KPITech\n"
+           "[ ] projektowa\n")
+
+    @pytest.fixture
+    def filled(self, repo):
+        (repo / config.BACKLOG).write_text(self.SRC, encoding="utf-8")
+        return repo
+
+    def test_the_text_changes_and_nothing_else_moves(self, filled, cats):
+        journal.edit_in_backlog("BACKLOG.xit:2", "Przegląd NIU",
+                                {"text": "Przegląd NIU do 20 stycznia"}, filled, cats)
+        assert (filled / config.BACKLOG).read_text(encoding="utf-8") == self.SRC.replace(
+            "[ ] Przegląd NIU\n", "[ ] Przegląd NIU do 20 stycznia\n")
+
+    def test_a_term_can_be_added_to_an_item_that_had_none(self, filled, cats):
+        journal.edit_in_backlog("BACKLOG.xit:2", "Przegląd NIU",
+                                {"due": "2027-01-13"}, filled, cats)
+        assert "[ ] Przegląd NIU -> 2027-01-13" in (filled / config.BACKLOG).read_text("utf-8")
+
+    def test_an_empty_value_clears_a_field_rather_than_writing_it_empty(self, filled, cats):
+        journal.edit_in_backlog("abc123", "PLAY", {"due": ""}, filled, cats)
+        line = next(row for row in (filled / config.BACKLOG).read_text("utf-8").splitlines()
+                    if "PLAY" in row)
+        assert "->" not in line and '#repeat="FREQ=MONTHLY;BYMONTHDAY=5"' in line
+
+    def test_the_apps_own_id_survives_a_change(self, filled, cats):
+        """`#id=` is the repeat pattern's identifier: losing it would orphan every copy the
+        app has already made from it."""
+        journal.edit_in_backlog("abc123", "PLAY", {"text": "PLAY abonament"}, filled, cats)
+        assert "#id=abc123" in (filled / config.BACKLOG).read_text("utf-8")
+
+    def test_the_continuation_goes_with_it(self, filled, cats):
+        journal.edit_in_backlog("BACKLOG.xit:2", "Przegląd NIU",
+                                {"desc": ["dowód w schowku w aucie"]}, filled, cats)
+        body = (filled / config.BACKLOG).read_text("utf-8")
+        assert "    dowód w schowku w aucie\n" in body and "szufladzie" not in body
+
+    def test_an_item_in_a_project_group_stays_in_its_group(self, filled, cats):
+        """Group membership is positional — the app strips a project's tag from the line — so
+        a changed item goes back exactly where it was, and gains no tag of its own."""
+        journal.edit_in_backlog("BACKLOG.xit:4", "projektowa",
+                                {"text": "projektowa inaczej"}, filled, cats)
+        body = (filled / config.BACKLOG).read_text("utf-8")
+        assert body.endswith("KPITech\n[ ] projektowa inaczej\n")
+        assert "#kpitech" not in body
+
+
+class TestWhatAnEditRefuses:
+    SRC = TestChangingAnItemThatIsAlreadyThere.SRC
+
+    @pytest.fixture
+    def filled(self, repo):
+        (repo / config.BACKLOG).write_text(self.SRC, encoding="utf-8")
+        return repo
+
+    def test_text_that_is_not_there_any_more_is_a_refusal_not_a_write(self, filled, cats):
+        """The ordinal moved under the model: somebody added an item above it between the
+        read and the write."""
+        with pytest.raises(journal.WriteRefused, match="nie zgadza"):
+            journal.edit_in_backlog("BACKLOG.xit:2", "Coś zupełnie innego",
+                                    {"text": "cokolwiek"}, filled, cats)
+        assert (filled / config.BACKLOG).read_text("utf-8") == self.SRC
+
+    def test_an_identifier_nothing_carries_is_a_refusal(self, filled, cats):
+        with pytest.raises(journal.WriteRefused, match="nie ma"):
+            journal.edit_in_backlog("zzz999", "PLAY", {"text": "x"}, filled, cats)
+        assert (filled / config.BACKLOG).read_text("utf-8") == self.SRC
+
+    def test_a_change_that_would_break_the_file_is_rolled_back(self, filled, cats):
+        with pytest.raises(journal.WriteRefused):
+            journal.edit_in_backlog("abc123", "PLAY",
+                                    {"repeat": "FREQ=HOURLY"}, filled, cats)
+        assert (filled / config.BACKLOG).read_text("utf-8") == self.SRC
+
+    def test_changing_nothing_is_refused_rather_than_committed(self, filled, cats):
+        with pytest.raises(journal.WriteRefused, match="nic"):
+            journal.edit_in_backlog("BACKLOG.xit:2", "Przegląd NIU", {}, filled, cats)
+
+
+class TestRemovingAnItem:
+    SRC = TestChangingAnItemThatIsAlreadyThere.SRC
+
+    @pytest.fixture
+    def filled(self, repo):
+        (repo / config.BACKLOG).write_text(self.SRC, encoding="utf-8")
+        return repo
+
+    def test_an_item_and_its_continuation_go_together(self, filled, cats):
+        journal.drop_from_backlog("BACKLOG.xit:2", "Przegląd NIU", filled, cats)
+        body = (filled / config.BACKLOG).read_text("utf-8")
+        assert "Przegląd NIU" not in body and "szufladzie" not in body
+        assert body.startswith("[ ] pierwsza\n[ ] PLAY")
+
+    def test_the_group_below_survives(self, filled, cats):
+        journal.drop_from_backlog("BACKLOG.xit:2", "Przegląd NIU", filled, cats)
+        assert (filled / config.BACKLOG).read_text("utf-8").endswith(
+            "\nKPITech\n[ ] projektowa\n")
+
+    def test_removing_the_last_item_of_a_group_leaves_the_file_readable(self, filled, cats):
+        journal.drop_from_backlog("BACKLOG.xit:4", "projektowa", filled, cats)
+        items, errors = journal.parse_items((filled / config.BACKLOG).read_text("utf-8"),
+                                            place="backlog", source=config.BACKLOG, cats=cats,
+                                            group_tags={"KPITech": "kpitech"})
+        assert errors == [] and [i.text for i in items] == ["pierwsza", "Przegląd NIU", "PLAY"]
+
+    def test_text_that_does_not_match_removes_nothing(self, filled, cats):
+        with pytest.raises(journal.WriteRefused, match="nie zgadza"):
+            journal.drop_from_backlog("BACKLOG.xit:2", "pierwsza", filled, cats)
+        assert (filled / config.BACKLOG).read_text("utf-8") == self.SRC
+
+
 class TestTheSettingsFile:
     def test_a_missing_settings_file_reads_every_tag_as_text(self, tmp_path):
         """Wrong, but wrong in the direction that invents nothing: a tag demoted to text is
@@ -566,15 +728,23 @@ class TestTheReadOnlySwitch:
         registered = []
         diurnus.register(_Ctx(registered))
         assert registered == list(diurnus.READERS)
-        assert "diurnus_note" not in registered
+        assert not {"diurnus_note", "diurnus_edit", "diurnus_drop"} & set(registered)
 
-    def test_a_writing_profile_registers_all_three(self, tmp_path, monkeypatch):
+    def test_a_writing_profile_registers_every_tool(self, tmp_path, monkeypatch):
         import diurnus
 
         monkeypatch.setenv("TRISMEGISTOS_DIURNUS_CONFIG", str(tmp_path / "absent.yaml"))
         registered = []
         diurnus.register(_Ctx(registered))
-        assert registered == ["diurnus_today", "diurnus_backlog", "diurnus_note"]
+        assert registered == ["diurnus_today", "diurnus_backlog", "diurnus_note",
+                              "diurnus_edit", "diurnus_drop"]
+
+    def test_every_schema_has_a_handler(self, tmp_path, monkeypatch):
+        """`register` skips a schema whose handler is missing with a warning, so a typo in
+        either table would withhold a tool quietly."""
+        from diurnus import schemas, tools
+
+        assert {s["name"] for s in schemas.ALL} == set(tools.HANDLERS)
 
 
 class _Ctx:

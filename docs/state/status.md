@@ -18,6 +18,9 @@ Nothing in flight.
 - [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
   entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
   three app-side criteria need the phone.
+- [intake/07-the-edit-path.md](../issues/intake/07-the-edit-path.md) — `diurnus_edit` and
+  `diurnus_drop`: an entry already in the backlog can be changed or removed, addressed by the
+  reader's identifier plus the text it was read as. Reaches a session at the next restart.
 - [intake/06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md)
   — the `plan` procedure: days proposed against the calendar, the inbox skipped, the accepted
   list handed back until ticket 07 can write it onto an existing item.
@@ -53,9 +56,8 @@ Nothing in flight.
   transcripts, an inbox group in the backlog, a write surface that can carry a date, and
   the `intake` / `plan` skills. Seven tickets; the shape is decision
   [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
-  **[07-the-edit-path.md](../issues/intake/07-the-edit-path.md) is the frontier**, and it is
-  now the last one: 01–06 are built, and 06's write half waits on 07 because the journal's
-  writer appends and changes nothing.
+  All seven tickets are built. What is left is live verification: one `intake` run, one
+  `plan` run, and the app-side half of the write surface on the phone.
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)

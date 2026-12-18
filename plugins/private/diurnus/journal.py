@@ -89,6 +89,12 @@ class Item:
     frm: Optional[str] = None
     due: Optional[str] = None
     repeat: Optional[str] = None
+    #: Where the item sits in its file: the head line (1-based) and how many lines it spans,
+    #: continuation included. The edit path splices by these, because the backlog groups by
+    #: POSITION -- an item inside a project group carries no tag of its own, so a changed item
+    #: has to go back exactly where it was.
+    line: int = 0
+    lines: int = 1
 
     @property
     def spoken(self) -> str:
@@ -316,11 +322,15 @@ def parse_items(text: str, *, place: str, source: str, day: Optional[str] = None
     in_group = False
     broken = False
 
+    head_at = 0        # the pending item's own line
+    last_at = 0        # the last line that belonged to it
+
     def close() -> None:
-        nonlocal pending, desc, steps
+        nonlocal pending, desc, steps, head_at, last_at
         if pending is not None:
             items.append(_item(pending, place=place, source=source, day=day, cats=cats,
-                               section=section, desc=desc, steps=steps, index=len(items) + 1))
+                               section=section, desc=desc, steps=steps, index=len(items) + 1,
+                               at=head_at, span=last_at - head_at + 1))
         pending, desc, steps = None, [], []
 
     for number, raw in enumerate(text.split("\n"), start=1):
@@ -332,6 +342,8 @@ def parse_items(text: str, *, place: str, source: str, day: Optional[str] = None
         if src.startswith(INDENT):
             if broken:
                 continue
+            if pending is not None:
+                last_at = number
             if pending is None:
                 errors.append(f"{source}:{number}: wcięta linia bez pozycji nad nią")
                 continue
@@ -358,6 +370,7 @@ def parse_items(text: str, *, place: str, source: str, day: Optional[str] = None
             errors.append(f"{source}:{number}: {problem}")
             continue
         pending, broken, in_group = line, False, True
+        head_at = last_at = number
 
     close()
     return items, errors
@@ -365,7 +378,7 @@ def parse_items(text: str, *, place: str, source: str, day: Optional[str] = None
 
 def _item(line: Dict[str, Any], *, place: str, source: str, day: Optional[str],
           cats: Dict[str, str], section: Optional[str], desc: List[str],
-          steps: List[Step], index: int) -> Item:
+          steps: List[Step], index: int, at: int = 0, span: int = 1) -> Item:
     tag = line.get("tag") or section
     when = line.get("date")
     return Item(
@@ -386,6 +399,8 @@ def _item(line: Dict[str, Any], *, place: str, source: str, day: Optional[str],
         # recurring item, so no rule has to be evaluated here to answer "when is the next one".
         due=when if place == "backlog" else None,
         repeat=line.get("repeat"),
+        line=at,
+        lines=span,
     )
 
 
@@ -484,6 +499,7 @@ def compose(text: str, *, kind: str = "task", tag: Optional[str] = None,
             due: Optional[str] = None, repeat: Optional[str] = None,
             desc: Optional[Iterable[str]] = None,
             steps: Optional[Iterable[Any]] = None,
+            ident: Optional[str] = None, frm: Optional[str] = None,
             cats: Optional[Dict[str, str]] = None) -> str:
     """One backlog line, in the app's notation.
 
@@ -526,6 +542,13 @@ def compose(text: str, *, kind: str = "task", tag: Optional[str] = None,
         parts.append(f'#repeat="{rule}"')
     if tag:
         parts.append(f"#{tag}")
+    # `#id=` is the repeat pattern's own identifier and `#from=` names the pattern a copy came
+    # from (`line.ts`). Neither is ever invented here -- they are carried through an edit,
+    # because losing an id orphans every copy the app has already made from it.
+    if ident:
+        parts.append(f"#id={ident}")
+    if frm:
+        parts.append(f"#from={frm}")
 
     lines = [" ".join(parts)]
     for line in desc or []:
@@ -589,6 +612,145 @@ def append_to_backlog(lines: Iterable[str], repo: Optional[Path] = None,
 
     _write(path, after)
     return new
+
+
+def _group_tags(repo: Path) -> Dict[str, str]:
+    return projects(repo)
+
+
+def _read_backlog_text(repo: Path) -> str:
+    path = repo / config.BACKLOG
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+    except OSError as exc:
+        raise WriteRefused(f"nie mogę przeczytać {config.BACKLOG}: {exc.strerror}") from exc
+
+
+def _locate(text: str, ident: str, expect: str,
+            cats: Dict[str, str], groups: Dict[str, str]) -> Item:
+    """The one item an identifier names, with the text it was read as verified.
+
+    Both halves are the guard. The identifier is the app's `#id=` for a recurring item and
+    `BACKLOG.xit:<n>` for everything else -- an ordinal among items, which moves the moment
+    anything above it is added or removed. So the caller also states the text it expects, and
+    a mismatch means the list moved under it: that is a refusal, not a write one line off.
+    """
+    wanted = str(ident or "").strip()
+    if not wanted:
+        raise WriteRefused("nie podano, którą pozycję zmienić")
+    items, _ = parse_items(text, place="backlog", source=config.BACKLOG, cats=cats,
+                           group_tags=groups)
+    found = next((i for i in items if i.id == wanted), None)
+    if found is None:
+        raise WriteRefused(f"nie ma w backlogu pozycji o identyfikatorze „{wanted}” — "
+                           "przeczytaj backlog jeszcze raz")
+    said = " ".join(str(expect or "").split())
+    if said and said != " ".join(found.text.split()):
+        raise WriteRefused(f"pozycja „{wanted}” to teraz „{found.text}”, a nie „{said}” — "
+                           "treść się nie zgadza, więc nic nie zmieniam; przeczytaj backlog "
+                           "jeszcze raz")
+    return found
+
+
+def _splice(text: str, item: Item, replacement: List[str]) -> str:
+    """The file with *item*'s own lines swapped for *replacement* (empty removes it)."""
+    body = text.split("\n")
+    trailing = body and body[-1] == ""
+    if trailing:
+        body.pop()
+    start = item.line - 1
+    body[start:start + item.lines] = replacement
+    return "\n".join(body) + ("\n" if body else "")
+
+
+def _commit_or_refuse(repo: Path, text: str, before: str, cats: Dict[str, str],
+                      groups: Dict[str, str]) -> None:
+    """Write *text*, or refuse when it would add a parse error the file did not have.
+
+    The same rule the appending path follows, for the same reason: the app rejects a whole
+    file over one bad line, and that file feeds the calendar import.
+    """
+    _, errors_before = parse_items(before, place="backlog", source=config.BACKLOG, cats=cats,
+                                   group_tags=groups)
+    _, errors_after = parse_items(text, place="backlog", source=config.BACKLOG, cats=cats,
+                                  group_tags=groups)
+    if len(errors_after) > len(errors_before):
+        fresh = [e for e in errors_after if e not in errors_before]
+        raise WriteRefused("ta zmiana zepsułaby plik backlogu: " + "; ".join(fresh[:3]))
+    _write(repo / config.BACKLOG, text)
+
+
+def edit_in_backlog(ident: str, expect: str, changes: Dict[str, Any],
+                    repo: Optional[Path] = None,
+                    cats: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Change one item that is already in the backlog, in place.
+
+    *changes* carries only what moves: a key left out stays as it was, and a key set to an
+    empty value is CLEARED -- that is the only way to take a term or a rule off an item.
+    The item goes back on its own lines, because the backlog groups by position: an item
+    inside a project group carries no tag, and appending it elsewhere would quietly move it
+    out of its project.
+    """
+    repo = repo or config.REPO
+    cats = categories(repo) if cats is None else cats
+    groups = _group_tags(repo)
+    if not changes:
+        raise WriteRefused("nie podano, co zmienić — nic nie zapisuję")
+
+    before = _read_backlog_text(repo)
+    item = _locate(before, ident, expect, cats, groups)
+
+    def pick(key: str, current):
+        if key not in changes:
+            return current
+        value = changes[key]
+        return value if value not in ("", None, [], ()) else None
+
+    marker = {"open": "task", "note": "note", "failed": "task", "done": "task"}.get(
+        item.marker, "task")
+    # An item inside a project group carries no tag of its own -- the group's title is the
+    # category (`files.ts: inProject`). `item.cat` cannot tell the two apart, so ask the line
+    # itself: a tag goes back on only if it was there, or if this change puts it there.
+    head_line = before.split("\n")[item.line - 1]
+    parsed, _ = parse_head(head_line, lambda slug: slug in cats)
+    on_the_line = (parsed or {}).get("tag")
+    tag = pick("category", on_the_line) if "category" in changes else on_the_line
+    head = compose(
+        str(pick("text", item.text) or ""),
+        kind=marker,
+        tag=tag,
+        due=pick("due", f"{item.due}T{item.time}" if item.due and item.time else item.due),
+        repeat=pick("repeat", item.repeat),
+        desc=pick("desc", item.desc.split("\n") if item.desc else None),
+        steps=pick("steps", [{"text": s.text, "done": s.done} for s in item.steps] or None),
+        # A synthesized identifier (`BACKLOG.xit:3`) is this stack's own handle on an item the
+        # app has never touched; it is not a member and must not be written into the file.
+        ident=None if item.id.startswith(f"{config.BACKLOG}:") else item.id,
+        frm=item.frm,
+        cats=cats,
+    )
+    after = _splice(before, item, head.split("\n"))
+    _commit_or_refuse(repo, after, before, cats, groups)
+    return {"id": item.id, "before": item.text, "lines": head.split("\n")}
+
+
+def drop_from_backlog(ident: str, expect: str, repo: Optional[Path] = None,
+                      cats: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Remove one item and its continuation from the backlog.
+
+    The only destructive path in this plugin. It takes the same identifier-plus-text guard as
+    an edit, and the commit it leaves is the undo: nothing here is recoverable any other way.
+    """
+    repo = repo or config.REPO
+    cats = categories(repo) if cats is None else cats
+    groups = _group_tags(repo)
+    before = _read_backlog_text(repo)
+    item = _locate(before, ident, expect, cats, groups)
+    after = _splice(before, item, [])
+    _commit_or_refuse(repo, after, before, cats, groups)
+    return {"id": item.id, "removed": item.text}
 
 
 def _write(path: Path, text: str) -> None:

@@ -67,11 +67,16 @@ he did not make.
 
 ## 6. Write what he accepted
 
-A date lands on an item that **already exists**, which is the journal's edit path — the one
-`diurnus_note` does not have (it appends; see `diurnus`). When the session has no tool that
-can change an existing item, say so plainly and hand the accepted list back in your answer,
-so he can set the dates in the app. A list he has approved and you cannot write is still
-worth handing over; pretending it was written is not.
+A date lands on an item that **already exists**: `diurnus_edit`, one call per item, taking
+the identifier the backlog gave you and the text you read it as. Read the backlog again
+before writing a list you composed a while ago — an ordinal moves when anything above it
+changes, and the tool refuses on text that no longer matches rather than dating the wrong
+item.
+
+When the session has no tool that can change an entry (a profile that reads the journal
+read-only), say so plainly and hand the accepted list back so he can set the dates in the
+app. A list he has approved and you cannot write is still worth handing over; pretending it
+was written is not.
 
 Create no items here. An item that turns out to be missing is `journal`'s job or his, and a
 new item invented inside a planning pass is one he never asked for.
@@ -79,8 +84,10 @@ new item invented inside a planning pass is one he never asked for.
 ## What this does not do
 
 Categorising, splitting a vague item into real ones, merging duplicates: propose them in the
-conversation, with the items named, and leave them for him. They are changes to existing
-entries, and the journal's writer does not change entries.
+conversation with the items named, and do them only on his yes. A split is the original
+edited plus `diurnus_note` for the rest; a merge is one item edited and the others dropped.
+Each step is its own commit, and `diurnus_drop` destroys something he wrote — so a tidy-up
+nobody asked for is not a thing to start.
 
 Nothing here reaches `heavy` or `claudius`: the backlog and the calendar are his own data
 (`private-data`).

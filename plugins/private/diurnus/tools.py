@@ -301,6 +301,66 @@ def diurnus_note(args: dict, **_) -> str:
     })
 
 
+def _changes(args: dict) -> Dict[str, object]:
+    """Only the fields the call actually carries. A key left out stays as it is; a key present
+    and empty CLEARS -- which is the one way to take a term or a rule off an item."""
+    out: Dict[str, object] = {}
+    for key in ("text", "category", "due", "repeat", "desc", "steps"):
+        if key in args:
+            out[key] = args[key]
+    return out
+
+
+def diurnus_edit(args: dict, **_) -> str:
+    """Change one entry that is already in the backlog: locate, splice, re-parse, commit."""
+    problem = _ready()
+    if problem:
+        return problem
+    pull = _refresh()
+    cats = journal.categories()
+    try:
+        done = journal.edit_in_backlog(str(args.get("id") or ""), str(args.get("expect") or ""),
+                                       _changes(args), cats=cats)
+    except journal.WriteRefused as exc:
+        return _err(str(exc), **pull)
+
+    result = git.commit_push(f"backlog: zmiana „{done['before']}”", [config.BACKLOG])
+    return _ok({
+        **pull,
+        "id": done["id"],
+        "written": done["lines"],
+        "committed": result["committed"],
+        "pushed": result["pushed"],
+        "reason": result["reason"] or None,
+        "spoken_confirmation": _confirmation(result),
+    })
+
+
+def diurnus_drop(args: dict, **_) -> str:
+    """Remove one entry and everything indented under it. The commit is the only undo."""
+    problem = _ready()
+    if problem:
+        return problem
+    pull = _refresh()
+    cats = journal.categories()
+    try:
+        done = journal.drop_from_backlog(str(args.get("id") or ""),
+                                        str(args.get("expect") or ""), cats=cats)
+    except journal.WriteRefused as exc:
+        return _err(str(exc), **pull)
+
+    result = git.commit_push(f"backlog: usunięte „{done['removed']}”", [config.BACKLOG])
+    return _ok({
+        **pull,
+        "id": done["id"],
+        "removed": done["removed"],
+        "committed": result["committed"],
+        "pushed": result["pushed"],
+        "reason": result["reason"] or None,
+        "spoken_confirmation": _confirmation(result),
+    })
+
+
 def _confirmation(result: Dict[str, object]) -> str:
     """What to say out loud about a write, which is not always "zapisane".
 
@@ -321,4 +381,6 @@ HANDLERS = {
     "diurnus_today": diurnus_today,
     "diurnus_backlog": diurnus_backlog,
     "diurnus_note": diurnus_note,
+    "diurnus_edit": diurnus_edit,
+    "diurnus_drop": diurnus_drop,
 }

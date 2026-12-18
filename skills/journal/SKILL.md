@@ -38,9 +38,10 @@ Entries in the **backlog**, one line each. An entry may carry a term, a repeat r
 description and steps — but only what he actually said. The app is where a thing gets its
 place in the day's grid, because only the app can refuse a collision.
 
-What you cannot do this way, and must not promise: tick a task off, change or delete an
-existing entry, or put anything into today. Asked for any of them, say plainly that you can
-add to the backlog, and stop.
+What you cannot do this way, and must not promise: tick a task off, or put anything into
+today. Changing or removing an entry that is already there is `diurnus_edit` / `diurnus_drop`
+and belongs to a different request — this skill is the dictated append, and a dictated
+„zapisz" is not an instruction to rearrange anything else.
 
 ## Composing the list
 

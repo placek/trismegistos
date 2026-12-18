@@ -66,10 +66,19 @@ the file is touched.
 dates. Nothing said about a date means no date: an invented one arrives on his phone looking
 exactly like one he set himself. Proposing a date is `plan`'s job, after his yes.
 
-Three things the tools cannot do, to be said plainly rather than promised around: tick
-anything off, change or delete an existing item, or put anything into **today**. A dated item
-waits in the backlog and the app brings it to the day at dawn, a day later when its hour is
-taken — the grid, and its refusal of a collision, belong to the app alone.
+`diurnus_edit` changes an entry that is already there and `diurnus_drop` removes one. Both
+take **the identifier the reader gave you plus the text you read**, and the pair is the point:
+for a recurring item the identifier is the app's own `#id=`, and for everything else it is
+`BACKLOG.xit:<n>` — a POSITION among the items, which moves the moment anything above it is
+added or removed. Text that no longer matches means the list moved under you: that is a
+refusal, not a write one line off. On an edit, a field you leave out stays as it was and an
+empty one is cleared; a removal is the only destructive call here, and its commit is the only
+undo.
+
+Two things the tools still cannot do, to be said plainly rather than promised around: tick
+anything off, and put anything into **today**. A dated item waits in the backlog and the app
+brings it to the day at dawn, a day later when its hour is taken — the grid, and its refusal
+of a collision, belong to the app alone.
 
 ## Two facts that shape every answer
 

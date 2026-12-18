@@ -9,11 +9,14 @@ description: >-
   and a month of "my data are stale" is what a cache costs when nothing
   maintains it. It has no future days — a day's file appears at the app's
   midnight rollover — but the backlog carries the next date and the repeat rule
-  for anything recurring. It writes one thing: entries into BACKLOG.xit, as
-  tasks or notes, composed in the app's own notation -- carrying the term, the
-  repeat rule, the description and the steps the material actually stated --
-  rolled back if they would leave the file unparseable, then committed and
-  pushed. Linked into the
+  for anything recurring. It writes BACKLOG.xit and nothing else: entries appended as
+  tasks or notes in the app's own notation -- carrying the term, the repeat
+  rule, the description and the steps the material actually stated -- and an
+  entry already there changed or removed, addressed by the identifier the reader
+  handed out plus the text it was read as, because that identifier is a position
+  for every item the app has not touched. Every write is re-parsed and rolled
+  back if it would leave the file unparseable, then committed and pushed; for a
+  removal that commit is the only undo. Linked into the
   `diurnus` profile and no other home, and the checkout is mounted into no
   container, so these three tools are the only way to the journal.
 author: Paweł Płaczyński
@@ -23,3 +26,5 @@ provides_tools:
   - diurnus_today
   - diurnus_backlog
   - diurnus_note
+  - diurnus_edit
+  - diurnus_drop

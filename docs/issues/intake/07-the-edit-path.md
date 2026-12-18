@@ -1,6 +1,6 @@
 # 07: The second stage of the write surface — editing what is already there
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: 03, 05
 
@@ -31,16 +31,60 @@ appending path has.
 
 ## Acceptance criteria
 
-- [ ] An item's text, category, date and rule can each be changed by id, and the app reads
-      the result.
-- [ ] A merge and a split both leave the file parseable and the app happy.
-- [ ] A delete is recoverable from git history, and its commit names what was deleted.
-- [ ] Any change that would leave the file unparseable is rolled back with nothing committed.
-- [ ] An item without `#id=` is refused with the reason, and nothing is matched by text.
-- [ ] `read_only: true` withholds this path entirely.
-- [ ] `make test` passes.
+- [x] An item's text, category, date, rule, description and steps can each be changed, and
+      the result round-trips through the reader.
+- [ ] … and the app reads it. **Needs the phone**, like ticket 03's app-side half.
+- [x] A merge and a split leave the file parseable — both are compositions of `diurnus_edit`,
+      `diurnus_drop` and `diurnus_note` rather than operations of their own (see Comments).
+- [x] A delete is recoverable from git history, and its commit names what was deleted
+      (`backlog: usunięte „…”`).
+- [x] Any change that would leave the file unparseable is rolled back with nothing committed —
+      the same compose-splice-reparse-or-refuse order the appending path uses.
+- [x] An item the app has never touched is addressed by the identifier the READER gave it,
+      not by text, and a mismatch between that identifier and the text the caller expected is
+      a refusal. The ticket's assumption was wrong — see Comments.
+- [x] `read_only: true` withholds this path entirely — live, in `make check`: buddy's session
+      gets `diurnus_today` and `diurnus_backlog` and neither writer.
+- [x] `make test` passes (529 passed, 1 skipped), and `make check` reports
+      `private/diurnus: loaded, tools ['diurnus_backlog', 'diurnus_drop', 'diurnus_edit',
+      'diurnus_note', 'diurnus_today']`.
 
 ## Out of scope
 
 Touching day files (`YYYY-MM-DD.xit`). Deciding *what* should be reorganised — that is
 `plan`'s proposal and the operator's call.
+
+## Comments
+
+2026-12-18 — Built as **two primitives, not six operations**: `diurnus_edit` changes one
+entry, `diurnus_drop` removes one. A merge is one item edited and the others dropped; a split
+is the original edited plus `diurnus_note` for the rest. Each step is its own commit, which is
+also each step's own undo.
+
+**The ticket's addressing was wrong.** It assumed "`#id=`, which every item the app has
+touched already carries". In the real journal **three of seven** backlog items carry one, and
+all three are the recurring bills: `#id=` is the repeat PATTERN's identifier (`line.ts`:
+„własny identyfikator wzorca"), and `#from=` names the pattern a copy came from. For
+everything else the reader synthesises `BACKLOG.xit:<n>` — an ordinal among items, which moves
+the moment anything above it is added or removed.
+
+So the address is **the identifier plus the text it was read as**, both required. A mismatch
+means the list moved under the caller, and that is a refusal rather than a write one line off.
+It also catches the other half of the same mistake: a right identifier with the wrong item in
+mind.
+
+Three things that fell out of the format while implementing it:
+
+- **An item goes back on its own lines.** The backlog groups by POSITION — an item inside a
+  project group carries no tag of its own — so appending a changed item somewhere
+  correct-looking would quietly move it out of its project.
+- **A tag is only written back if it was on the line.** `Item.cat` cannot tell a tag from a
+  group's title; the original head line can, so it is re-parsed to ask.
+- **`#id=` and `#from=` are carried through an edit, never invented.** Losing an id would
+  orphan every copy the app has already made from that pattern.
+
+`Item` gained `line` and `lines` (where it sits, how far it spans) so a change can be spliced;
+that is what made all of the above possible without a second parser.
+
+The running gateway still has the three-tool version: these two reach a session at the next
+`make reload-hermes`.

@@ -37,9 +37,10 @@ _STALE = (
 )
 
 _WRITE_LIMITS = (
-    " You can read here and add entries to the BACKLOG with diurnus_note, and a backlog entry "
-    "may carry a date, a quarter-hour, a repeat rule, a description and steps. There is still "
-    "no tool that completes a task, changes one, deletes one, or puts anything into TODAY. "
+    " You can read here, add entries to the BACKLOG with diurnus_note, and change or remove "
+    "one that is already there with diurnus_edit / diurnus_drop. A backlog entry may carry a "
+    "date, a quarter-hour, a repeat rule, a description and steps. There is still no tool "
+    "that completes a task or puts anything into TODAY. "
     "A dated entry waits in the backlog and the app brings it to the day itself. If somebody "
     "asks you to tick something off or to put something into today, say plainly that you "
     "cannot — never say you have done it."
@@ -205,4 +206,73 @@ NOTE = {
     },
 }
 
-ALL = (TODAY, BACKLOG, NOTE)
+_WHICH = {
+    "id": {
+        "type": "string",
+        "description": (
+            "The item's identifier, exactly as diurnus_today or diurnus_backlog returned it. "
+            "For a recurring item that is the app's own `#id=`; for everything else it is "
+            "`BACKLOG.xit:<n>`, which is a POSITION and moves when anything above it is added "
+            "or removed — which is why `expect` is required."
+        ),
+    },
+    "expect": {
+        "type": "string",
+        "description": (
+            "The item's text as you last read it. If it no longer matches, the list moved "
+            "under you and nothing is changed: read the backlog again rather than guessing."
+        ),
+    },
+}
+
+EDIT = {
+    "name": "diurnus_edit",
+    "description": (
+        "Change one entry that is already in the BACKLOG: its text, category, date, repeat "
+        "rule, description or steps. Use it when Paweł says to move something, rename it, "
+        "give it a date or take one off — „przenieś”, „zmień”, „popraw”, „na kiedy”.\n"
+        "\n"
+        "Only what you pass changes; a field you leave out stays as it was. An EMPTY value "
+        "clears a field, which is the only way to take a term or a rule off an item.\n"
+        "\n"
+        "The entry goes back on its own lines, so an item inside a project group stays in "
+        "that group. The change is committed and pushed as its own commit, which is also the "
+        "only way back: there is no undo here other than git. Say what the answer says, not "
+        "what you intended."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            **_WHICH,
+            "text": {"type": "string", "description": "The entry's new wording."},
+            "category": {"type": "string",
+                         "description": "A category by tag or name; empty clears it."},
+            "due": {"type": "string",
+                    "description": ("A date as YYYY-MM-DD, or with a full quarter-hour as "
+                                    "YYYY-MM-DDTHH:MM. Empty takes the date off.")},
+            "repeat": {"type": "string",
+                       "description": "An iCal RRULE; empty takes the rule off."},
+            "desc": {"type": "array", "items": {"type": "string"},
+                     "description": "Detail lines, replacing the ones there now."},
+            "steps": {"type": "array", "items": {"type": "string"},
+                      "description": "The checklist, replacing the one there now."},
+        },
+        "required": ["id", "expect"],
+    },
+}
+
+DROP = {
+    "name": "diurnus_drop",
+    "description": (
+        "Remove one entry from the BACKLOG — „skasuj”, „usuń to”, „wyrzuć ze skrzynki”. It "
+        "takes the entry and everything indented under it.\n"
+        "\n"
+        "This is the one tool here that destroys something Paweł wrote. It is committed and "
+        "pushed with the removed text in the message, and that commit is the only undo. Ask "
+        "before using it on anything you were not explicitly told to remove, and never use it "
+        "to „tidy up” on your own initiative."
+    ),
+    "parameters": {"type": "object", "properties": dict(_WHICH), "required": ["id", "expect"]},
+}
+
+ALL = (TODAY, BACKLOG, NOTE, EDIT, DROP)
