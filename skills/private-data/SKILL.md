@@ -1,6 +1,6 @@
 ---
 name: private-data
-description: "What may leave a profile that reads mail or the calendar, and the reference that carries a result without the data. Use before writing, reporting or carding."
+description: "What may leave a profile reading mail, the calendar or recordings, and what carries a result without the data. Use before writing, reporting or carding."
 metadata:
   hermes:
     tags: [rule]
@@ -61,6 +61,9 @@ on anybody following a rule.
 Name files for what they are, never for what they contain: `invoice-2026-12.json`, not
 `faktura-od-<nazwisko>.json`. A filename travels on a card.
 
+Recordings, transcripts and pasted conversations live in the **corpus** (`~/.corpus`), which
+is kept rather than session-scoped: [`CORPUS.md`](CORPUS.md).
+
 ## What goes on a card
 
 A card bound for `default` or `heavy` carries **a reference and a result**, never content:
@@ -76,28 +79,21 @@ that is the point, not a limitation to work around. If a task genuinely cannot b
 without the content, the task belongs on the `personal` board, assigned to a local profile,
 not forwarded with the data attached to make it possible.
 
+`default` looks safe because its model is local; its side jobs are not, and a mail body that
+reaches a session there goes to OpenRouter the first time it compacts:
+[`AUXILIARY.md`](AUXILIARY.md).
+
 **Do not help anybody around this.** Not by inlining "just the relevant line", not by
 pasting a body into a comment so the next worker does not have to ask, not by putting the
 content in a file under `/srv/data/projects` because that is where the other profile can
 reach it. Each of those turns the mechanism off while leaving the shape of it in place,
 which is worse than not having it.
 
-## Why `default` is not a safe place to put content either
-
-`default` runs the local model, so it looks safe, and for the model itself it is. Its
-**side jobs** are not: `title_generation` is pinned to `openrouter/ibm-granite-4.0-h-micro`
-and `compression` to `openrouter/deepseek-v4.1-flash`, because running them on the local
-model would evict the orchestrator's KV cache from llama.cpp's single slot.
-
-So mail content that reaches a `default` session goes to OpenRouter the first time that
-conversation compacts. No tool call, no delegation, nothing in the transcript to notice.
-Those pins have a real reason and are not being removed; the answer is that content does
-not go there in the first place.
-
 ## Read-only, and what that does not cover
 
-The tools here cannot write: no `notmuch tag`, no `notmuch new`, no `gcalcli add` — the
-subcommand is a literal in each plugin's source, so there is no path to one. You therefore
+The tools here cannot write: no `notmuch tag`, no `notmuch new`, no `gcalcli add`, nothing in
+the corpus that opens a file for writing — the subcommand is a literal in each plugin's
+source, so there is no path to one. You therefore
 cannot damage the mail store or the calendar, and you do not need to be careful about that.
 
 Be careful about the opposite: **reading more than the task needs.** `mail_search` returns
@@ -110,7 +106,7 @@ session, and your context is what compaction summarises.
 Check all four, and say so plainly if one fails:
 
 1. Does anything you wrote outside `private/<session>/` contain message content, an
-   address, or a name taken from mail or the calendar?
+   address, a name or a quoted line taken from mail, the calendar or the corpus?
 2. Does any card, comment or report contain a credential, an account number, or a quoted
    body — including truncated?
 3. Is every file you created under the private root rather than the scratch root or the

@@ -1,6 +1,6 @@
 # 02: The corpus plugin, and the rules for what leaves it
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: 01
 
@@ -40,15 +40,40 @@ file for what it is rather than what it contains.
 
 ## Acceptance criteria
 
-- [ ] `corpus_search` finds a record by a phrase from its transcript and returns its
-      identifier and header without the full text.
-- [ ] `corpus_show` returns one record by identifier, and refuses an identifier outside the
-      store root (no `..`, no symlink out).
-- [ ] No code path in the plugin writes, renames or deletes anything under the store.
-- [ ] A missing or empty store answers with an explanation rather than an exception.
-- [ ] `make test` passes, including the stack-consistency rules in `tests/test_stack.py`.
-- [ ] `private-data` carries the four corpus rules, and no other skill restates them.
+- [x] `corpus_search` finds a record by a phrase from its transcript and returns its
+      identifier and header without the full text — case and Polish diacritics folded, every
+      term required.
+- [x] `corpus_show` returns one record by identifier, and refuses an identifier outside the
+      store root (no `..`, no symlink out) — the path is derived from the identifier's digits
+      rather than taken from it, and resolved against the root afterwards.
+- [x] No code path in the plugin writes, renames or deletes anything under the store —
+      asserted over the AST, so a future edit that adds one has to delete the test.
+- [x] A missing or empty store answers with an explanation rather than an exception, and the
+      two cases say different things.
+- [x] `make test` passes, including the stack-consistency rules in `tests/test_stack.py`
+      (501 passed, 1 skipped, 2026-12-18).
+- [x] `private-data` carries the corpus rules, and no other skill restates them.
+- [ ] The tools reach a session. **Needs a Hermes restart**: the plugin is registered in
+      `profile/config.yaml` (which is the live config) and the `private` namespace is already
+      linked into `$HERMES_HOME`, so discovery is in place and the loading is not.
 
 ## Out of scope
 
 Extraction into journal items (ticket 05). Any write path into the corpus.
+
+## Comments
+
+2026-12-18 — Built: `plugins/private/corpus/` (`store.py` reads, `tool.py` registers,
+`settings.py` for `corpus.yaml`), registered in `profile/config.yaml`, and 14 tests in
+`tests/test_private.py` beside mail's and agenda's.
+
+Two bounds that were not in the ticket and turned out to matter. An hour of speech is some
+50,000 characters, so `corpus_show` hands a record over **in parts** and says how many there
+are — a silent truncation would let a model summarise the first slice as the conversation.
+And an empty `query` is not an error but the most recent records, which is what „co nagrałem
+dzisiaj" asks for.
+
+The corpus rules went into `private-data` as [`CORPUS.md`](../../../skills/private-data/CORPUS.md)
+rather than into its body: the body was 107 bytes under the tested 6 KB cap. The same pass
+disclosed the `default`-is-not-safe section into `AUXILIARY.md`, which is where its branch
+belongs anyway — it only fires when somebody is about to route content there.

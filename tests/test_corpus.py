@@ -24,9 +24,12 @@ REPO = Path(__file__).resolve().parents[1]
 def _load():
     """Registered in `sys.modules` before it runs: `@dataclass` resolves its own module there,
     and a module that is not in it fails at class creation."""
-    spec = importlib.util.spec_from_file_location("corpus", REPO / "scripts" / "corpus.py")
+    # NOT "corpus": that name belongs to the plugin package in plugins/private/, which
+    # tests/test_private.py imports in the same session. Two different things, one word.
+    spec = importlib.util.spec_from_file_location("corpus_pipeline",
+                                                 REPO / "scripts" / "corpus.py")
     module = importlib.util.module_from_spec(spec)
-    sys.modules["corpus"] = module
+    sys.modules["corpus_pipeline"] = module
     spec.loader.exec_module(module)
     return module
 

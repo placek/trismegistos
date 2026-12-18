@@ -1,0 +1,20 @@
+name: trismegistos-corpus
+version: 0.1.0
+description: >-
+  The transcripts of Paweł's own material: recordings from the voice recorder,
+  pasted conversations, documents. One record per session under ~/.corpus,
+  named for the recording's own start time -- the identifier a journal item
+  carries as `src: corpus:<id>` -- written by scripts/corpus.py and by nothing
+  else. corpus_search returns what each record is and the lines that matched;
+  corpus_show hands one record over a part at a time, with its part count, so an
+  hour of speech is never silently truncated into "the conversation".
+  Read-only by construction: no code path here opens a file for writing,
+  renames or deletes, and a record is reached by deriving its path from a
+  strict identifier rather than by taking a path from the model. What may
+  leave this store, and in what form, is `private-data`'s rule.
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - corpus_search
+  - corpus_show
