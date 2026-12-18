@@ -36,7 +36,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from . import config
+from . import config, rrule
 
 #: `[x]` done, `[~]` failed ("obsolete" in the xit spec), `[?]` note, `[@]` reads as open.
 MARKER_BY_BOX = {" ": "open", "x": "done", "@": "open", "~": "failed", "?": "note"}
@@ -58,6 +58,9 @@ ARROW_TAIL = re.compile(r"(^| )(\\*)-> (\S+)$")
 LOOKS_LIKE_STEP = re.compile(r"^\\*\[[ x]\](?: |$)")
 ONLY_SLASHES = re.compile(r"^\\*$")
 DAY_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.xit$")
+#: An hour with no day. Refused by name, because "wrote it for today" is the one way a
+#: term can be wrong without looking wrong.
+HOUR_ONLY = re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
 
 PLACES = ("today", "backlog", "past")
 
@@ -207,6 +210,16 @@ def escape_text(text: str, is_cat: Callable[[str], bool]) -> str:
 
 def unescape_desc(line: str) -> str:
     return line[1:] if line.startswith("\\") and _needs_desc_escape(line) else line
+
+
+def escape_desc(line: str) -> str:
+    """A description line the reader would take for something else gets one backslash.
+
+    Two cases, both the app's (`escapeDesc`): a line that reads as a step, and a line that is
+    nothing but backslashes -- including the empty line, which xit cannot hold inside an item
+    at all because an empty line ends the group.
+    """
+    return f"\\{line}" if _needs_desc_escape(line) else line
 
 
 def _needs_desc_escape(line: str) -> bool:
@@ -436,14 +449,52 @@ class WriteRefused(Exception):
     """A write that would leave the file unreadable, refused before it was committed."""
 
 
+def term(due: str) -> str:
+    """`-> data[Tgodzina]` from a due string, or the reason it is not one.
+
+    The reader's own rules (`parse_head`, and `line.ts` before it): a day as YYYY-MM-DD, an
+    optional hour that must be a full quarter, local wall time and no zone. An hour alone is
+    refused rather than attached to today -- `renderItem` says "Godzina wymaga daty", and
+    guessing the day is how an item lands in the wrong week.
+    """
+    wanted = due.strip()
+    if HOUR_ONLY.match(wanted):
+        raise WriteRefused(f"godzina wymaga daty: „{wanted}” nie mówi, którego dnia")
+    stamp = DATE_TIME.match(wanted)
+    if not stamp:
+        raise WriteRefused(f"nie umiem odczytać terminu „{due}” — potrzebuję dnia "
+                           "(RRRR-MM-DD), z godziną albo bez (RRRR-MM-DDTGG:MM)")
+    year, month, day = stamp.group(1), stamp.group(2), stamp.group(3)
+    try:
+        date(int(year), int(month), int(day))
+    except ValueError:
+        raise WriteRefused(f"nieprawidłowa data „{due}”") from None
+    rendered = f"{year}-{month}-{day}"
+    if stamp.group(4) is not None:
+        hour, minute = int(stamp.group(4)), int(stamp.group(5))
+        if hour > 23 or minute % 15 or minute > 45 or (
+                stamp.group(6) is not None and stamp.group(6) != "00"):
+            raise WriteRefused(f"godzina „{due}” musi być pełnym kwadransem "
+                               "(:00, :15, :30, :45)")
+        rendered = f"{rendered}T{hour:02d}:{minute:02d}"
+    return rendered
+
+
 def compose(text: str, *, kind: str = "task", tag: Optional[str] = None,
+            due: Optional[str] = None, repeat: Optional[str] = None,
+            desc: Optional[Iterable[str]] = None,
+            steps: Optional[Iterable[Any]] = None,
             cats: Optional[Dict[str, str]] = None) -> str:
     """One backlog line, in the app's notation.
 
     Open task or note, and nothing else: `[x]` and `[~]` are refused by the app in the backlog
-    ("wykonane nie mieszka w backlogu"), and a note there may carry no date and no rule. No
-    date, no hour, no steps -- this plugin writes what somebody dictated, and anything with a
-    time belongs in the app where the grid can refuse a collision.
+    ("wykonane nie mieszka w backlogu").
+
+    A date is written here, and that reverses what this docstring used to say. The sentence
+    was "anything with a time belongs in the app where the grid can refuse a collision", and
+    the refusal it appealed to happens on the DAY'S GRID, which no backlog line touches: a
+    dated item waits here and arrives at dawn, a day later when its hour is taken. What the
+    app refuses, it still refuses. See decision 0007.
     """
     cats = cats or {}
     marker = {"task": "open", "note": "note"}.get(kind)
@@ -457,10 +508,40 @@ def compose(text: str, *, kind: str = "task", tag: Optional[str] = None,
                            f"{config.NOTE_MAX_CHARS}")
     if tag and tag not in cats:
         raise WriteRefused(f"nie ma kategorii „{tag}” w {config.SETTINGS}")
+    if marker == "note" and steps:
+        raise WriteRefused("notatka nie ma kroków — zapisz to jako zadanie")
+    if marker == "note" and (due or repeat):
+        # `backlog-note` in the app's state machine carries neither a date nor a pattern
+        # (xit/files.ts), so a dated note is not refused -- it is silently read as undated,
+        # which is worse.
+        raise WriteRefused("notatka w backlogu nie ma terminu ani powtarzania — "
+                           "zapisz to jako zadanie albo bez terminu")
     parts = [BOX_BY_MARKER[marker], escape_text(body, lambda slug: slug in cats)]
+    if due:
+        parts += ["->", term(due)]
+    if repeat:
+        rule, why = rrule.check(repeat)
+        if why:
+            raise WriteRefused(f"reguła „{repeat}”: {why}")
+        parts.append(f'#repeat="{rule}"')
     if tag:
         parts.append(f"#{tag}")
-    return " ".join(parts)
+
+    lines = [" ".join(parts)]
+    for line in desc or []:
+        body_line = str(line).replace("\r", "")
+        if not body_line.strip():
+            raise WriteRefused("pusta linia opisu — w pozycji xit nie ma pustych linii, "
+                               "bo pusta linia kończy grupę")
+        lines += [INDENT + escape_desc(part) for part in body_line.split("\n")]
+    for step in steps or []:
+        text_part, done = (step, False) if isinstance(step, str) else (
+            step.get("text", ""), bool(step.get("done")))
+        step_body = " ".join(str(text_part or "").split())
+        if not step_body:
+            raise WriteRefused("pusty krok")
+        lines.append(f"{INDENT}{'[x]' if done else '[ ]'} {step_body}")
+    return "\n".join(lines)
 
 
 def append_to_backlog(lines: Iterable[str], repo: Optional[Path] = None,

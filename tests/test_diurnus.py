@@ -260,6 +260,131 @@ class TestComposingAnEntry:
         assert journal.compose("dwie\nlinie", cats=cats) == "[ ] dwie linie"
 
 
+class TestComposingATerm:
+    """`-> data[Tgodzina]`, exactly as `line.ts` renders and reads it: a day, optionally a
+    full quarter-hour, local wall time and no zone."""
+
+    def test_a_date_is_written_after_the_text_and_before_the_category(self, cats):
+        assert journal.compose("Przegląd NIU", due="2027-01-13", tag="rodzina", cats=cats) == \
+            "[ ] Przegląd NIU -> 2027-01-13 #rodzina"
+
+    def test_an_hour_joins_the_date_with_a_T(self, cats):
+        assert journal.compose("Siłownia", due="2026-10-23T14:15", cats=cats) == \
+            "[ ] Siłownia -> 2026-10-23T14:15"
+
+    def test_an_hour_that_is_not_a_full_quarter_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="kwadrans"):
+            journal.compose("Siłownia", due="2026-10-23T14:20", cats=cats)
+
+    def test_a_day_that_does_not_exist_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="data"):
+            journal.compose("Przegląd", due="2026-02-31", cats=cats)
+
+    def test_an_hour_without_a_day_is_refused(self, cats):
+        """`renderItem`: „Godzina wymaga daty”."""
+        with pytest.raises(journal.WriteRefused, match="dat"):
+            journal.compose("Siłownia", due="14:15", cats=cats)
+
+
+class TestComposingARepeatRule:
+    """`#repeat="RRULE"`, checked here rather than discovered by the app.
+
+    The reader in this module keeps a rule as the string the file carries, so a rule the app
+    cannot parse would survive the roll-back and void the WHOLE file for the app. Every
+    expected refusal below is the app's own (`src/lib/rrule.ts`, `parseRRule` and `check`).
+    """
+
+    def test_a_rule_stands_after_the_date_and_before_the_category(self, cats):
+        assert journal.compose("PLAY", due="2027-01-05",
+                               repeat="FREQ=MONTHLY;BYMONTHDAY=5", tag="rodzina",
+                               cats=cats) == \
+            '[ ] PLAY -> 2027-01-05 #repeat="FREQ=MONTHLY;BYMONTHDAY=5" #rodzina'
+
+    def test_the_rrule_prefix_is_accepted_and_dropped(self, cats):
+        assert journal.compose("Śmieci", repeat="RRULE:FREQ=WEEKLY;BYDAY=TU", cats=cats) == \
+            '[ ] Śmieci #repeat="FREQ=WEEKLY;BYDAY=TU"'
+
+    def test_a_frequency_the_app_does_not_support_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="FREQ=HOURLY"):
+            journal.compose("Co godzinę", repeat="FREQ=HOURLY", cats=cats)
+
+    def test_a_rule_without_a_frequency_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="FREQ"):
+            journal.compose("Bez reguły", repeat="INTERVAL=2", cats=cats)
+
+    def test_count_and_until_together_are_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="COUNT i UNTIL"):
+            journal.compose("Seria", repeat="FREQ=DAILY;COUNT=3;UNTIL=20270101", cats=cats)
+
+    def test_a_numbered_weekday_outside_monthly_and_yearly_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="2TU"):
+            journal.compose("Drugi wtorek", repeat="FREQ=WEEKLY;BYDAY=2TU", cats=cats)
+
+    def test_a_key_the_app_does_not_know_is_refused(self, cats):
+        with pytest.raises(journal.WriteRefused, match="BYHOUR"):
+            journal.compose("Dziwna", repeat="FREQ=DAILY;BYHOUR=9", cats=cats)
+
+    def test_a_note_may_carry_no_rule(self, cats):
+        """The app refuses a dated or repeating note in the backlog (`plugin.yaml`: „a note
+        there may carry no date and no rule")."""
+        with pytest.raises(journal.WriteRefused, match="[Nn]otatka"):
+            journal.compose("Pamiętać", kind="note", repeat="FREQ=DAILY", cats=cats)
+
+
+class TestComposingADescriptionAndSteps:
+    """The continuation lines: four spaces, description first, steps after — `renderItem`'s
+    own order and indentation."""
+
+    def test_a_description_follows_the_head_indented_by_four_spaces(self, cats):
+        assert journal.compose("Zegarki do zegarmistrza",
+                               desc=["M - baterie", "busola - poziomica"], cats=cats) == (
+            "[ ] Zegarki do zegarmistrza\n"
+            "    M - baterie\n"
+            "    busola - poziomica")
+
+    def test_steps_are_checkboxes_in_the_continuation(self, cats):
+        assert journal.compose("Przegląd NIU",
+                               steps=["Znaleźć dowód rejestracyjny", "Zrobić przegląd"],
+                               cats=cats) == (
+            "[ ] Przegląd NIU\n"
+            "    [ ] Znaleźć dowód rejestracyjny\n"
+            "    [ ] Zrobić przegląd")
+
+    def test_a_description_line_that_would_read_as_a_step_is_escaped(self, cats):
+        """`escapeDesc`: otherwise the app reads the description as a checklist item."""
+        assert journal.compose("Zakupy", desc=["[ ] to jest opis, nie krok"], cats=cats) == (
+            "[ ] Zakupy\n"
+            "    \\[ ] to jest opis, nie krok")
+
+    def test_an_empty_description_line_is_refused_rather_than_breaking_the_group(self, cats):
+        """xit has no empty line inside an item — an empty line ends the group, so a blank
+        description line would cut the file in half at that point."""
+        with pytest.raises(journal.WriteRefused, match="pusta"):
+            journal.compose("Zakupy", desc=["pierwsza", ""], cats=cats)
+
+    def test_a_note_has_no_steps(self, cats):
+        """The app's own invariant check: „notatka nie ma kroków”."""
+        with pytest.raises(journal.WriteRefused, match="krok"):
+            journal.compose("Pamiętać", kind="note", steps=["cokolwiek"], cats=cats)
+
+    def test_the_whole_item_round_trips_through_the_reader(self, repo, cats):
+        """Written here, read back by the module the app's own format test mirrors."""
+        line = journal.compose("Przegląd NIU", due="2027-01-13",
+                               repeat="FREQ=YEARLY", tag="rodzina",
+                               desc=["dowód w szufladzie"], steps=["Zadzwonić"], cats=cats)
+        items, errors = journal.parse_items(line + "\n", place="backlog",
+                                            source="BACKLOG.xit", cats=cats)
+        assert errors == []
+        assert len(items) == 1
+        item = items[0]
+        assert item.text == "Przegląd NIU"
+        assert item.due == "2027-01-13"
+        assert item.repeat == "FREQ=YEARLY"
+        assert item.cat == "rodzina"
+        assert item.desc == "dowód w szufladzie"
+        assert [(s.text, s.done) for s in item.steps] == [("Zadzwonić", False)]
+
+
 class TestWritingToTheBacklog:
     def test_an_entry_lands_at_the_end_of_the_head_group(self, repo, cats):
         """Not at the end of the FILE, which is inside whatever project group is last there."""
@@ -296,10 +421,89 @@ class TestWritingToTheBacklog:
         journal.append_to_backlog(["[ ] nowa"], repo, cats)
         assert "[ ] nowa" in (repo / config.BACKLOG).read_text(encoding="utf-8")
 
+    def test_an_item_with_continuation_lines_stays_whole_in_the_head_group(self, repo, cats):
+        """A composed item is now several lines, and they must land TOGETHER above the first
+        project group -- a continuation line left behind would attach to another item."""
+        (repo / config.BACKLOG).write_text(
+            "[ ] pierwsza\n\nKPITech\n[ ] projektowa\n", encoding="utf-8")
+        item = journal.compose("Przegląd NIU", due="2027-01-13",
+                               desc=["dowód w szufladzie"], steps=["Zadzwonić"], cats=cats)
+        journal.append_to_backlog([item], repo, cats)
+        assert (repo / config.BACKLOG).read_text(encoding="utf-8") == (
+            "[ ] pierwsza\n"
+            "[ ] Przegląd NIU -> 2027-01-13\n"
+            "    dowód w szufladzie\n"
+            "    [ ] Zadzwonić\n"
+            "\nKPITech\n[ ] projektowa\n")
+        items, errors = journal.parse_items(
+            (repo / config.BACKLOG).read_text(encoding="utf-8"), place="backlog",
+            source=config.BACKLOG, cats=cats, group_tags=journal.projects(repo))
+        assert errors == []
+        assert [i.text for i in items] == ["pierwsza", "Przegląd NIU", "projektowa"]
+
     def test_writing_nothing_touches_nothing(self, repo, cats):
         (repo / config.BACKLOG).write_text("[ ] pierwsza\n", encoding="utf-8")
         assert journal.append_to_backlog(["", "   "], repo, cats) == []
         assert (repo / config.BACKLOG).read_text(encoding="utf-8") == "[ ] pierwsza\n"
+
+
+class TestWhatTheModelMayAskFor:
+    """`tools.entries`: the request the model sends, turned into lines, with no git in sight.
+
+    The handler around it pulls, appends, commits and pushes; this is the part that decides
+    WHAT gets written, which is the part a mishearing reaches.
+    """
+
+    def test_a_plain_list_of_strings_still_works(self, cats):
+        from diurnus import tools
+
+        assert tools.entries({"items": ["Kupić baterie", "Oddzwonić"]}, cats) == [
+            "[ ] Kupić baterie", "[ ] Oddzwonić"]
+
+    def test_the_call_level_kind_and_category_are_the_default(self, cats):
+        from diurnus import tools
+
+        assert tools.entries({"items": ["Pamiętać o kluczach"], "kind": "note",
+                              "category": "rodzina"}, cats) == ["[?] Pamiętać o kluczach #rodzina"]
+
+    def test_an_item_may_carry_its_own_term_and_continuation(self, cats):
+        from diurnus import tools
+
+        assert tools.entries({"items": [
+            {"text": "Przegląd NIU", "due": "2027-01-13",
+             "desc": ["dowód w szufladzie"], "steps": ["Zadzwonić"]},
+        ]}, cats) == ["[ ] Przegląd NIU -> 2027-01-13\n    dowód w szufladzie\n    [ ] Zadzwonić"]
+
+    def test_an_item_may_override_the_category_and_the_kind(self, cats):
+        """One recording yields a shopping item and a family item; one call writes both."""
+        from diurnus import tools
+
+        assert tools.entries({"items": [
+            {"text": "Baterie do wagi", "category": "zakupy"},
+            {"text": "Urodziny Marty 12.03", "kind": "note"},
+        ], "category": "rodzina"}, cats) == [
+            "[ ] Baterie do wagi #zakupy", "[?] Urodziny Marty 12.03 #rodzina"]
+
+    def test_a_category_is_resolved_by_its_display_name_too(self, cats):
+        """The model hears „zakupy” and the table has both the tag and the name."""
+        from diurnus import tools
+
+        assert tools.entries({"items": [{"text": "Chleb", "category": "Zakupy"}]}, cats) == [
+            "[ ] Chleb #zakupy"]
+
+    def test_a_category_the_journal_does_not_have_is_refused_by_name(self, cats):
+        from diurnus import tools
+        from diurnus import journal as j
+
+        with pytest.raises(j.WriteRefused, match="wymyślona"):
+            tools.entries({"items": [{"text": "Coś", "category": "wymyślona"}]}, cats)
+
+    def test_an_item_with_no_text_at_all_is_refused(self, cats):
+        from diurnus import tools
+        from diurnus import journal as j
+
+        with pytest.raises(j.WriteRefused, match="pust"):
+            tools.entries({"items": [{"due": "2027-01-13"}]}, cats)
 
 
 class TestTheSettingsFile:

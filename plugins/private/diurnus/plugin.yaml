@@ -10,8 +10,10 @@ description: >-
   maintains it. It has no future days — a day's file appears at the app's
   midnight rollover — but the backlog carries the next date and the repeat rule
   for anything recurring. It writes one thing: entries into BACKLOG.xit, as
-  tasks or notes, composed in the app's own notation, rolled back if they would
-  leave the file unparseable, then committed and pushed. Linked into the
+  tasks or notes, composed in the app's own notation -- carrying the term, the
+  repeat rule, the description and the steps the material actually stated --
+  rolled back if they would leave the file unparseable, then committed and
+  pushed. Linked into the
   `diurnus` profile and no other home, and the checkout is mounted into no
   container, so these three tools are the only way to the journal.
 author: Paweł Płaczyński

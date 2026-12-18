@@ -37,10 +37,12 @@ _STALE = (
 )
 
 _WRITE_LIMITS = (
-    " You can read here and add entries to the BACKLOG with diurnus_note. There is no tool "
-    "that completes a task, changes one, deletes one, or puts anything in today with an hour. "
-    "If somebody asks you to tick something off or to plan something for a particular time, "
-    "say plainly that you can only add it to the backlog — never say you have done it."
+    " You can read here and add entries to the BACKLOG with diurnus_note, and a backlog entry "
+    "may carry a date, a quarter-hour, a repeat rule, a description and steps. There is still "
+    "no tool that completes a task, changes one, deletes one, or puts anything into TODAY. "
+    "A dated entry waits in the backlog and the app brings it to the day itself. If somebody "
+    "asks you to tick something off or to put something into today, say plainly that you "
+    "cannot — never say you have done it."
 )
 
 TODAY = {
@@ -95,10 +97,17 @@ NOTE = {
         "Paweł says to write something down, to add something to do, or to remember "
         "something: „zapisz”, „zanotuj”, „dopisz”, „dodaj do zadań”.\n"
         "\n"
-        "What it does, exactly: appends one line per entry to the backlog, commits it and "
-        "pushes it to the journal's repository, so it appears in the app on the phone. "
-        "Nothing is scheduled: an entry has no date and no hour. The app is where a time is "
-        "chosen, because only it can refuse a collision in the day's grid.\n"
+        "What it does, exactly: appends one entry per item to the backlog, commits it and "
+        "pushes it to the journal's repository, so it appears in the app on the phone. An "
+        "entry may carry a date and an hour, a repeat rule, a description and steps — but "
+        "it goes into the BACKLOG, never into today: the app is what brings a dated entry to "
+        "the day, and only the app can refuse a collision in the day's grid.\n"
+        "\n"
+        "A DATE GOES IN ONLY WHEN IT WAS SAID. „W czwartek”, „do piątego”, „co miesiąc” are "
+        "dates and belong in the entry. Nothing was said about a date means the entry has "
+        "none — do not propose one, do not round one to today or tomorrow, and do not read "
+        "„pilne” as a deadline. An invented date is a wrong answer that looks like a helpful "
+        "one, and it will arrive on the operator's phone as if he had set it.\n"
         "\n"
         "Say what the answer says. The payload carries `spoken_confirmation` — use it. "
         "A write can land in the journal and not reach the phone, or not be committed at all, "
@@ -107,17 +116,77 @@ NOTE = {
         "catch a mishearing before it is in the repository.\n"
         "\n"
         "It cannot tick anything off, change or delete an existing entry, or add anything to "
-        f"today. At most {config.NOTE_MAX_ITEMS} entries per call and "
-        f"{config.NOTE_MAX_CHARS} characters each — a task, not a monologue."
+        f"today. A note carries no date and no repeat rule, and no steps. At most "
+        f"{config.NOTE_MAX_ITEMS} entries per call and {config.NOTE_MAX_CHARS} characters "
+        "each — a task, not a monologue."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "items": {
                 "type": "array",
-                "items": {"type": "string"},
-                "description": ("The entries, one per line, in the words Paweł used. Do not "
-                                "add dates — the backlog is the undated list."),
+                "items": {
+                    "oneOf": [
+                        {"type": "string"},
+                        {
+                            "type": "object",
+                            "properties": {
+                                "text": {
+                                    "type": "string",
+                                    "description": "The entry itself, in the words Paweł "
+                                                   "used.",
+                                },
+                                "due": {
+                                    "type": "string",
+                                    "description": (
+                                        "The date that was SAID, as YYYY-MM-DD, or with an "
+                                        "hour as YYYY-MM-DDTHH:MM. The hour must be a full "
+                                        "quarter (:00, :15, :30, :45) — the app's grid knows "
+                                        "no others. Leave it out when no date was said."
+                                    ),
+                                },
+                                "repeat": {
+                                    "type": "string",
+                                    "description": (
+                                        "An iCal RRULE for something that was said to recur: "
+                                        "„co miesiąc piątego” is "
+                                        "FREQ=MONTHLY;BYMONTHDAY=5. FREQ is required and may "
+                                        "be DAILY, WEEKLY, MONTHLY or YEARLY. A rule the app "
+                                        "cannot read is refused with the reason."
+                                    ),
+                                },
+                                "desc": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": "Detail lines under the entry — what was "
+                                                   "said about it, not your summary of it.",
+                                },
+                                "steps": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": "The checklist inside the entry, when the "
+                                                   "material actually listed steps.",
+                                },
+                                "kind": {
+                                    "type": "string",
+                                    "enum": ["task", "note"],
+                                    "description": "This entry's kind, overriding the "
+                                                   "call's.",
+                                },
+                                "category": {
+                                    "type": "string",
+                                    "description": "This entry's category, overriding the "
+                                                   "call's.",
+                                },
+                            },
+                            "required": ["text"],
+                        },
+                    ]
+                },
+                "description": ("The entries, in the words Paweł used. A plain string is an "
+                                "entry with nothing but its text; an object carries what was "
+                                "actually said about it — a date, a repeat rule, detail "
+                                "lines, steps."),
             },
             "kind": {
                 "type": "string",

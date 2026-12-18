@@ -201,6 +201,59 @@ def diurnus_backlog(args: dict, **_) -> str:
     return _ok(payload)
 
 
+def _category(raw: Optional[str], cats: Dict[str, str]) -> Optional[str]:
+    """A tag as the journal spells it, from whatever the model said.
+
+    Resolved by display name as well as by tag, because the model hears „zakupy” and the
+    table carries both. An unknown name is refused rather than dropped: a wrong category is
+    worse than none, and a silently dropped one is a wrong answer the operator cannot see.
+    """
+    wanted = str(raw or "").strip()
+    if not wanted:
+        return None
+    if wanted in cats:
+        return wanted
+    needle = fold(wanted)
+    tag = next((t for t, name in cats.items() if needle in (fold(t), fold(name))), None)
+    if tag is None:
+        raise journal.WriteRefused(
+            f"nie ma kategorii „{wanted}” w dzienniku. Zapiszę bez kategorii, jeśli o to "
+            "chodziło.")
+    return tag
+
+
+def entries(args: dict, cats: Dict[str, str]) -> List[str]:
+    """The request turned into backlog lines, with nothing written yet.
+
+    An item is a string -- what somebody dictated -- or an object carrying what the material
+    actually said: `text`, `due`, `repeat`, `desc`, `steps`, and its own `kind`/`category`
+    when one call brings items of several kinds. `kind` and `category` at the top level are
+    the defaults for the items that name neither.
+    """
+    raw = args.get("items")
+    if isinstance(raw, (str, dict)):
+        raw = [raw]
+    kind = str(args.get("kind") or "task").strip().lower()
+    tag = _category(args.get("category"), cats)
+
+    lines: List[str] = []
+    for item in raw or []:
+        if isinstance(item, dict):
+            text = str(item.get("text") or "").strip()
+            own_kind = str(item.get("kind") or kind).strip().lower()
+            own_tag = _category(item.get("category"), cats) if item.get("category") else tag
+            lines.append(journal.compose(
+                text, kind=own_kind, tag=own_tag, due=item.get("due") or None,
+                repeat=item.get("repeat") or None, desc=item.get("desc") or None,
+                steps=item.get("steps") or None, cats=cats))
+            continue
+        text = str(item or "").strip()
+        if not text:
+            continue
+        lines.append(journal.compose(text, kind=kind, tag=tag, cats=cats))
+    return lines
+
+
 def diurnus_note(args: dict, **_) -> str:
     """Add entries to the backlog: compose, append, commit, push.
 
@@ -214,36 +267,29 @@ def diurnus_note(args: dict, **_) -> str:
         return problem
 
     raw = args.get("items")
-    if isinstance(raw, str):
+    if isinstance(raw, (str, dict)):
         raw = [raw]
-    items: List[str] = [str(i).strip() for i in (raw or []) if str(i).strip()]
-    if not items:
+    asked = [i for i in (raw or [])
+             if (str(i.get("text") or "").strip() if isinstance(i, dict) else str(i).strip())
+             or isinstance(i, dict)]
+    if not asked:
         return _err("Nie mam czego zapisać — podaj listę zadań albo notatek.")
-    if len(items) > config.NOTE_MAX_ITEMS:
-        return _err(f"To {len(items)} pozycji, a zapiszę najwyżej {config.NOTE_MAX_ITEMS} "
+    if len(asked) > config.NOTE_MAX_ITEMS:
+        return _err(f"To {len(asked)} pozycji, a zapiszę najwyżej {config.NOTE_MAX_ITEMS} "
                     "naraz. Podziel to na mniejsze wpisy.")
-    kind = str(args.get("kind") or "task").strip().lower()
-    tag = str(args.get("category") or "").strip() or None
 
     pull = _refresh()
     cats = journal.categories()
-    if tag and tag not in cats:
-        # Resolved by display name too, because the model hears "zakupy" and the journal's
-        # table has both the tag and the name.
-        needle = fold(tag)
-        tag = next((t for t, name in cats.items()
-                    if needle in (fold(t), fold(name))), None)
-        if tag is None:
-            return _err(f"Nie ma takiej kategorii w dzienniku: {args.get('category')!r}. "
-                        "Zapiszę bez kategorii, jeśli o to chodziło.", **pull)
 
     try:
-        lines = [journal.compose(text, kind=kind, tag=tag, cats=cats) for text in items]
-        written = journal.append_to_backlog(lines, cats=cats)
+        written = journal.append_to_backlog(entries({**args, "items": asked}, cats),
+                                            cats=cats)
     except journal.WriteRefused as exc:
         return _err(str(exc), **pull)
 
-    head = items[0] if len(items) == 1 else f"{len(items)} pozycji"
+    first = asked[0]
+    first_text = str(first.get("text") if isinstance(first, dict) else first).strip()
+    head = first_text if len(asked) == 1 else f"{len(asked)} pozycji"
     result = git.commit_push(f"backlog: {head}", [config.BACKLOG])
     return _ok({
         **pull,
