@@ -36,15 +36,18 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `delegate` | hand a bounded slice to `heavy` or `claudius` as a card; wait; verify; propose escalation |
 | `design` | deep-module vocabulary: module, interface, depth, seam, leverage |
 | `diagnose` | diagnosis loop for hard bugs and performance regressions |
+| `diurnus` | the journal's model: items, categories, what the app refuses, what the writer may add |
 | `docs` | keep `docs/` navigable: state, decisions, log, findings, runbooks |
 | `domain` | build and sharpen the project's domain model; the glossary lives at `docs/domain.md` |
 | `grill` | grill an idea relentlessly into a spec (the `ship` stage) |
 | `handover` | compact the current conversation into a handoff document |
 | `headless` | drive a headless browser as the project's rendered-page seam |
 | `implement` | implement a spec or a set of tickets |
+| `intake` | material in, candidate journal items out, into the `Skrzynka` inbox |
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
-| `journal` | write a short task list into the diurnus journal |
+| `journal` | write a dictated task list into the diurnus backlog, after reading it back |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
+| `schedule` | propose days for undated backlog items, against the calendar |
 | `perf` | performance work: baseline before code, budget from the goal |
 | `private-data` | what may leave a profile that reads mail or the calendar |
 | `prototype` | build a throwaway prototype to answer one design question |

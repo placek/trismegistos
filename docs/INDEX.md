@@ -18,6 +18,7 @@ updated: 2026-12-17
 | [decisions/0004-the-terminal-runs-on-the-host.md](decisions/0004-the-terminal-runs-on-the-host.md) | decision | superseded |
 | [decisions/0005-the-sandbox-with-named-exceptions.md](decisions/0005-the-sandbox-with-named-exceptions.md) | decision | accepted |
 | [decisions/0006-a-profile-per-role-and-two-boards.md](decisions/0006-a-profile-per-role-and-two-boards.md) | decision | accepted |
+| [decisions/0007-the-corpus-the-inbox-and-the-write-surface.md](decisions/0007-the-corpus-the-inbox-and-the-write-surface.md) | decision | accepted |
 | [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
 | [log/2026-12-16-the-hand-off-the-user-asks-for.md](log/2026-12-16-the-hand-off-the-user-asks-for.md) | log | done |
 | [log/2026-12-16-the-reload-that-left-no-gateway.md](log/2026-12-16-the-reload-that-left-no-gateway.md) | log | done |
@@ -29,6 +30,7 @@ updated: 2026-12-17
 | [log/2026-12-17-the-robot-stops-answering-the-door.md](log/2026-12-17-the-robot-stops-answering-the-door.md) | log | done |
 | [log/2026-12-17-the-profiles-that-were-answering-a-different-question.md](log/2026-12-17-the-profiles-that-were-answering-a-different-question.md) | log | done |
 | [log/2026-12-17-the-profile-that-was-hiding-the-binary.md](log/2026-12-17-the-profile-that-was-hiding-the-binary.md) | log | done |
+| [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |

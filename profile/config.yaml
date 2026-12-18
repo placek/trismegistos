@@ -556,6 +556,14 @@ plugins:
   #   THE PRICE, paid in `auxiliary` below: a session here can now hold a mail body, and
   #   compaction ships the whole conversation to whatever that block names. It names the
   #   local model from now on, and titling is off.
+  # private/corpus — local, plugins/private/corpus/. The transcripts of Paweł's own
+  #   material: corpus_search and corpus_show over ~/.corpus, which scripts/corpus.py fills
+  #   when the voice recorder is plugged in. Read-only by construction like mail and agenda,
+  #   and bounded in a way they are not: a search returns the lines that matched and
+  #   corpus_show hands a record over a part at a time, because an hour of speech is some
+  #   50,000 characters and a silent truncation would read as "the conversation". Settings in
+  #   corpus.yaml beside this file. What may leave the store is `private-data`'s rule;
+  #   decision 0007 is why the store exists at all.
   # trismegistos/announce — local: announce_done, plus two hooks and a watcher thread. The
   #   robot on the desk, told out loud about the three things worth leaving the keyboard for:
   #   long work that finished (the tool, refused below a measured floor so a quick edit can
@@ -590,6 +598,7 @@ plugins:
     - mnemosyne
     - platforms/telegram
     - private/agenda
+    - private/corpus
     - private/diurnus
     - private/mail
     - trismegistos/announce

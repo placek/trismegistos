@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Status
@@ -14,6 +14,19 @@ text lives in `docs/issues/`; this is the frontier.
 Nothing in flight.
 
 ## Implemented, verification pending
+
+- [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
+  entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
+  three app-side criteria need the phone.
+- [intake/07-the-edit-path.md](../issues/intake/07-the-edit-path.md) — `diurnus_edit` and
+  `diurnus_drop`: an entry already in the backlog can be changed or removed, addressed by the
+  reader's identifier plus the text it was read as. Reaches a session at the next restart.
+- [intake/06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md)
+  — the `schedule` procedure (named around Hermes' built-in `/plan`): days proposed against the calendar, the inbox skipped, the accepted
+  list handed back until ticket 07 can write it onto an existing item.
+- [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
+  `intake` procedure and `journal`'s two gates. Everything is in a session after the restart;
+  what is left is one real run in a local profile, on `corpus:20261218-1001`.
 
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on
@@ -39,6 +52,13 @@ Nothing in flight.
 
 ## Ready for an agent
 
+- [intake/](../issues/intake/) — material in, journal items out: a corpus for
+  transcripts, an inbox group in the backlog, a write surface that can carry a date, and
+  the `intake` / `schedule` skills. Seven tickets; the shape is decision
+  [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
+  All seven tickets are built. What is left is live verification: one `intake` run, one
+  `schedule` run, and the app-side half of the write surface on the phone.
+
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)
 - [retire-custom-providers.md](../issues/retire-custom-providers.md)
@@ -48,6 +68,16 @@ Nothing in flight.
 - [kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)
 
 ## Done
+
+- [intake/01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
+  — the recorder's card becomes stamped transcripts in `~/.corpus`, picked up by a two-minute
+  timer, announced out loud and starting no session. Two real meetings through it on
+  2026-12-18.
+- [intake/02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
+  — `corpus_search` / `corpus_show`, read-only by construction, bounded in parts, and the
+  corpus rules in `private-data`. Loaded and in the coding toolset.
+- [intake/04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) — the
+  `diurnus` rule skill, and the language rule in `authoring`.
 
 - [adopt-docs-layout.md](../issues/adopt-docs-layout.md) — the full docs
   layout, recorded in

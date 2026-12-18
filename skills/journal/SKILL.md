@@ -1,6 +1,6 @@
 ---
 name: journal
-description: "Notatka do dziennika diurnus: krótka lista zadań dopisana do BACKLOG-u, po potwierdzeniu treści."
+description: "Write what Paweł just dictated into the diurnus backlog, after reading the list back to him. Fires on „zapisz to”, „zanotuj”, „dopisz do zadań”."
 metadata:
   hermes:
     tags: [procedure]
@@ -8,89 +8,86 @@ metadata:
 
 # Journal
 
-Zapisanie czegoś w dzienniku Pawła - zwykle kilku zadań, powiedzianych w jednym
-zdaniu. Dziennik to osobne repozytorium w formacie `[x]it`; `diurnus_note`
-dopisuje do jego BACKLOG-u, commituje i pushuje, więc wpis jest w telefonie
-minutę później.
+Writing something into Paweł's journal — usually a few tasks, said in one sentence. The
+journal is a separate repository in the `[x]it` format; `diurnus_note` appends to its
+backlog, commits and pushes, so the entry is on his phone a minute later.
 
-Odpala się na prośbę autora ("zapisz to", "dopisz do zadań", "zanotuj"), nigdy z
-własnej inicjatywy.
+It starts when he asks („zapisz to", „dopisz do zadań", „zanotuj"), never on your own
+initiative.
 
-Ten skill istnieje, bo zapis do cudzego dziennika ma jedną właściwość, której nie
-ma żaden inny zapis w tym repo: **nie da się go zrecenzować**. Nie ma diffa do
-przeczytania ani testu do odpalenia - jest tylko to, co autor powiedział, i to,
-co zrozumiałeś. Stąd cała procedura niżej sprowadza się do jednego: pokazać
-wpisy, zanim pojadą.
+This skill exists because a write into somebody else's journal has one property no other
+write in this repo has: **it cannot be reviewed.** There is no diff to read and no test to
+run — there is what he said, and what you understood. Everything below is that one problem.
 
-## Co powstaje
+The shape of an item, the category table, what the app refuses: `diurnus`. Load it rather
+than guessing.
 
-Wpisy w **BACKLOG-u**, po jednej linii każdy, bez daty i bez godziny. Backlog to
-lista rzeczy, które nie są na dziś; termin i miejsce w siatce dnia wybiera się w
-aplikacji, bo tylko ona odmówi kolizji.
+## Two origins, two gates
 
-Tego nie zrobisz tą drogą i nie obiecuj tego: odhaczenia zadania, zmiany lub
-usunięcia istniejącego wpisu, dopisania czegoś do dzisiejszego dnia, nadania
-godziny. Poproszony o którąkolwiek z tych rzeczy, powiedz wprost, że umiesz
-dopisać do backlogu, i zatrzymaj się.
+| Origin | Gate |
+|---|---|
+| He dictated it | **Read the list back and wait for „tak".** This is the only place a mishearing is catchable |
+| Extracted from material | `intake`'s job, not this one: the items go to the `Skrzynka` inbox unconfirmed and his review in the app is the gate |
 
-## Jak układasz wpisy
+A dictated list is short enough to repeat. That is the whole reason the gates differ, and
+why a transcript does not come through here.
 
-Z tego, co autor powiedział, robisz listę krótkich pozycji - tak, jak zapisałby
-je sobie sam:
+## What you are making
 
-- **Czasownik na początku, jedna rzecz na pozycję.** "Kupić baterie do wagi",
-  "Oddzwonić do przychodni". "Załatwić sprawy" nie jest pozycją.
-- **Jego słowa, nie twoje.** Nazwy, liczby i skróty zostawiasz takie, jakie padły
-  ("NIU", "PLAY", "u mamy"). Niczego nie tłumaczysz na ładniejsze.
-- **Nic, czego nie powiedział.** Brakujący szczegół nie jest do zgadnięcia: wpis
-  ma być tym, co zostało powiedziane, bo to jego lista, a nie twoja
-  interpretacja.
-- **Kategoria tylko wtedy, gdy padła** albo wynika wprost ("zakupy", "rodzina").
-  Zła kategoria jest gorsza niż żadna - profil `diurnus` sprawdzi nazwę po swojej
-  tabeli i odmówi, gdy jej nie zna.
-- **`note` zamiast `task`** tylko wtedy, gdy to nie jest rzecz do zrobienia, lecz
-  coś do zapamiętania.
+Entries in the **backlog**, one line each. An entry may carry a term, a repeat rule, a
+description and steps — but only what he actually said. The app is where a thing gets its
+place in the day's grid, because only the app can refuse a collision.
 
-Pozycja ma najwyżej 280 znaków, a jedno zlecenie - najwyżej 12 pozycji. Dłuższa
-lista to znak, że to już nie notatka: podziel ją albo zapytaj.
+What you cannot do this way, and must not promise: tick a task off, or put anything into
+today. Changing or removing an entry that is already there is `diurnus_edit` / `diurnus_drop`
+and belongs to a different request — this skill is the dictated append, and a dictated
+„zapisz" is not an instruction to rearrange anything else.
 
-## Potwierdź, zanim zlecisz
+## Composing the list
 
-Pokaż listę autorowi dokładnie w tej postaci, w jakiej pojedzie, i poczekaj na
-"tak". To jedyny moment, w którym widać przesłyszenie albo twoją nadinterpretację
-- potem wpis jest już commitem w jego repozytorium.
+From what he said you make a list of short items — the way he would have written them
+himself. Their shape is `diurnus`'s rule. What this step adds is the discipline of taking
+nothing beyond what was said: a missing detail stays missing, because this is his list and
+not your reading of it.
 
-Przy jednej, oczywistej pozycji powtórzenie jej w zdaniu potwierdzającym
-wystarcza za listę.
+An item is at most 280 characters and one call carries at most 12. A longer list is a sign
+this is no longer a note: split it, or ask.
 
-## Zapis
+## Confirm before you write
 
-Jedno wywołanie na całą listę:
+Show him the list exactly as it will go, and wait for „tak". After that the entry is a
+commit in his repository.
+
+With one obvious item, repeating it in the confirming sentence is list enough.
+
+## Writing
+
+One call for the whole list:
 
 ```
 diurnus_note(items=["Kupić baterie do wagi", "Oddzwonić do przychodni"],
-             kind="task",          # albo "note", gdy to nie jest rzecz do zrobienia
-             category="zakupy")    # pomiń, gdy kategorii nie było
+             kind="task",          # or "note", when it is not a thing to do
+             category="zakupy")    # leave it out when no category was said
 ```
 
-Pozycje różnych rodzajów idą **osobnymi wywołaniami**: `kind` dotyczy całej listy.
+Items of different kinds go in **separate calls**: `kind` applies to the whole list. An item
+that carries its own term or category goes as an object rather than a string — `diurnus`
+holds what the writer accepts.
 
-Narzędzie samo pullu­je przed zapisem, sprawdza, czy wpis parsuje się w formacie
-aplikacji, i wycofuje zapis, gdyby miał popsuć plik - aplikacja odrzuca cały plik
-za jedną złą linię, a ten sam plik karmi import kalendarza. Nie obchodź tego
-`terminal()`-em: dziennik nie jest zamontowany w żadnym kontenerze, a te trzy
-narzędzia to jedyne wejście.
+The tool pulls before writing, checks that the entry parses in the app's format, and rolls
+the write back if it would leave the file unparseable: the app rejects a whole file over one
+bad line, and that same file feeds the calendar import. Do not go around it with
+`terminal()` — the journal is mounted in no container, and these three tools are the only
+way in.
 
-## Co mówisz autorowi
+## What you tell him
 
-To, co zwróciło narzędzie, a nie to, czego się spodziewasz. Odpowiedź niesie
-`spoken_confirmation` i trzy osobne stany, bo znaczą trzy różne rzeczy:
-zapisane i wysłane (jest w telefonie), zapisane i niewysłane (jest w repo, nie w
-telefonie), niezacommitowane (nie ma go nigdzie, a następny pull się o to
-wywali). `verify` wiąże tu tak samo jak wszędzie: "zapisane" bez odpowiedzi
-narzędzia to twierdzenie bez dowodu.
+What the tool returned, not what you expected. The answer carries `spoken_confirmation` and
+three separate states, because they mean three different things: written and pushed (it is
+on his phone), written and not pushed (it is in the repository, not on the phone), not
+committed (it is nowhere, and the next pull will break on it). `verify` binds here as
+everywhere: "saved" without the tool's answer is a claim without evidence.
 
-Gdy `diurnus_note` nie ma w tej sesji - bo profil czyta dziennik tylko do odczytu
-(tak jest u robota) - powiedz to wprost i oddaj listę w odpowiedzi, żeby autor
-mógł ją zapisać sam. Lista ułożona i niezapisana jest nadal warta pokazania;
-cicha porażka nie jest.
+When `diurnus_note` is absent from the session — a profile that reads the journal read-only,
+as the robot does — say so plainly and hand the list back in your answer, so he can write it
+himself. A list composed and unwritten is still worth showing; a silent failure is not.

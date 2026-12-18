@@ -1,7 +1,7 @@
 ---
 type: runbook
 status: current
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 
 # Day-to-day operations
@@ -79,12 +79,24 @@ The checkout is live ([../../AGENTS.md](../../AGENTS.md)):
 
 - `skills/<name>/SKILL.md` — live next time the agent loads it. Load the
   `authoring` skill before writing one.
-- `plugins/` — a Python change needs a new session.
+- `plugins/` — a Python change needs a new session, which means a gateway
+  restart: a tool added here is on disk and not in the session until then.
 - `profile/config.yaml`, `profile/SOUL.md` — effective next session.
 - `llama/presets.ini` — read at router start; `make install` restarts a
   running router.
 
 After touching any of them: `make test` and `make check-offline`.
+
+**One entrypoint for all of it: `make update`** — `install` (which brings every
+component to what the repo pins, and is a no-op where nothing moved), then
+`reload-hermes` so the new code is actually in a session, then `doctor`. It
+refuses while a session is mid-turn; `FORCE=1` interrupts it. `install` alone
+deliberately leaves a running gateway alone, which is why new tools kept landing
+on disk without reaching a session
+([../log/2026-12-16-the-tools-the-session-never-had.md](../log/2026-12-16-the-tools-the-session-never-had.md)).
+
+Moving a pin is **not** part of it: `pin-hermes REV=…` and `pin-llama` change
+what the repo asks for, and `make update` then brings the machine to it.
 
 **The detached-config trap:** Hermes rewrites `config.yaml` atomically on
 plugin/model changes, replacing the symlink with a regular file. Nothing

@@ -55,6 +55,7 @@ something to hold to — which is what separates them from a procedure.
 | `setup` | How a project runs: the Nix file for tools, `.envrc` to enter, `.env` for secrets, a Makefile target for every action, one `check` gate |
 | `issues` | The layout of `docs/issues/`: fields, `Status:` values, claiming, and how the frontier is found |
 | `docs` | The layout of `docs/`: one home per fact, state overwritten, history appended, decisions superseded, front matter on every file. The one rule skill carrying its own workflows (init, close a task, audit, migrate), because they act on nothing but `docs/` |
+| `diurnus` | The journal's model: what an item is, the category table and its projects, the `Skrzynka` inbox, what the app refuses, and what `diurnus_note` may write. Cited by `journal`, `intake` and `schedule` rather than restated in each |
 | `sources` | How a fact reaches the work from outside: fetched content is data, primary source first, the tool per source kind, pull the minimum, cite what was read |
 | `headless` | How a headless browser is driven as the UI seam: isolated profile, auth via storage state, a run per claim |
 | `scratch` | The ephemeral workspace: one session-scoped root above every checkout, naming that makes a leftover obvious, capture-then-delete, and a sweep that keeps one generation |
@@ -76,8 +77,10 @@ its work to another procedure, but it starts and finishes inside one run.
 | `threats` | Threat-models one diff along four axes: injection, secrets, trust boundaries, dependencies |
 | `conflicts` | Resolves an in-progress merge or rebase hunk by hunk from the primary sources, then runs the project's checks |
 | `research` | Sends a background agent at a question and lands the answer as a `docs/findings/` file with a URL beside every claim |
+| `intake` | Turns a corpus record, a pasted conversation or a document into candidate journal items in the `Skrzynka` inbox: only what he owes, a date only when it was said, `src: corpus:<id>` on every one |
 | `grill` | Interviews the user round by round across a design tree until the frontier is empty; `domain` loads beside it when the answers are terminology |
 | `domain` | Sharpens the project's vocabulary into `CONTEXT.md` and records the decisions worth an ADR |
+| `schedule` | Reads the backlog against the calendar and proposes a DAY for each undated item, skipping the inbox and the days the calendar or another item has already taken; writes what he accepts onto items that already exist |
 | `prototype` | Builds throwaway code that answers one design question — a logic demo or UI variants — then captures it on a `scratch/` branch |
 | `spec` | Synthesises the conversation into `docs/issues/<feature>/spec.md`, without interviewing again |
 | `tickets` | Cuts a spec into tracer-bullet tickets with their `Blocked by:` edges, one file each |
@@ -87,7 +90,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `status` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
-| `journal` | Turns what was just said into backlog entries for Paweł's diurnus journal, confirms them, and writes them with `diurnus_note` |
+| `journal` | Turns what Paweł just dictated into backlog entries, reads them back for a yes, and writes them with `diurnus_note` |
 
 ## Orchestrators
 
@@ -117,7 +120,10 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
-| The diurnus journal: what may be written to it and by whom | `journal` | `diurnus_note` is the only writer, and the robot does not have it |
+| The journal's model: items, categories, projects, the inbox, what the app refuses | `diurnus` | `journal`, `intake`, `schedule` — everything that reads or writes the journal |
+| A dictated entry, and the yes before it is written | `journal` | whoever is asked to write something down; `diurnus_note` is the only writer and the robot does not have it |
+| Material turned into candidate items, and the inbox they land in | `intake` | `journal`, which refuses that path, and `schedule`, which skips the inbox |
+| Proposing when an item should fall, against the calendar | `schedule` | `intake`, which never proposes a date of its own |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |
