@@ -24,6 +24,9 @@ Nothing in flight.
 - [intake/04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) — the
   `diurnus` rule skill and the language rule in `authoring`. Needs the same restart to appear
   in `skills list`.
+- [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
+  `intake` procedure and `journal`'s two gates. Blocked on one category row in the journal's
+  own settings (`skrzynka`), which is the operator's data, and on a restart.
 
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on

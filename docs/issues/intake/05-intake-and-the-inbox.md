@@ -1,6 +1,6 @@
 # 05: Intake — material in, candidates in the inbox
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: 02, 03, 04
 
@@ -49,19 +49,54 @@ transcript, a pasted conversation, a document) in, candidate items out, appended
 ## Acceptance criteria
 
 - [ ] A corpus record becomes candidate items in the `Skrzynka` group, visible in the app on
-      the phone.
+      the phone. **Blocked on one row in the journal's own settings** — see Comments — and on
+      a Hermes restart.
 - [ ] An item whose date was spoken carries that date; recomputing from a record transcribed
-      days later still yields the date the speaker meant.
+      days later still yields the date the speaker meant. **Needs a live run.**
 - [ ] An item whose date was not spoken carries none, and no proposed date appears anywhere.
+      **Needs a live run.**
 - [ ] Every extracted item carries `src: corpus:<id>`, and no item carries a quote, an
-      address or a third party's wording.
-- [ ] More than 12 candidates are split across calls, and an unreasonable yield is reported
-      rather than written.
-- [ ] `journal` states both gates, is in English, and still refuses everything the write
+      address or a third party's wording. **Needs a live run.**
+- [x] More than 12 candidates are split across calls, and an unreasonable yield is reported
+      rather than written — the cap is the writer's (`NOTE_MAX_ITEMS`) and the skill carries
+      the rule.
+- [x] `journal` states both gates, is in English, and still refuses everything the write
       surface cannot do.
-- [ ] `make test` passes; both indexes carry `intake`.
+- [x] `make test` passes (511 passed, 1 skipped); both indexes carry `intake`, and the
+      ownership table splits the dictated entry from the extracted one.
 
 ## Out of scope
 
 Proposing dates (ticket 06). Editing or pruning what is already in the backlog (ticket 07).
 Anything that sends material or a reference to `heavy` or `claudius`.
+
+## Comments
+
+2026-12-18 — `skills/intake/SKILL.md` (procedure, 4.4 KB) and `journal` rewritten in English
+with the two gates stated as a table: dictated means read the list back and wait for „tak",
+extracted means the `Skrzynka` inbox and his review in the app. `journal` now cites `diurnus`
+for the shape of an item instead of restating it.
+
+**One prerequisite is the operator's, not the agent's.** `Skrzynka` has to exist as a category
+in the journal's own settings or `diurnus_note` refuses it — `journal.compose()` checks the
+name against `.diurnus.toml` and a category outside the table is a `WriteRefused`. The
+mechanism is already proven by `KPITech`, which is a `project = true` category and appears in
+`BACKLOG.xit` as a titled group: the writer appends to the untitled head group with the tag
+on the line, and the app files it into the project's own section on its next save. So the
+inbox needs no new write path, only this row:
+
+```toml
+[[categories]]
+tag = "skrzynka"
+name = "Skrzynka"
+icon = "inbox"
+color = "yellow"
+project = true
+```
+
+Added in the app's settings, or committed into `diurnus-data/.diurnus.toml` — his data either
+way, which is why it is not done here.
+
+The rest of the ticket is a skill, and a skill is verified by a session running it: the three
+criteria about what an item carries need a Hermes restart and one real record. `1001.md` (28
+minutes, 377 stamped lines) is the record to try it on.

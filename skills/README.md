@@ -77,6 +77,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `threats` | Threat-models one diff along four axes: injection, secrets, trust boundaries, dependencies |
 | `conflicts` | Resolves an in-progress merge or rebase hunk by hunk from the primary sources, then runs the project's checks |
 | `research` | Sends a background agent at a question and lands the answer as a `docs/findings/` file with a URL beside every claim |
+| `intake` | Turns a corpus record, a pasted conversation or a document into candidate journal items in the `Skrzynka` inbox: only what he owes, a date only when it was said, `src: corpus:<id>` on every one |
 | `grill` | Interviews the user round by round across a design tree until the frontier is empty; `domain` loads beside it when the answers are terminology |
 | `domain` | Sharpens the project's vocabulary into `CONTEXT.md` and records the decisions worth an ADR |
 | `prototype` | Builds throwaway code that answers one design question — a logic demo or UI variants — then captures it on a `scratch/` branch |
@@ -88,7 +89,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `status` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
-| `journal` | Turns what was just said into backlog entries for Paweł's diurnus journal, confirms them, and writes them with `diurnus_note` |
+| `journal` | Turns what Paweł just dictated into backlog entries, reads them back for a yes, and writes them with `diurnus_note` |
 
 ## Orchestrators
 
@@ -119,7 +120,8 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
 | The journal's model: items, categories, projects, the inbox, what the app refuses | `diurnus` |
-| The diurnus journal: what may be written to it and by whom | `journal` | `diurnus_note` is the only writer, and the robot does not have it |
+| A dictated entry, and the yes before it is written | `journal` |
+| Material turned into candidate items, and the inbox they land in | `intake` | `diurnus_note` is the only writer, and the robot does not have it |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |

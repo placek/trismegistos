@@ -43,8 +43,9 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `handover` | compact the current conversation into a handoff document |
 | `headless` | drive a headless browser as the project's rendered-page seam |
 | `implement` | implement a spec or a set of tickets |
+| `intake` | material in, candidate journal items out, into the `Skrzynka` inbox |
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
-| `journal` | write a short task list into the diurnus journal |
+| `journal` | write a dictated task list into the diurnus backlog, after reading it back |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
 | `perf` | performance work: baseline before code, budget from the goal |
 | `private-data` | what may leave a profile that reads mail or the calendar |
