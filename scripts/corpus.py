@@ -56,6 +56,30 @@ DEVICE_UUID = os.environ.get("TRISMEGISTOS_RECORDER_UUID", "001F-CF21")
 CORPUS = Path(os.environ.get("TRISMEGISTOS_CORPUS", Path.home() / ".corpus"))
 MODEL = Path(os.environ.get("WHISPER_MODEL",
                             Path.home() / ".whisper-cpp" / "ggml-large-v3-turbo-q8_0.bin"))
+#: Silero, which decides what is speech before whisper is handed anything. Without it whisper
+#: is given the silence too, and fills it with what silence looks like in its training data:
+#: subtitle boilerplate. Measured on an 8½-minute meeting, 2026-12-18 -- "Wszystkie prawa
+#: zastrzeżone." twice, and 37 of 125 segments verbatim repeats of the one before.
+VAD_MODEL = Path(os.environ.get("WHISPER_VAD_MODEL",
+                                Path.home() / ".whisper-cpp" / "ggml-silero-v5.1.2.bin"))
+#: Lower than the 0.50 default, measured against the same recording: 0.50 and 0.25 both clear
+#: the hallucinations, and 0.25 keeps the quiet passages a clipped, very dynamic recording
+#: leaves near the floor.
+VAD_THRESHOLD = os.environ.get("TRISMEGISTOS_VAD_THRESHOLD", "0.25")
+
+#: Boilerplate whisper writes over silence, not words anybody said. Deliberately short and
+#: implausible-in-a-meeting: „Dziękuję za uwagę" is the same kind of residue and is NOT here,
+#: because somebody ending a presentation says exactly that.
+BOILERPLATE = (
+    "wszystkie prawa zastrzeżone",
+    "napisy stworzone przez",
+    "napisy: ",
+    "amara.org",
+    "subtitles by",
+    "subtitled by",
+    "transkrypcja: ",
+)
+
 ANNOUNCE_URL = os.environ.get("TRISMEGISTOS_ANNOUNCE_URL", "http://127.0.0.1:8701/announce")
 LANGUAGE = os.environ.get("TRISMEGISTOS_CORPUS_LANGUAGE", "pl")
 THREADS = int(os.environ.get("TRISMEGISTOS_CORPUS_THREADS", "16"))
@@ -113,7 +137,7 @@ def record_id(session: Sequence[Clip]) -> str:
     return f"{session[0].started_at:%Y%m%d-%H%M}"
 
 
-def header(session: Sequence[Clip], *, model: Path = MODEL,
+def header(session: Sequence[Clip], *, model: Path = MODEL, dropped: int = 0,
            transcribed_at: Optional[datetime] = None) -> str:
     """The record's front matter: what this is, where it came from, and which part of which
     file each minute of it was -- so the audio is still findable after the text is edited."""
@@ -134,10 +158,36 @@ def header(session: Sequence[Clip], *, model: Path = MODEL,
         "files:",
         *files,
         f"model: {model.name}",
+        f"dropped: {dropped}",
         f"transcribed: {stamp:%Y-%m-%dT%H:%M:%S}",
         "---",
         "",
     ])
+
+
+def clean(segments: Sequence[Tuple[int, str]]) -> Tuple[List[Tuple[int, str]], int]:
+    """The segments worth keeping, and how many were dropped.
+
+    Two kinds go: subtitle boilerplate whisper writes over silence, and a segment repeating
+    the one before it verbatim, which is the decoder looping on noise. The count comes back
+    with them and lands in the record's header -- a transcript quietly shorter than what was
+    said is the one failure here nobody would see.
+    """
+    kept: List[Tuple[int, str]] = []
+    dropped = 0
+    for offset, text in segments:
+        body = " ".join(str(text or "").split())
+        if not body:
+            continue
+        folded = body.casefold()
+        if any(phrase in folded for phrase in BOILERPLATE):
+            dropped += 1
+            continue
+        if kept and kept[-1][1].casefold() == folded:
+            dropped += 1
+            continue
+        kept.append((offset, body))
+    return kept, dropped
 
 
 def render(segments: Sequence[Tuple[int, str]], session: Sequence[Clip]) -> str:
@@ -179,7 +229,13 @@ def recset(text: str, now: datetime) -> str:
     track; recording here is per meeting, so 60 caps a forgotten stop without ever cutting a
     normal conversation in half. Every other line the device wrote is left alone.
     """
-    wanted = {"Time": f"{now:%Y%m%d%H%M%S}", "PART": "60", "Vor": "0"}
+    wanted = {"Time": f"{now:%Y%m%d%H%M%S}", "PART": "60", "Vor": "0",
+              # Measured on the first real meeting: peaks pinned at full scale, 537 samples
+              # clipped, flat factor 6.3 -- `Gain:6` was distorting the loud half of the
+              # room, and distortion is what an ASR model mishears. 5 is the device's own
+              # advice. `Bit:4` is 384 kbps against 192: twice the card for half the
+              # quantisation noise of 4-bit ADPCM, and the card holds 170 hours at that.
+              "Gain": "5", "Bit": "4"}
     out = []
     for line in text.splitlines():
         bom = "﻿" if line.startswith("﻿") else ""
@@ -278,8 +334,13 @@ def transcribe(sources: Sequence[Path], audio: Path,
             run("ffmpeg", "-nostdin", "-v", "error", "-f", "concat", "-safe", "0",
                 "-i", listing, "-c", "copy", audio)
         out = Path(tmp) / "text"
+        vad = ["--vad", "--vad-model", str(VAD_MODEL), "--vad-threshold", VAD_THRESHOLD,
+               "-vspd", "100"] if VAD_MODEL.is_file() else []
+        if not vad:
+            print(f"bez VAD (brak {VAD_MODEL}): cisza zostanie zmyślona — make vad-model",
+                  file=sys.stderr)
         run("whisper-cli", "-ng", "-l", LANGUAGE, "-t", str(THREADS), "-m", model,
-            "-oj", "-of", out, audio)
+            *vad, "-sns", "-oj", "-of", out, audio)
         spoken = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
         return [(int(seg.get("offsets", {}).get("from") or 0), str(seg.get("text") or ""))
                 for seg in spoken.get("transcription") or []]
@@ -314,9 +375,9 @@ def ingest(card: Path, root: Path = CORPUS, *, model: Path = MODEL) -> List[Path
         if paths["record"].exists():
             continue
         paths["dir"].mkdir(parents=True, exist_ok=True)
-        segments = transcribe([c.path for c in session], paths["audio"], model)
+        segments, dropped = clean(transcribe([c.path for c in session], paths["audio"], model))
         paths["record"].write_text(
-            header(session, model=model) + render(segments, session) + "\n",
+            header(session, model=model, dropped=dropped) + render(segments, session) + "\n",
             encoding="utf-8")
         written.append(paths["record"])
         print(f"zapisano {paths['record']}")

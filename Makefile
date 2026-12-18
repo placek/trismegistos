@@ -218,6 +218,11 @@ PRIVATE_ROOT  ?= $(STATE)/private
 # mounts it under, because the label is a name and the UUID is the device.
 CORPUS_ROOT   ?= $(HOME)/.corpus
 RECORDER_UUID ?= 001F-CF21
+# Silero, so whisper is handed speech and not silence. Without it the silence comes back as
+# subtitle boilerplate -- see docs/findings/a-path-unit-cannot-watch-a-card.md's sibling note
+# in docs/issues/intake/01.
+VAD_MODEL     ?= $(HOME)/.whisper-cpp/ggml-silero-v5.1.2.bin
+VAD_URL       := https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
 CORPUS_UNIT   := $(UNIT_DIR)/trismegistos-corpus.service
 CORPUS_WATCH  := $(UNIT_DIR)/trismegistos-corpus.timer
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
@@ -247,7 +252,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
-        check-host model effort-verify effort-logs effort-run report corpus corpus-run \
+        check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
         hermes profile runtime memory defuddle graft sandbox llama effort wrapper hermesctl desktop-build menu
@@ -707,9 +712,17 @@ $(LLAMA_UNIT): systemd/trismegistos-llama.service.in llama/image.lock Makefile |
 	    $< > $@
 	systemctl --user daemon-reload
 
-corpus: $(CORPUS_UNIT) $(CORPUS_WATCH)
+corpus: $(CORPUS_UNIT) $(CORPUS_WATCH) $(VAD_MODEL)
+
+# A real file target: 885 KB fetched once, and never again on a reinstall.
+$(VAD_MODEL):
+	@mkdir -p $(dir $@)
+	curl -sSL --fail -o $@ $(VAD_URL)
+	@echo "VAD model: $@"
 
 # One run by hand, for a card that is already plugged in.
+vad-model: $(VAD_MODEL)
+
 corpus-run: $(CORPUS_UNIT)
 	systemctl --user start trismegistos-corpus.service
 	@journalctl --user -u trismegistos-corpus.service -n 20 --no-pager

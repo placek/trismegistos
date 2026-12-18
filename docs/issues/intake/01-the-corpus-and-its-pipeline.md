@@ -122,3 +122,40 @@ running `[09:02:48]` to `[09:11:14]` against a header saying `started: 09:02:48`
 
 One thing left that only the operator can do: let a run reach the robot without
 `--no-announce`.
+
+2026-12-18, third pass — the first real meeting was poor audio and a transcript with words
+nobody said. Both had a cause and both were measured.
+
+**The card was clipping.** `sox stats` on the recording: peaks pinned at ±1.0, **537 samples
+at full scale**, flat factor 6.3, RMS −26 dB with troughs at −47. `Gain:6` was distorting the
+loud half of the room, and distortion is what an ASR model mishears. The pipeline now writes
+`Gain:5` (the device's own advice) and `Bit:4` — 384 kbps against 192, which is half the
+quantisation noise of 4-bit ADPCM at 24 kHz for twice the card, and the card holds about 170
+hours at that rate. Whether the firmware honours a rewritten `RECSET.txt` is still unproven:
+the next recording's size and any split at 60 minutes are what will say.
+
+**Whisper was filling the silence.** Given silence, it writes what silence looks like in its
+training data — „Wszystkie prawa zastrzeżone." twice, and **37 of 125 segments verbatim
+repeats** of the one before. Silero VAD decides what is speech before whisper sees anything,
+and `-sns` suppresses non-speech tokens. Measured on the same recording:
+
+| run | segments | median span | characters | „zastrzeżone" | repeats |
+|---|---|---|---|---|---|
+| no VAD | 125 | 2.0 s | 5127 | 2 | 37 |
+| VAD 0.50 | 65 | 4.7 s | 4112 | 0 | 1 |
+| **VAD 0.25** | **72** | **3.7 s** | **4166** | **0** | **1** |
+
+The 20 % fewer characters are the repeats and the boilerplate, not lost speech: strip the 37
+duplicate segments from the baseline and it lands within 2 % of the VAD runs. 0.25 over the
+0.50 default because this recording spends time near the floor, and it also keeps the stamps
+finer, which is the whole point of having them.
+
+Behind VAD there is still a filter, because a threshold is not a guarantee: known subtitle
+boilerplate and a segment repeating its predecessor are dropped, and **the count lands in the
+record's header as `dropped: N`** — a transcript quietly shorter than the conversation is the
+one failure here nobody would see. „Dziękuję za uwagę" is the same kind of residue and is
+deliberately not on the list: it is also how a presentation ends. One edge worth knowing: two
+stitched clips where somebody repeats themselves across the seam lose the repeat, and the
+header counts it.
+
+`make vad-model` fetches Silero (885 KB); without it the run says so and transcribes anyway.

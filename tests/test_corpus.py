@@ -126,6 +126,44 @@ class TestTheRecordsHeader:
         assert "voice_activated: true" in head
 
 
+class TestWhatWhisperMadeUp:
+    """Two things in a transcript were never said: boilerplate written over silence, and a
+    segment repeating the one before it. Both measured on the first real meeting."""
+
+    def test_the_boilerplate_whisper_writes_over_silence_is_dropped(self):
+        kept, dropped = corpus.clean([(0, " Omówiliśmy budżet."),
+                                      (30_000, " Wszystkie prawa zastrzeżone."),
+                                      (60_000, " I wracamy do tematu.")])
+        assert [text for _, text in kept] == ["Omówiliśmy budżet.", "I wracamy do tematu."]
+        assert dropped == 1
+
+    def test_a_segment_repeating_the_one_before_it_is_dropped(self):
+        """37 of the baseline run's 125 segments were verbatim repeats of their predecessor:
+        the decoder looping on noise."""
+        kept, dropped = corpus.clean([(0, " tak, tak"), (2_000, " tak, tak"),
+                                      (4_000, " TAK, TAK"), (6_000, " no dobrze")])
+        assert [text for _, text in kept] == ["tak, tak", "no dobrze"]
+        assert dropped == 2
+
+    def test_the_same_words_said_again_later_are_kept(self):
+        """Only a repeat of the segment IMMEDIATELY before it is a loop. Somebody saying the
+        same short thing twice in a conversation is a conversation."""
+        kept, dropped = corpus.clean([(0, " dobra"), (2_000, " i co dalej"), (9_000, " dobra")])
+        assert len(kept) == 3 and dropped == 0
+
+    def test_a_phrase_somebody_might_actually_say_is_not_boilerplate(self):
+        """„Dziękuję za uwagę" is the same kind of residue and is deliberately absent from
+        the list: it is also how a presentation ends."""
+        kept, _ = corpus.clean([(0, " Dziękuję za uwagę.")])
+        assert [text for _, text in kept] == ["Dziękuję za uwagę."]
+
+    def test_what_was_dropped_is_counted_into_the_header(self):
+        """A transcript quietly shorter than the conversation is the one failure nobody would
+        see, so the number goes in the record."""
+        head = corpus.header([clip("R20261218-143000.WAV", 60)], dropped=3)
+        assert "dropped: 3" in head
+
+
 class TestStampingWhatWasSaid:
     """`[HH:MM:SS] text`: with no speaker labels in a Polish transcript, the clock is what
     tells one side of a conversation from the other."""
@@ -185,15 +223,22 @@ class TestTheDevicesSettings:
         out = corpus.recset(self.AS_FOUND, datetime(2026, 12, 18, 20, 15, 30))
         assert any(line.startswith("PART:60") for line in out.splitlines())
 
+    def test_the_gain_comes_down_and_the_bitrate_goes_up(self):
+        """Measured, not preferred: the first real meeting clipped 537 samples at full scale
+        with `Gain:6`, and 4-bit ADPCM at 192 kbps is the other half of the noise."""
+        out = corpus.recset(self.AS_FOUND, datetime(2026, 12, 18, 20, 15, 30))
+        assert any(line.startswith("Gain:5") for line in out.splitlines())
+        assert any(line.startswith("Bit:4") for line in out.splitlines())
+
     def test_voice_activation_stays_off(self):
         out = corpus.recset(self.AS_FOUND, datetime(2026, 12, 18, 20, 15, 30))
         assert any(line.startswith("Vor:0") for line in out.splitlines())
 
     def test_everything_else_the_device_wrote_is_left_alone(self):
-        """Gain and Bit are the operator's settings, not this script's."""
-        out = corpus.recset(self.AS_FOUND, datetime(2026, 12, 18, 20, 15, 30))
-        assert "Gain:6               // Adjust recording sensitivity 0-7, Advice:5" in out
-        assert "Bit:3" in out
+        """Only the five keys this pipeline has a measured reason for are touched."""
+        out = corpus.recset(self.AS_FOUND + "Lang:1  // menu language\n",
+                            datetime(2026, 12, 18, 20, 15, 30))
+        assert "Lang:1  // menu language" in out
 
     def test_the_devices_own_comment_survives_a_rewritten_line(self):
         out = corpus.recset(self.AS_FOUND, datetime(2026, 12, 18, 20, 15, 30))
@@ -246,7 +291,7 @@ class TestIngest:
         def transcribe(sources, audio, model=None):
             audio.write_bytes(b"wav")
             spoken.append(tuple(Path(s).name for s in sources))
-            return [(0, " to jest transkrypt")]
+            return [(0, " to jest transkrypt"), (9_000, " Wszystkie prawa zastrzeżone.")]
 
         monkeypatch.setattr(corpus, "transcribe", transcribe)
         return spoken
@@ -257,6 +302,7 @@ class TestIngest:
         assert (tmp_path / "corpus" / "2026" / "12" / "18" / "1430.wav").exists()
         body = (tmp_path / "corpus" / "2026" / "12" / "18" / "1430.md").read_text("utf-8")
         assert body.endswith("[14:30:00] to jest transkrypt\n")
+        assert "zastrzeżone" not in body and "dropped: 1" in body
         assert "id: 20261218-1430" in body
 
     def test_the_two_clips_of_one_session_are_transcribed_together(self, card, tmp_path,
