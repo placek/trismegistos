@@ -1,6 +1,6 @@
 # 06: Plan — days proposed against the calendar
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: 03, 04
 
@@ -29,14 +29,42 @@ that have none.
 ## Acceptance criteria
 
 - [ ] A run proposes a day for each undated backlog item, naming why that day (what the
-      calendar holds, what is already dated there).
-- [ ] An accepted proposal lands on the existing item, with no new item created.
-- [ ] No proposal carries an hour, and nothing is written into the current day.
-- [ ] A full day is skipped, and the run says what made it full.
-- [ ] A refusal from the write surface (unparseable rule, unknown category) is reported, not
-      worked around.
-- [ ] `make test` passes; both indexes carry `plan`.
+      calendar holds, what is already dated there). **Needs a live run.**
+- [ ] An accepted proposal lands on the existing item, with no new item created. **Blocked by
+      ticket 07**: the writer appends and nothing changes an existing entry — see Comments.
+      Until then the skill hands the accepted list back rather than claiming a write.
+- [ ] No proposal carries an hour, and nothing is written into the current day. **Needs a
+      live run.**
+- [ ] A full day is skipped, and the run says what made it full. **Needs a live run.**
+- [ ] A refusal from the write surface is reported, not worked around. **Blocked by 07** for
+      the same reason.
+- [x] `make test` passes (511 passed, 1 skipped); both indexes carry `plan`.
 
 ## Out of scope
 
 Rewriting, merging or deleting items (ticket 07). Writing the day's grid, ever.
+
+## Comments
+
+2026-12-18 — `skills/plan/SKILL.md` written (procedure, 4.1 KB). What it holds beyond the
+ticket:
+
+**The inbox is skipped.** Items in `Skrzynka` are candidates he has not reviewed, and
+planning one puts something unconfirmed into his week. They are found by **group, not by
+tag** — the app strips a project's tag when it files an item into the group, so membership is
+positional once the app has saved (recorded in ticket 05).
+
+**A day is full for two visible reasons**, and the proposal says which: the calendar (an
+all-day event is a whole day, not an hour of one) and what the backlog already dates there,
+including a repeat rule that falls on it.
+
+**The whole backlog, not the first page.** `diurnus_backlog` defaults to 12 items with the
+real total in `count`; a pass that plans from the first page and calls it the backlog is this
+skill's own failure mode, so the run says the number it worked from.
+
+**The write half is ticket 07's, and the ticket assumed otherwise.** `diurnus_note` appends;
+nothing in the journal's writer changes an existing entry, so "writes the accepted date onto
+an existing item" cannot happen until the edit path exists. The skill handles that the way
+`journal` handles a read-only profile: when no tool can change an entry, say so and hand the
+accepted list back for the app. A list he approved and you cannot write is still worth
+handing over; pretending it was written is not.

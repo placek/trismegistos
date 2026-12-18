@@ -18,6 +18,9 @@ Nothing in flight.
 - [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
   entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
   three app-side criteria need the phone.
+- [intake/06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md)
+  — the `plan` procedure: days proposed against the calendar, the inbox skipped, the accepted
+  list handed back until ticket 07 can write it onto an existing item.
 - [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
   `intake` procedure and `journal`'s two gates. Everything is in a session after the restart;
   what is left is one real run in a local profile, on `corpus:20261218-1001`.
@@ -50,10 +53,9 @@ Nothing in flight.
   transcripts, an inbox group in the backlog, a write surface that can carry a date, and
   the `intake` / `plan` skills. Seven tickets; the shape is decision
   [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
-  **[05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md),
-  [06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md) and
-  [07-the-edit-path.md](../issues/intake/07-the-edit-path.md) are the frontier**: 01–04 are
-  built, and what they still wait on is the operator's own verification rather than code.
+  **[07-the-edit-path.md](../issues/intake/07-the-edit-path.md) is the frontier**, and it is
+  now the last one: 01–06 are built, and 06's write half waits on 07 because the journal's
+  writer appends and changes nothing.
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)

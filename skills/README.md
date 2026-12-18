@@ -80,6 +80,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `intake` | Turns a corpus record, a pasted conversation or a document into candidate journal items in the `Skrzynka` inbox: only what he owes, a date only when it was said, `src: corpus:<id>` on every one |
 | `grill` | Interviews the user round by round across a design tree until the frontier is empty; `domain` loads beside it when the answers are terminology |
 | `domain` | Sharpens the project's vocabulary into `CONTEXT.md` and records the decisions worth an ADR |
+| `plan` | Reads the backlog against the calendar and proposes a DAY for each undated item, skipping the inbox and the days the calendar or another item has already taken; writes what he accepts onto items that already exist |
 | `prototype` | Builds throwaway code that answers one design question — a logic demo or UI variants — then captures it on a `scratch/` branch |
 | `spec` | Synthesises the conversation into `docs/issues/<feature>/spec.md`, without interviewing again |
 | `tickets` | Cuts a spec into tracer-bullet tickets with their `Blocked by:` edges, one file each |
@@ -121,7 +122,8 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
 | The journal's model: items, categories, projects, the inbox, what the app refuses | `diurnus` |
 | A dictated entry, and the yes before it is written | `journal` |
-| Material turned into candidate items, and the inbox they land in | `intake` | `diurnus_note` is the only writer, and the robot does not have it |
+| Material turned into candidate items, and the inbox they land in | `intake` |
+| Proposing when an item should fall, against the calendar | `plan` | `diurnus_note` is the only writer, and the robot does not have it |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |

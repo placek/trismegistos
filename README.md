@@ -47,6 +47,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
 | `journal` | write a dictated task list into the diurnus backlog, after reading it back |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
+| `plan` | propose days for undated backlog items, against the calendar |
 | `perf` | performance work: baseline before code, budget from the goal |
 | `private-data` | what may leave a profile that reads mail or the calendar |
 | `prototype` | build a throwaway prototype to answer one design question |
