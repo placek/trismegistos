@@ -61,7 +61,7 @@ item rather than by the robot.
 
 ### 5. Planning (ticket 06)
 
-`plan` reads `calendar_agenda`, `diurnus_today` and the backlog, then proposes days for
+`schedule` reads `calendar_agenda`, `diurnus_today` and the backlog, then proposes days for
 items that have none and writes the accepted ones onto those existing items. It never
 creates items, never touches the current day, and never schedules quarter-hours: the grid
 and its collision refusal belong to the app.

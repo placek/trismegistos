@@ -10,7 +10,7 @@ The journal's model is spread across the things that touch it: the category tabl
 the app's settings and is read by `journal.categories()`, what an item should look like is
 in the `journal` skill's prose, what the app refuses is in `compose()`'s exceptions, and the
 project-group convention is visible only in `BACKLOG.xit` itself. Three skills are about to
-need all of it — `intake`, `plan` and `journal` — and `skills/README.md`'s ownership table
+need all of it — `intake`, `schedule` and `journal` — and `skills/README.md`'s ownership table
 has no row for it.
 
 Separately: `journal/SKILL.md` is written in Polish. The rule that skills are written in

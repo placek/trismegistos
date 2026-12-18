@@ -25,7 +25,7 @@ transcript, a pasted conversation, a document) in, candidate items out, appended
   the processing time: a Tuesday recording processed on Friday speaks of a different
   Thursday. The record's header carries that start time (ticket 01).
 - **A date that was not spoken is not invented.** The item goes in bare. Proposing dates is
-  `plan`'s job (ticket 06) and nowhere else.
+  `schedule`'s job (ticket 06) and nowhere else.
 - **Provenance**: every extracted item carries `src: corpus:<id>` as its description line.
   Never a quote, never a fragment of the transcript, never a third party's words — the rules
   are `private-data`'s after ticket 02.
@@ -114,7 +114,7 @@ project group, and what `intake` would compose reads back with every field intac
     src: corpus:20261218-1001
 ```
 
-One mechanism worth knowing for `plan` and ticket 07: when the app files an item into a
+One mechanism worth knowing for `schedule` and ticket 07: when the app files an item into a
 project group it **strips the tag** (`files.ts: lineOf`, `inProject`) — membership becomes
 positional. So an item written with `#skrzynka` loses that tag on the app's next save and is
 in the group instead. Anything later that looks for inbox items by tag would find none; it has

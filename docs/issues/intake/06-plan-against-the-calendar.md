@@ -38,7 +38,7 @@ that have none.
 - [ ] A full day is skipped, and the run says what made it full. **Needs a live run.**
 - [ ] A refusal from the write surface is reported, not worked around. **Blocked by 07** for
       the same reason.
-- [x] `make test` passes (511 passed, 1 skipped); both indexes carry `plan`.
+- [x] `make test` passes (511 passed, 1 skipped); both indexes carry it.
 
 ## Out of scope
 
@@ -69,9 +69,15 @@ an existing item" cannot happen until the edit path exists. The skill handles th
 accepted list back for the app. A list he approved and you cannot write is still worth
 handing over; pretending it was written is not.
 
-2026-12-18, later — ticket 07 landed, so the write half exists: `plan` writes an accepted date
+2026-12-18, later — ticket 07 landed, so the write half exists: the skill writes an accepted date
 with `diurnus_edit`, one call per item, taking the identifier the backlog gave it plus the text
 it read. The skill says to re-read the backlog before writing a list composed a while ago,
 because that identifier is an ordinal for every item the app has not touched. Splitting and
 merging are now possible too, and the skill carries the one rule that matters there: only on
 his yes, because `diurnus_drop` destroys something he wrote.
+
+2026-12-18, renamed — the skill is **`schedule`**, not `plan`. Hermes owns `/plan` as a
+built-in, and `skills list` says so in as many words: `/plan unavailable — name taken by
+built-in`. The same trap that turned `handoff` into `handover`; this ticket keeps its path, as
+every issue does. Two older skills still carry it — `review` and `status` — and were left
+alone.

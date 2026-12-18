@@ -1,12 +1,12 @@
 ---
-name: plan
+name: schedule
 description: "Propose days for undated backlog items, against the calendar and what is already dated there. Use for „zaplanuj”, „poukładaj backlog”."
 metadata:
   hermes:
     tags: [procedure]
 ---
 
-# Plan
+# Schedule
 
 A pass Paweł starts: read the backlog against the calendar and propose **which day** each
 undated item should fall on. He accepts or changes the list; then it is written onto the

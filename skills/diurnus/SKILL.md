@@ -11,7 +11,7 @@ metadata:
 Paweł's day runs on this journal, so what is in it has to be what he would have written
 himself. This skill is the one home for its model — the shape of an item, the categories,
 what the app refuses, and what the write surface can and cannot do. `journal`, `intake` and
-`plan` cite it; none of them restates it.
+`schedule` cite it; none of them restates it.
 
 The journal is a git repository in the `[x]it` format, read and written through three tools
 and no other path: `diurnus_today`, `diurnus_backlog`, `diurnus_note`. The checkout is
@@ -64,7 +64,7 @@ the file is touched.
 
 **A date goes in when the material said one.** „W czwartek", „do piątego", „co miesiąc" are
 dates. Nothing said about a date means no date: an invented one arrives on his phone looking
-exactly like one he set himself. Proposing a date is `plan`'s job, after his yes.
+exactly like one he set himself. Proposing a date is `schedule`'s job, after his yes.
 
 `diurnus_edit` changes an entry that is already there and `diurnus_drop` removes one. Both
 take **the identifier the reader gave you plus the text you read**, and the pair is the point:

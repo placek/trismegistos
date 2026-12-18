@@ -48,7 +48,7 @@ Tuesday meeting processed on Friday speaks of a different Thursday. The stamp on
 (`[10:14:52]`) narrows it further when a conversation spans days.
 
 Nothing said about a date means no date. Do not propose one, do not round one to tomorrow,
-and do not read „pilne" as a deadline: `plan` proposes dates, after his yes.
+and do not read „pilne" as a deadline: `schedule` proposes dates, after his yes.
 
 ## 4. Compose
 

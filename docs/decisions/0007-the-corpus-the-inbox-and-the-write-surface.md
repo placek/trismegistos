@@ -141,3 +141,12 @@ Taken on this host, 2026-12-18:
   splits a normal meeting and caps the damage of a forgotten stop.
 - **A webhook that starts an agent session per arriving transcript.** Transcription runs
   unattended; a session holding his conversations does not start without him.
+
+## Amendment, same day: the planning pass is called `schedule`
+
+Everything above calls it `plan`, and that name cannot be typed: Hermes owns `/plan` as a
+built-in command, and a skill whose name a built-in has taken is listed as
+`/plan unavailable — name taken by built-in`. It is the trap that already turned `handoff`
+into `handover` and that `review` and `status` are still sitting in. The skill is
+`skills/schedule/`; nothing else about the decision changes, and the body above is left as it
+was written.

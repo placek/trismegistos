@@ -22,7 +22,7 @@ Nothing in flight.
   `diurnus_drop`: an entry already in the backlog can be changed or removed, addressed by the
   reader's identifier plus the text it was read as. Reaches a session at the next restart.
 - [intake/06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md)
-  — the `plan` procedure: days proposed against the calendar, the inbox skipped, the accepted
+  — the `schedule` procedure (named around Hermes' built-in `/plan`): days proposed against the calendar, the inbox skipped, the accepted
   list handed back until ticket 07 can write it onto an existing item.
 - [intake/05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md) — the
   `intake` procedure and `journal`'s two gates. Everything is in a session after the restart;
@@ -54,10 +54,10 @@ Nothing in flight.
 
 - [intake/](../issues/intake/) — material in, journal items out: a corpus for
   transcripts, an inbox group in the backlog, a write surface that can carry a date, and
-  the `intake` / `plan` skills. Seven tickets; the shape is decision
+  the `intake` / `schedule` skills. Seven tickets; the shape is decision
   [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
   All seven tickets are built. What is left is live verification: one `intake` run, one
-  `plan` run, and the app-side half of the write surface on the phone.
+  `schedule` run, and the app-side half of the write surface on the phone.
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)

@@ -52,7 +52,7 @@ appending path has.
 ## Out of scope
 
 Touching day files (`YYYY-MM-DD.xit`). Deciding *what* should be reorganised — that is
-`plan`'s proposal and the operator's call.
+`schedule`'s proposal and the operator's call.
 
 ## Comments
 
