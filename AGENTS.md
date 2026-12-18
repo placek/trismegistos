@@ -63,7 +63,10 @@ that decides whether the skill ever fires, and `SKILL-MECHANICS.md` beside it
 covers frontmatter.
 
 Two names to avoid: anything Hermes already owns as a built-in command (that is
-why `handoff` became `handover`), and a name already in `skills/`.
+why `handoff` became `handover`, and why `review`, `status` and `plan` became
+`recap`, `state` and `schedule`), and a name already in `skills/`. Aliases count
+and a retired name stays reserved, so check rather than guess:
+[docs/findings/a-skill-name-hermes-already-owns.md](./docs/findings/a-skill-name-hermes-already-owns.md).
 
 That is the hand-authored path. The agent's own skills (`skill_manage`, and the
 background review that writes as `actor: curator` in the ledger) land in
