@@ -213,6 +213,17 @@ tts:
     # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
     # profiles would otherwise mean five copies of the same file and five chances to fail.
     voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+    # How fast he talks. 1.0 is piper's own pace and it was reported from the room as somebody
+    # in a hurry; measured on this voice, this line, with the noise knobs pinned:
+    #
+    #     1.00  5.47 s     1.15  6.05 s     1.30  6.70 s     1.50  7.30 s
+    #
+    # 1.15 is eleven per cent and costs almost nothing where it matters: the robot still starts
+    # speaking at the same moment, because the first block of audio leaves as soon as it exists.
+    # What it does not fix is the pauses BETWEEN sentences -- piper writes none at all, which is
+    # measurable (three sentences separately 5.32 s, the same three as one line 5.21 s) and is
+    # not a number in this file.
+    length_scale: 1.15
 
 voice:
   auto_tts: true
