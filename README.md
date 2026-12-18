@@ -56,14 +56,14 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `rephrase` | the last message did not land: re-pitch it |
 | `report` | turn this session into a report for a named reader |
 | `research` | investigate a question against primary sources |
-| `recap` | review a finished diff on three axes |
+| `audit` | review a finished diff on three axes |
 | `scratch` | where temporary scripts, extracts and harnesses live |
 | `security` | standing security rules: secrets, personal data, leaks, spec risks |
 | `setup` | how a project runs: Nix file, `.envrc`, `.env`, Makefile |
 | `ship` | a loose idea to a shipped feature, end to end |
 | `sources` | how facts reach the work: web, code graph, API, database |
 | `spec` | turn the current conversation into a spec and save it |
-| `state` | status of one reported task, written back to whoever reported it |
+| `recap` | recap of one reported task, written back to whoever reported it |
 | `tdd` | test-driven development: the failing test first |
 | `threats` | threat-model a diff: injection, secrets, trust boundaries |
 | `tickets` | break a spec into tracer-bullet tickets |

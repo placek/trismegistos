@@ -50,7 +50,7 @@ That is a question, not a gate.
 | `ship` | a loose idea to a shipped feature, end to end |
 | `wayfinder` | more decisions than one session can hold |
 | `implement` | a spec or tickets already exist |
-| `recap` | judging a finished diff |
+| `audit` | judging a finished diff |
 | `deepen` | finding where the architecture fights back |
 
 Say in prose what the orchestrator will do and why, then let the gate ask. One yes covers
@@ -68,5 +68,5 @@ permission is a question. Prose first, always: what, why, the cost of being wron
 - An orchestrator started because the task looked big: the gate decides, not the size.
 - The gate asked an open question: three denials in a session trip a hard stop.
 - An orchestrator handed to a delegate child: a child runs one bounded slice.
-- Starting `recap` to *show* a diff: showing is `git diff`; `recap` judges a finished diff.
+- Starting `audit` to *show* a diff: showing is `git diff`; `audit` judges a finished diff.
 - "Done" without `verify`.

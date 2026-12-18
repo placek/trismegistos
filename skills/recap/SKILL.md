@@ -1,88 +1,135 @@
 ---
 name: recap
-description: 'Review the diff since a fixed point on three axes: standards, spec, security. Use for a branch, a PR, work in progress, or "review since X".'
+description: "Status prac nad zadaniem, do odesłania zgłaszającemu: klientowi, PM-owi, PO."
 metadata:
   hermes:
-    tags: [orchestrator]
+    tags: [procedure]
 ---
 
-Three-axis review of the diff between `HEAD` and a fixed point the user supplies:
+# Status
 
-- **Standards**: does the code conform to this repo's documented coding standards?
-- **Spec**: does the code faithfully implement the originating issue / spec?
-- **Security**: does the diff add an attack surface? Run by loading `threats` (`skill_view`) over the same diff, after the two sub-agents return.
+Wiadomość zwrotna do osoby, która zadanie zgłosiła: klienta, PM-a, PO. Gotowa do
+wklejenia w maila albo na czat, napisana tak, jakby autor pisał do kolegi z
+zespołu, a nie jakby zdawał raport.
 
-Both axes run as **sub-agents in sequence** — this stack serves a single model
-slot, so the second agent starts only after the first returns; they are
-separate contexts, which is what matters for the separation. Then this skill
-aggregates their findings.
+Odbiorca jest nietechniczny i nie czytał kodu. Dostaje **skutek**, nie drogę do
+niego. Szczegóły autor dopisze, gdy ktoś o nie zapyta - wiadomość ma pytania
+prowokować, nie uprzedzać.
 
-## When the head branch is not fetchable
+Obok `report`, nie zamiast niego. `report` wychodzi od sesji, pyta o odbiorcę i
+kształt, i zapisuje dokument. `recap` wychodzi od **tekstu zgłoszenia**, ma
+jeden kształt i oddaje czysty tekst do wklejenia.
 
-No network, or a CI-only branch: do not guess at its contents. Work what is local and ask
-for a bundle — the five moves are [`UNFETCHABLE.md`](UNFETCHABLE.md).
+## Zacznij od zgłoszenia
 
-## Process
+Pracuj na oryginalnym tekście: wklejonym mailu, cytacie ("Szymon pisał: ..."),
+opisie błędu. Bierzesz z niego dwie rzeczy - czego zgłaszający oczekiwał i
+jakimi słowami opisał objaw. Jego własne liczby, daty i nazwy wracają do
+wiadomości; po nich pozna, że to o jego sprawie.
 
-### 1. Pin the fixed point
+Gdy tekstu zgłoszenia nie ma, poproś o niego i zatrzymaj się. Status napisany z
+samej historii zmian opisuje pracę autora, a nie problem zgłaszającego.
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
+## Zakres: jeden wątek
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
+Wiadomość dotyczy **wyłącznie** tych zadań, o które autor poprosił, wywołując
+ten skill. Poza nią zostają statusy sąsiednich zgłoszeń, odkrycia zrobione po
+drodze, ciekawostki wychodzące z danych i poprawki wrzucone przy okazji.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Fakt poboczny wchodzi tylko wtedy, gdy tłumaczy przyczynę, decyzję albo kształt
+rozwiązania - wtedy na tych samych prawach co fakt główny, bez zapowiadania, że
+jest poboczny.
 
-### 2. Identify the spec source
+Każdy fakt przechodzi jeden test: **czy zmienia to, co zgłaszający zobaczy albo
+o czym zdecyduje?** Jeśli nie, zostaje u autora.
 
-Look for the originating spec, in this order:
+Fakt, który przeszedł, zachowaj **w całości**, a zapisz **ogólnie**: zgłaszający
+ma wiedzieć, że liczyliśmy od złej daty, bez nazwy kolumny, z której ją
+braliśmy. Komplet faktów, ogólny zapis - to jest cała trudność tej wiadomości.
 
-1. A path the user passed as an argument.
-2. `docs/issues/` files referenced in the commit messages or touched by the diff (a `spec.md` and its numbered tickets).
-3. A spec under `docs/issues/<feature-slug>/` (or `docs/`, `specs/`) matching the branch name or feature.
-4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+## Kształt: stan przed, stan po, wymagania
 
-### 3. Identify the standards sources
+Pierwsze zdanie nazywa, czego status dotyczy, i mówi, na czym sprawa stoi.
+Opisowo, a jeśli zgłoszenie ma identyfikator albo źródło - razem z nim
+("zadanie 2 z listy Tandemu", "błąd `P-4471`", "to, co Mietek zgłaszał w
+Prospektorze").
 
-Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`, and the rule skills that apply to the diff: `branching` (commit shape, staging), `docs`, `issues`, `setup`, `security`, `sources`. A breach of a rule skill is a documented-standard violation and can be a hard finding.
+Dalej dwa albo trzy akapity.
 
-On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
+**Stan przed** - co było nie tak i co zgłaszający z tego miał. Tu pada
+**przyczyna**, nie sam objaw: nie "data się nie zgadzała", tylko "liczyliśmy ją
+od byle wizyty w serwisie". Gdy zgłoszenie było życzeniem, a nie usterką, w tym
+miejscu stoją oczekiwania.
 
-- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
-- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
+**Stan po** - co trzeba było zrobić i jak to wygląda teraz. Mechanizm poprawki
+opisany do końca, razem z przypadkami brzegowymi. To jedyne miejsce, gdzie
+szczegółowość jest zaletą: z niego zgłaszający zrozumie, czy jego problem
+naprawdę zniknął.
 
-The twelve smells, each as *what it is* -> *how to fix*, are
-[`SMELLS.md`](SMELLS.md) — load it: step 4 pastes the list into the Standards sub-agent's
-prompt, which has no other access to it.
+**Wymagania**, gdy są - czego brakuje z zewnątrz, na co czekamy i co się stanie,
+gdy to dostaniemy. Jako prośba do konkretnej osoby albo firmy, nie jako lista
+braków.
 
-### 4. Spawn both sub-agents, in sequence
+## Rejestr
 
-**Standards sub-agent prompt** should include:
+Pierwsza osoba. Liczba mnoga tam, gdzie mówisz o pracy zespołu ("liczyliśmy",
+"zmieniliśmy", "potrzebujemy"), pojedyncza tam, gdzie mówisz od siebie ("wiem,
+że są harmonogramy takich przeglądów"). Tryb oznajmujący - piszesz o tym, co
+jest.
 
-- The full diff command and commit list.
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+Słownictwo z rozmowy przy kawie: "system brał", "auto pokazuje", "to zależy od
+modelu i silnika". Nazwy tabel, funkcji, migracji i plików zostają u autora.
 
-**Spec sub-agent prompt** should include:
+Język zgłaszającego - po polsku, jeśli pisał po polsku.
 
-- The diff command and commit list.
-- The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+## Zapis wiadomości
 
-If the spec is missing, skip the Spec sub-agent and note this in the final report.
+Czysty tekst, akapity oddzielone pustą linią. Akapit zaczyna się zdaniem albo
+krótkim wprowadzeniem zakończonym dwukropkiem ("Co było nie tak:", "Czego
+potrzebujemy od Tandemu:"), po którym tekst płynie dalej w tej samej linii.
 
-### 5. Aggregate
+Myślnik to `-`. Cudzysłów to `"`. Dopowiedzenie idzie po `-` albo w nawiasie.
+Identyfikatory i kody obejmij backtickami i na tym kończy się całe formatowanie.
 
-Present the three reports under `## Standards`, `## Spec` and `## Security` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_).
+## Jak to brzmi
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+Fragment gotowej wiadomości, do kalibracji rejestru - nie szablon do wypełnienia:
 
-## Why separate axes
+```
+Punkt 2 z listy Tandemu jest zrobiony i od teraz działa.
 
-A change can pass one axis and fail another:
+Co było nie tak: system liczył datę następnego przeglądu od ostatniej wizyty w
+serwisie - jakiejkolwiek. Wymiana opon czy dolanie płynu przesuwały "następny
+przegląd" o rok dokładnie tak samo jak prawdziwy przegląd. A jeśli auto nie było
+jeszcze na żadnym przeglądzie, braliśmy datę faktury. Stąd te 02.12 zamiast
+11.12 w aucie ze zgłoszenia - między fakturą a rejestracją było dziewięć dni.
 
-- Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
-- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
+Jak to teraz wygląda: data liczy się od autentycznie ostatniego przeglądu, a
+jeśli auto nigdy na przeglądzie nie było - od daty pierwszej rejestracji, albo
+nawet od daty wystawienia faktury, gdy nie mamy daty rejestracji. Auto ze
+zgłoszenia pokazuje już 11.12, czyli to, czego oczekiwał doradca.
 
-- Code that does what was asked and follows the conventions but passes an untrusted value to a shell → **Standards pass, Spec pass, Security fail.**
+Czego potrzebujemy jeszcze od Tandemu: druga część zgłoszenia - "albo przebieg"
+- jest gotowa, ale wyłączona. Brakuje jednej informacji: co ile kilometrów
+liczą przegląd. Zależy to od modelu i silnika, poza tym wiem, że są harmonogramy
+takich przeglądów dla nowych aut, a nie chcemy zgadywać, bo pomyłka przesunie
+terminy całej flocie. Jak podadzą liczbę albo harmonogram, włączamy jednym
+wpisem, bez kolejnego wdrożenia.
+```
 
-Reporting them separately stops one axis from masking another.
+## Zanim oddasz tekst
+
+Pierwsze zdanie statusu jest **twierdzeniem o ukończeniu** i wiąże je `verify`:
+"zrobione" i "działa" idą do klienta tylko z dowodem z tej sesji. Bez niego
+napisz stan, który masz naprawdę.
+
+Potem przeczytaj tekst i potwierdź, że:
+
+- pierwsze zdanie mówi, o czym jest wiadomość i czy rzecz jest zrobiona;
+- stan przed nazywa przyczynę, nie sam objaw;
+- każdy fakt przeszedł test "zobaczy albo zdecyduje";
+- nazwy plików, funkcji i numery migracji zostały u autora;
+- całe formatowanie to akapity i backticki wokół identyfikatorów.
+
+Oddaj tekst w odpowiedzi, gotowy do skopiowania. Zapisuj go do pliku tylko wtedy,
+gdy autor o to poprosi.
