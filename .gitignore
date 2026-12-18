@@ -38,3 +38,6 @@ __pycache__/
 # needs (laya pulls torch; it has no business in the repo or in shell.nix).
 .direnv/
 effort/.venv/
+
+# Written by the agent's bundled-skill sync, like .bundled_manifest above.
+skills/.bundled_references.json
