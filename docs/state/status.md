@@ -15,6 +15,14 @@ Nothing in flight.
 
 ## Implemented, verification pending
 
+- [intake/01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
+  — the card becomes transcripts: `scripts/corpus.py`, two units, `make corpus`. Proven on
+  the device itself; what is left is `systemctl --user enable --now trismegistos-corpus.path`,
+  one real recording, and one run that reaches the robot.
+- [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
+  entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
+  three app-side criteria need the phone.
+
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on
   alpha.
@@ -41,10 +49,12 @@ Nothing in flight.
 
 - [intake/](../issues/intake/) — material in, journal items out: a corpus for
   transcripts, an inbox group in the backlog, a write surface that can carry a date, and
-  the `intake` / `plan` skills. Seven tickets, frontier is
-  [01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
-  and [03-the-write-surface.md](../issues/intake/03-the-write-surface.md); the shape is
-  decision [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
+  the `intake` / `plan` skills. Seven tickets; the shape is decision
+  [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
+  **[02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
+  and [04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) are the
+  frontier**: both name a blocker that is built and waiting on the operator's own
+  verification, not on code.
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)
