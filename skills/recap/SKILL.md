@@ -1,135 +1,111 @@
 ---
 name: recap
-description: "Status prac nad zadaniem, do odesłania zgłaszającemu: klientowi, PM-owi, PO."
+description: "Where one reported task stands, written back to whoever reported it: a client, a PM, a PO. Plain text, ready to paste."
 metadata:
   hermes:
     tags: [procedure]
 ---
 
-# Status
+# Recap
 
-Wiadomość zwrotna do osoby, która zadanie zgłosiła: klienta, PM-a, PO. Gotowa do
-wklejenia w maila albo na czat, napisana tak, jakby autor pisał do kolegi z
-zespołu, a nie jakby zdawał raport.
+A message back to the person who reported the task: a client, a PM, a PO. Ready to paste
+into a mail or a chat, written the way the author would write to a colleague rather than the
+way somebody files a report.
 
-Odbiorca jest nietechniczny i nie czytał kodu. Dostaje **skutek**, nie drogę do
-niego. Szczegóły autor dopisze, gdy ktoś o nie zapyta - wiadomość ma pytania
-prowokować, nie uprzedzać.
+The reader is not technical and has not read the code. They get the **outcome**, not the road
+to it. The author fills in details when somebody asks for them — the message is meant to
+provoke questions, not pre-empt them.
 
-Obok `report`, nie zamiast niego. `report` wychodzi od sesji, pyta o odbiorcę i
-kształt, i zapisuje dokument. `recap` wychodzi od **tekstu zgłoszenia**, ma
-jeden kształt i oddaje czysty tekst do wklejenia.
+Beside `report`, not instead of it. `report` starts from the session, asks who it is for and
+what shape it takes, and saves a document. `recap` starts from the **text of the report that
+came in**, has one shape, and hands back plain text to paste.
 
-## Zacznij od zgłoszenia
+## Start from what was reported
 
-Pracuj na oryginalnym tekście: wklejonym mailu, cytacie ("Szymon pisał: ..."),
-opisie błędu. Bierzesz z niego dwie rzeczy - czego zgłaszający oczekiwał i
-jakimi słowami opisał objaw. Jego własne liczby, daty i nazwy wracają do
-wiadomości; po nich pozna, że to o jego sprawie.
+Work from the original text: the pasted mail, the quote („Szymon pisał: …"), the bug
+description. Two things come out of it — what the reporter expected, and the words they
+described the symptom in. Their own numbers, dates and names go back into the message; that
+is how they recognise it is about their case.
 
-Gdy tekstu zgłoszenia nie ma, poproś o niego i zatrzymaj się. Status napisany z
-samej historii zmian opisuje pracę autora, a nie problem zgłaszającego.
+With no reported text, ask for it and stop. A recap written from the change history alone
+describes the author's work rather than the reporter's problem.
 
-## Zakres: jeden wątek
+## Scope: one thread
 
-Wiadomość dotyczy **wyłącznie** tych zadań, o które autor poprosił, wywołując
-ten skill. Poza nią zostają statusy sąsiednich zgłoszeń, odkrycia zrobione po
-drodze, ciekawostki wychodzące z danych i poprawki wrzucone przy okazji.
+The message covers **only** the tasks the author asked about when starting this skill. Out
+of it stay: the state of neighbouring reports, things discovered along the way, curiosities
+that fell out of the data, and fixes made in passing.
 
-Fakt poboczny wchodzi tylko wtedy, gdy tłumaczy przyczynę, decyzję albo kształt
-rozwiązania - wtedy na tych samych prawach co fakt główny, bez zapowiadania, że
-jest poboczny.
+A side fact goes in only when it explains a cause, a decision or the shape of the solution —
+and then on the same footing as a main fact, without announcing that it is a side one.
 
-Każdy fakt przechodzi jeden test: **czy zmienia to, co zgłaszający zobaczy albo
-o czym zdecyduje?** Jeśli nie, zostaje u autora.
+Every fact takes one test: **does it change what the reporter will see or decide?** If not,
+it stays with the author.
 
-Fakt, który przeszedł, zachowaj **w całości**, a zapisz **ogólnie**: zgłaszający
-ma wiedzieć, że liczyliśmy od złej daty, bez nazwy kolumny, z której ją
-braliśmy. Komplet faktów, ogólny zapis - to jest cała trudność tej wiadomości.
+A fact that passed is kept **whole** and written **broadly**: the reporter is to know that
+we were counting from the wrong date, without the name of the column we took it from. Every
+fact, broadly put — that is the whole difficulty of this message.
 
-## Kształt: stan przed, stan po, wymagania
+## Shape: before, after, what is needed
 
-Pierwsze zdanie nazywa, czego status dotyczy, i mówi, na czym sprawa stoi.
-Opisowo, a jeśli zgłoszenie ma identyfikator albo źródło - razem z nim
-("zadanie 2 z listy Tandemu", "błąd `P-4471`", "to, co Mietek zgłaszał w
-Prospektorze").
+The first sentence names what the recap is about and says where the matter stands.
+Descriptively, and with the report's identifier or source when it has one („zadanie 2 z listy
+Tandemu", „błąd `P-4471`", „to, co Mietek zgłaszał w Prospektorze").
 
-Dalej dwa albo trzy akapity.
+Then two or three paragraphs.
 
-**Stan przed** - co było nie tak i co zgłaszający z tego miał. Tu pada
-**przyczyna**, nie sam objaw: nie "data się nie zgadzała", tylko "liczyliśmy ją
-od byle wizyty w serwisie". Gdy zgłoszenie było życzeniem, a nie usterką, w tym
-miejscu stoją oczekiwania.
+**Before** — what was wrong and what the reporter got out of it. The **cause** belongs here,
+not the symptom alone: not "the date was wrong" but "we were counting it from any old visit
+to the workshop". When the report was a wish rather than a fault, this is where the
+expectations go.
 
-**Stan po** - co trzeba było zrobić i jak to wygląda teraz. Mechanizm poprawki
-opisany do końca, razem z przypadkami brzegowymi. To jedyne miejsce, gdzie
-szczegółowość jest zaletą: z niego zgłaszający zrozumie, czy jego problem
-naprawdę zniknął.
+**After** — what had to be done and how it looks now. The mechanism of the fix described to
+the end, edge cases included. This is the one place where detail is a virtue: it is how the
+reporter works out whether their problem is really gone.
 
-**Wymagania**, gdy są - czego brakuje z zewnątrz, na co czekamy i co się stanie,
-gdy to dostaniemy. Jako prośba do konkretnej osoby albo firmy, nie jako lista
-braków.
+**What is needed**, when something is — what is missing from outside, what we are waiting
+for, and what happens when we get it. As a request to a named person or company, not as a
+list of gaps.
 
-## Rejestr
+## Register
 
-Pierwsza osoba. Liczba mnoga tam, gdzie mówisz o pracy zespołu ("liczyliśmy",
-"zmieniliśmy", "potrzebujemy"), pojedyncza tam, gdzie mówisz od siebie ("wiem,
-że są harmonogramy takich przeglądów"). Tryb oznajmujący - piszesz o tym, co
-jest.
+First person. Plural where it is the team's work („liczyliśmy", „zmieniliśmy",
+„potrzebujemy"), singular where the author speaks for himself („wiem, że są harmonogramy
+takich przeglądów"). Indicative mood — you are writing about what is.
 
-Słownictwo z rozmowy przy kawie: "system brał", "auto pokazuje", "to zależy od
-modelu i silnika". Nazwy tabel, funkcji, migracji i plików zostają u autora.
+The vocabulary of a conversation over coffee: „system brał", „auto pokazuje", „to zależy od
+modelu i silnika". Table, function, migration and file names stay with the author.
 
-Język zgłaszającego - po polsku, jeśli pisał po polsku.
+**The reporter's language** — Polish if they wrote in Polish.
 
-## Zapis wiadomości
+## Writing the message
 
-Czysty tekst, akapity oddzielone pustą linią. Akapit zaczyna się zdaniem albo
-krótkim wprowadzeniem zakończonym dwukropkiem ("Co było nie tak:", "Czego
-potrzebujemy od Tandemu:"), po którym tekst płynie dalej w tej samej linii.
+Plain text, paragraphs separated by a blank line. A paragraph opens with a sentence, or with
+a short lead-in ending in a colon („Co było nie tak:", „Czego potrzebujemy od Tandemu:")
+after which the text runs on in the same line.
 
-Myślnik to `-`. Cudzysłów to `"`. Dopowiedzenie idzie po `-` albo w nawiasie.
-Identyfikatory i kody obejmij backtickami i na tym kończy się całe formatowanie.
+The dash is `-`. The quote mark is `"`. An aside goes after a `-` or in brackets.
+Identifiers and codes take backticks, and that is the end of the formatting.
 
-## Jak to brzmi
+## How it sounds
 
-Fragment gotowej wiadomości, do kalibracji rejestru - nie szablon do wypełnienia:
+A fragment of a finished message, for calibrating the register:
+[`EXAMPLE.md`](EXAMPLE.md). Read it before writing the first recap of a
+thread — it is a sample of the register, not a template.
 
-```
-Punkt 2 z listy Tandemu jest zrobiony i od teraz działa.
+## Before you hand the text over
 
-Co było nie tak: system liczył datę następnego przeglądu od ostatniej wizyty w
-serwisie - jakiejkolwiek. Wymiana opon czy dolanie płynu przesuwały "następny
-przegląd" o rok dokładnie tak samo jak prawdziwy przegląd. A jeśli auto nie było
-jeszcze na żadnym przeglądzie, braliśmy datę faktury. Stąd te 02.12 zamiast
-11.12 w aucie ze zgłoszenia - między fakturą a rejestracją było dziewięć dni.
+A recap's first sentence is a **completion claim**, and `verify` binds it: "done" and "works"
+reach a client only with evidence from this session. Without it, write the state you actually
+have.
 
-Jak to teraz wygląda: data liczy się od autentycznie ostatniego przeglądu, a
-jeśli auto nigdy na przeglądzie nie było - od daty pierwszej rejestracji, albo
-nawet od daty wystawienia faktury, gdy nie mamy daty rejestracji. Auto ze
-zgłoszenia pokazuje już 11.12, czyli to, czego oczekiwał doradca.
+Then read the text and confirm that:
 
-Czego potrzebujemy jeszcze od Tandemu: druga część zgłoszenia - "albo przebieg"
-- jest gotowa, ale wyłączona. Brakuje jednej informacji: co ile kilometrów
-liczą przegląd. Zależy to od modelu i silnika, poza tym wiem, że są harmonogramy
-takich przeglądów dla nowych aut, a nie chcemy zgadywać, bo pomyłka przesunie
-terminy całej flocie. Jak podadzą liczbę albo harmonogram, włączamy jednym
-wpisem, bez kolejnego wdrożenia.
-```
+- the first sentence says what the message is about, and whether the thing is done;
+- the before names the cause, not the symptom alone;
+- every fact passed the "see or decide" test;
+- file names, function names and migration numbers stayed with the author;
+- the whole formatting is paragraphs and backticks around identifiers.
 
-## Zanim oddasz tekst
-
-Pierwsze zdanie statusu jest **twierdzeniem o ukończeniu** i wiąże je `verify`:
-"zrobione" i "działa" idą do klienta tylko z dowodem z tej sesji. Bez niego
-napisz stan, który masz naprawdę.
-
-Potem przeczytaj tekst i potwierdź, że:
-
-- pierwsze zdanie mówi, o czym jest wiadomość i czy rzecz jest zrobiona;
-- stan przed nazywa przyczynę, nie sam objaw;
-- każdy fakt przeszedł test "zobaczy albo zdecyduje";
-- nazwy plików, funkcji i numery migracji zostały u autora;
-- całe formatowanie to akapity i backticki wokół identyfikatorów.
-
-Oddaj tekst w odpowiedzi, gotowy do skopiowania. Zapisuj go do pliku tylko wtedy,
-gdy autor o to poprosi.
+Hand the text back in your answer, ready to copy. Save it to a file only when the author asks
+for that.
