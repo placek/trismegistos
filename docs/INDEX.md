@@ -18,6 +18,7 @@ updated: 2026-12-17
 | [decisions/0004-the-terminal-runs-on-the-host.md](decisions/0004-the-terminal-runs-on-the-host.md) | decision | superseded |
 | [decisions/0005-the-sandbox-with-named-exceptions.md](decisions/0005-the-sandbox-with-named-exceptions.md) | decision | accepted |
 | [decisions/0006-a-profile-per-role-and-two-boards.md](decisions/0006-a-profile-per-role-and-two-boards.md) | decision | accepted |
+| [decisions/0007-the-corpus-the-inbox-and-the-write-surface.md](decisions/0007-the-corpus-the-inbox-and-the-write-surface.md) | decision | accepted |
 | [log/2026-12-15-adopt-docs-layout.md](log/2026-12-15-adopt-docs-layout.md) | log | done |
 | [log/2026-12-16-the-hand-off-the-user-asks-for.md](log/2026-12-16-the-hand-off-the-user-asks-for.md) | log | done |
 | [log/2026-12-16-the-reload-that-left-no-gateway.md](log/2026-12-16-the-reload-that-left-no-gateway.md) | log | done |

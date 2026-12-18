@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Status
@@ -38,6 +38,13 @@ Nothing in flight.
   the five live steps on alpha need a gateway restart first.
 
 ## Ready for an agent
+
+- [intake/](../issues/intake/) — material in, journal items out: a corpus for
+  transcripts, an inbox group in the backlog, a write surface that can carry a date, and
+  the `intake` / `plan` skills. Seven tickets, frontier is
+  [01-the-corpus-and-its-pipeline.md](../issues/intake/01-the-corpus-and-its-pipeline.md)
+  and [03-the-write-surface.md](../issues/intake/03-the-write-surface.md); the shape is
+  decision [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)
