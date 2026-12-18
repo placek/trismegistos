@@ -52,5 +52,7 @@ does not carry the pinned revision, so its command table can disagree with the o
 
 Taken: `plan`, `review`, `status`. Free: `recap`, `state`, `schedule`, `intake`, `diurnus`,
 `journal`, `report`, `verify`, `ship`, `method`, `audit`, `critique`, `digest`, `summary`,
-`progress`, `standing`, `readback`. The three taken ones were renamed to `schedule`, `recap`
-and `state`.
+`progress`, `standing`, `readback`. The three taken ones were renamed to `schedule`, `audit`
+and `recap` — `audit` for the three-axis diff review and `recap` for the one that writes a
+task's state back to whoever reported it, because `recap` read as a summary where a review
+was meant.

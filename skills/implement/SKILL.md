@@ -16,6 +16,6 @@ Load the `tdd` skill (`skill_view`) and use it where possible, at pre-agreed sea
 
 Run typechecking regularly, single test files regularly, and the full gate once at the end: the project's `check` target (`setup`).
 
-Once done, load the `recap` skill (`skill_view`) to review the work, unless you are running under `ship`, whose verify stage does the review.
+Once done, load the `audit` skill (`skill_view`) to review the work, unless you are running under `ship`, whose verify stage does the review.
 
 Load `branching` (`skill_view`) and commit atomically, one logical change per commit, including the updated `docs/issues/` files, on the current feature branch.

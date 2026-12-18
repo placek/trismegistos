@@ -48,7 +48,7 @@ A walk through both clients, for both gates, and whatever that walk turns into.
    orchestrator on its own (not `/ship` typed by hand — a user-typed slash command
    deliberately bypasses the hook). The prompt must name the skill and say it is an
    orchestrator. Decline: nothing loads. Accept: it loads, and the tree it announced
-   (`implement`, `recap`) does not ask again.
+   (`implement`, `audit`) does not ask again.
 3. **For `escalate`:** a child that fails its acceptance check, then a proposal. The
    prompt must name the ticket and carry Laya's probability. Decline: no `claude` process
    and an unchanged checkout. Accept: `claude -p` runs in the ticket's workdir.

@@ -87,7 +87,7 @@ its work to another procedure, but it starts and finishes inside one run.
 | `triage` | Moves an issue in `docs/issues/` through its states, verifies the claim, and writes the agent brief |
 | `handover` | Compacts the session into a handoff document for the next agent |
 | `report` | Turns the session into a plain-language report for someone with a stake in the work but not in the code |
-| `state` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
+| `recap` | Turns one reported task into a status message for whoever reported it: ticket in, plain-text message out |
 | `questionnaire` | Turns what the user cannot answer alone into a questionnaire for whoever holds the knowledge |
 | `rephrase` | Re-pitches a message that did not land, in simplified English and the project's own words |
 | `journal` | Turns what Paweł just dictated into backlog entries, reads them back for a yes, and writes them with `diurnus_note` |
@@ -101,8 +101,8 @@ work itself happens in the skills they load.
 |---|---|
 | `ship` | A whole feature: vision → plan → acceptance → implement → verify → document → report → finish, across a dozen skills. Three gates stop for the user, everything else is a logged ruling, and the run resumes from `docs/issues/<feature>/spec.md` |
 | `wayfinder` | Work too big for one session: an epic of decision tickets in `docs/issues/`, each resolved by `research`, `prototype`, `grill` or a task, one per session, until the way to the destination is clear |
-| `implement` | The ticket queue: take the frontier ticket, run `tdd` at its seams, hand anything bigger than a surgical edit to `delegate`, commit per `branching`, hand the result to `recap` |
-| `recap` | Three axes over one diff: Standards and Spec in separate sub-agents, then `threats`, reported side by side and never reranked against each other |
+| `implement` | The ticket queue: take the frontier ticket, run `tdd` at its seams, hand anything bigger than a surgical edit to `delegate`, commit per `branching`, hand the result to `audit` |
+| `audit` | Three axes over one diff: Standards and Spec in separate sub-agents, then `threats`, reported side by side and never reranked against each other |
 | `deepen` | Scans for deepening opportunities in `design` terms, presents them as an HTML report, then grills the one you pick and updates the domain model as decisions land |
 
 ## One home per concern
@@ -114,7 +114,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 |---|---|---|
 | A completion claim | `verify` | every skill that finishes something |
 | Commits, branches, merges | `branching` | `docs`, `delegate`, `implement`, `prototype`, `refactor`, `conflicts`, `ship` |
-| The project's gate command | `setup` | `recap`, `implement`, `refactor`, `conflicts`, `security`, `ship` |
+| The project's gate command | `setup` | `audit`, `implement`, `refactor`, `conflicts`, `security`, `ship` |
 | `docs/issues/` layout and states | `issues` | `triage`, `spec`, `tickets`, `wayfinder`, `implement`, `delegate`, `ship` — everything that writes a work item |
 | `docs/` layout and front matter | `docs` | `research`, `security`, `ship` |
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
@@ -124,7 +124,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | A dictated entry, and the yes before it is written | `journal` | whoever is asked to write something down; `diurnus_note` is the only writer and the robot does not have it |
 | Material turned into candidate items, and the inbox they land in | `intake` | `journal`, which refuses that path, and `schedule`, which skips the inbox |
 | Proposing when an item should fall, against the calendar | `schedule` | `intake`, which never proposes a date of its own |
-| The code-smell baseline | `recap` | `refactor` |
+| The code-smell baseline | `audit` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
 | Delegation and escalation | `delegate` | `implement`, `ship` |
 | Anything temporary: where it lives, when it dies | `scratch` | `deepen`, `handover`, `prototype`, `diagnose`, `sources`, `branching` |
@@ -179,4 +179,4 @@ project's checkout.
    are in
    [`a-skill-name-hermes-already-owns.md`](../docs/findings/a-skill-name-hermes-already-owns.md).
    It caught `review`, `status` and `plan` after the fact, which is how they came
-   to be `recap`, `state` and `schedule`.
+   to be `audit`, `recap` and `schedule`.

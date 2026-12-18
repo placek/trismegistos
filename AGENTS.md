@@ -64,7 +64,7 @@ covers frontmatter.
 
 Two names to avoid: anything Hermes already owns as a built-in command (that is
 why `handoff` became `handover`, and why `review`, `status` and `plan` became
-`recap`, `state` and `schedule`), and a name already in `skills/`. Aliases count
+`audit`, `recap` and `schedule`), and a name already in `skills/`. Aliases count
 and a retired name stays reserved, so check rather than guess:
 [docs/findings/a-skill-name-hermes-already-owns.md](./docs/findings/a-skill-name-hermes-already-owns.md).
 

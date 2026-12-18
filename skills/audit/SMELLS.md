@@ -1,6 +1,6 @@
 # The smell baseline
 
-Reached from `recap` step 3. A fixed set of Fowler code smells (_Refactoring_, ch.3)
+Reached from `audit` step 3. A fixed set of Fowler code smells (_Refactoring_, ch.3)
 that applies even when a repo documents nothing, and that `refactor` reads for the same
 list. Each reads *what it is* -> *how to fix*; match it against the diff.
 

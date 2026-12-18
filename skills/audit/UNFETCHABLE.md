@@ -1,6 +1,6 @@
 # When the head branch is not fetchable
 
-Reached from `recap` when the branch under review is not in the local clone (no network,
+Reached from `audit` when the branch under review is not in the local clone (no network,
 an external or CI-only branch). Five moves that get a real review out of what is local,
 and the bundle to ask for.
 
