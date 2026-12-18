@@ -137,6 +137,7 @@ display:
   compact: true
   interface: tui
   skin: charizard
+  tool_progress_command: true
   tui_status_indicator: unicode
   details_mode: collapsed
   sections:
