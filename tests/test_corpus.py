@@ -126,6 +126,38 @@ class TestTheRecordsHeader:
         assert "voice_activated: true" in head
 
 
+class TestStampingWhatWasSaid:
+    """`[HH:MM:SS] text`: with no speaker labels in a Polish transcript, the clock is what
+    tells one side of a conversation from the other."""
+
+    def test_a_segment_carries_the_time_of_day_it_was_said(self):
+        session = [clip("R20261218-143000.WAV", 600)]
+        assert corpus.render([(0, " Dzień dobry."), (65_000, " No to zaczynamy.")],
+                             session) == (
+            "[14:30:00] Dzień dobry.\n"
+            "[14:31:05] No to zaczynamy.")
+
+    def test_a_stitched_session_does_not_drift_across_the_pause(self):
+        """Whisper's offsets are into the concatenated audio, where the pause between two
+        clips is simply absent. A segment in the second clip is stamped from THAT clip's own
+        start, not from the first one's plus the offset."""
+        session = corpus.sessions([clip("R20261218-143000.WAV", 600),      # 14:30–14:40
+                                   clip("R20261218-144300.WAV", 300)])[0]  # 14:43–14:48
+        # 10 s into the second clip is offset 610 s in the concatenation, and 14:43:10.
+        assert corpus.render([(610_000, " A wracając do tematu.")], session) == \
+            "[14:43:10] A wracając do tematu."
+
+    def test_a_segment_past_the_end_still_gets_a_stamp(self):
+        """Durations come from ffprobe and segments from whisper; a rounding difference at
+        the very end must not drop a line of the conversation."""
+        session = [clip("R20261218-143000.WAV", 60)]
+        assert corpus.render([(60_500, " Dobra, to tyle.")], session).startswith("[14:31:")
+
+    def test_an_empty_segment_is_not_a_line(self):
+        session = [clip("R20261218-143000.WAV", 60)]
+        assert corpus.render([(0, "   "), (1000, " Jest.")], session) == "[14:30:01] Jest."
+
+
 class TestTheDevicesSettings:
     #: `RECSET.txt`, as the device wrote it (read 2026-12-18).
     AS_FOUND = (
@@ -214,7 +246,7 @@ class TestIngest:
         def transcribe(sources, audio, model=None):
             audio.write_bytes(b"wav")
             spoken.append(tuple(Path(s).name for s in sources))
-            return "to jest transkrypt"
+            return [(0, " to jest transkrypt")]
 
         monkeypatch.setattr(corpus, "transcribe", transcribe)
         return spoken
@@ -224,7 +256,7 @@ class TestIngest:
         assert [p.name for p in written] == ["1430.md", "1800.md"]
         assert (tmp_path / "corpus" / "2026" / "12" / "18" / "1430.wav").exists()
         body = (tmp_path / "corpus" / "2026" / "12" / "18" / "1430.md").read_text("utf-8")
-        assert body.endswith("to jest transkrypt\n")
+        assert body.endswith("[14:30:00] to jest transkrypt\n")
         assert "id: 20261218-1430" in body
 
     def test_the_two_clips_of_one_session_are_transcribed_together(self, card, tmp_path,

@@ -36,7 +36,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 #: A recording on the card. `R` is a pressed recording, `V` one the device's own voice
 #: activation started; both are the operator's material and both are taken.
@@ -140,6 +140,38 @@ def header(session: Sequence[Clip], *, model: Path = MODEL,
     ])
 
 
+def render(segments: Sequence[Tuple[int, str]], session: Sequence[Clip]) -> str:
+    """Whisper's segments as `[HH:MM:SS] text`, stamped with the time of day they were said.
+
+    There are no speaker labels in a Polish transcript -- whisper.cpp diarizes nothing
+    outside `small.en` -- so the clock is what tells one side of a conversation from the
+    other: a stamp every couple of seconds follows the pauses, and a pause is where the
+    speaker changes.
+
+    The offsets whisper reports are into the CONCATENATED audio, which has the gaps between
+    clips cut out of it. Each offset is therefore walked back through the clip it falls in,
+    so a session stitched across a five-minute pause keeps the real time of day on both
+    sides of it instead of drifting by the length of the pause.
+    """
+    bounds: List[Tuple[float, float, datetime]] = []
+    elapsed = 0.0
+    for clip in session:
+        bounds.append((elapsed, elapsed + clip.seconds, clip.started_at))
+        elapsed += clip.seconds
+
+    lines = []
+    for offset_ms, text in segments:
+        body = " ".join(str(text or "").split())
+        if not body:
+            continue
+        offset = offset_ms / 1000.0
+        start, _, began = next(((s, e, b) for s, e, b in bounds if s <= offset < e),
+                              bounds[-1] if bounds else (0.0, 0.0, datetime.min))
+        stamp = began + timedelta(seconds=offset - start)
+        lines.append(f"[{stamp:%H:%M:%S}] {body}")
+    return "\n".join(lines)
+
+
 def recset(text: str, now: datetime) -> str:
     """`RECSET.txt` with the host's time, hour-long parts and voice activation off.
 
@@ -224,8 +256,9 @@ def clips_on(card: Path) -> List[Clip]:
     return out
 
 
-def transcribe(sources: Sequence[Path], audio: Path, model: Path = MODEL) -> str:
-    """One session's clips into one 16 kHz mono WAV beside the record, and its text.
+def transcribe(sources: Sequence[Path], audio: Path,
+               model: Path = MODEL) -> List[Tuple[int, str]]:
+    """One session's clips into one 16 kHz mono WAV beside the record, and its segments.
 
     The conversion is not an optimisation: `whisper-cli` reads 16-bit PCM and the card holds
     ADPCM. `-ng` keeps it off the GPU, where it would abort against llama.cpp's slot.
@@ -246,8 +279,10 @@ def transcribe(sources: Sequence[Path], audio: Path, model: Path = MODEL) -> str
                 "-i", listing, "-c", "copy", audio)
         out = Path(tmp) / "text"
         run("whisper-cli", "-ng", "-l", LANGUAGE, "-t", str(THREADS), "-m", model,
-            "-nt", "-otxt", "-of", out, audio)
-        return out.with_suffix(".txt").read_text(encoding="utf-8").strip()
+            "-oj", "-of", out, audio)
+        spoken = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+        return [(int(seg.get("offsets", {}).get("from") or 0), str(seg.get("text") or ""))
+                for seg in spoken.get("transcription") or []]
 
 
 def announce(text: str, url: str = ANNOUNCE_URL) -> None:
@@ -279,9 +314,10 @@ def ingest(card: Path, root: Path = CORPUS, *, model: Path = MODEL) -> List[Path
         if paths["record"].exists():
             continue
         paths["dir"].mkdir(parents=True, exist_ok=True)
-        text = transcribe([c.path for c in session], paths["audio"], model)
-        paths["record"].write_text(header(session, model=model) + text + "\n",
-                                   encoding="utf-8")
+        segments = transcribe([c.path for c in session], paths["audio"], model)
+        paths["record"].write_text(
+            header(session, model=model) + render(segments, session) + "\n",
+            encoding="utf-8")
         written.append(paths["record"])
         print(f"zapisano {paths['record']}")
     return written

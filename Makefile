@@ -218,9 +218,8 @@ PRIVATE_ROOT  ?= $(STATE)/private
 # mounts it under, because the label is a name and the UUID is the device.
 CORPUS_ROOT   ?= $(HOME)/.corpus
 RECORDER_UUID ?= 001F-CF21
-RECORDER_CARD ?= /run/media/$(shell id -un)/RECORDER
 CORPUS_UNIT   := $(UNIT_DIR)/trismegistos-corpus.service
-CORPUS_WATCH  := $(UNIT_DIR)/trismegistos-corpus.path
+CORPUS_WATCH  := $(UNIT_DIR)/trismegistos-corpus.timer
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 # The fixed-effort shims, as `name:level:port`. One unit each from one template: a wrong
@@ -229,10 +228,9 @@ EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 FIXED_SHIMS   := low:low:$(EFFORT_LOW_PORT) none:none:$(EFFORT_NONE_PORT)
 FIXED_UNITS   := $(foreach s,$(FIXED_SHIMS),$(UNIT_DIR)/trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 EFFORT_LOW_UNIT := $(UNIT_DIR)/trismegistos-effort-low.service
-# Only the .path is enabled: the .service it triggers is a oneshot that must not be started
-# by anything but the card appearing.
+# Only the .timer is enabled: the .service it triggers is a oneshot nothing else should start.
 UNITS         := trismegistos-llama.service trismegistos-effort.service \
-                 trismegistos-corpus.path \
+                 trismegistos-corpus.timer \
                  $(foreach s,$(FIXED_SHIMS),trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 WRAPPER       := $(BIN_DIR)/trismegistos
 HERMESCTL     := $(BIN_DIR)/hermesctl
@@ -722,8 +720,8 @@ $(CORPUS_UNIT): systemd/trismegistos-corpus.service.in scripts/corpus.py Makefil
 	    -e 's|@NIXBIN@|$(HOME)/.nix-profile/bin|g' $< > $@
 	systemctl --user daemon-reload
 
-$(CORPUS_WATCH): systemd/trismegistos-corpus.path.in Makefile | $(UNIT_DIR)
-	sed -e 's|@REPO@|$(REPO)|g' -e 's|@CARD@|$(RECORDER_CARD)|g' $< > $@
+$(CORPUS_WATCH): systemd/trismegistos-corpus.timer.in Makefile | $(UNIT_DIR)
+	sed -e 's|@REPO@|$(REPO)|g' $< > $@
 	systemctl --user daemon-reload
 
 # Presets are read at startup: restart-model a running router when they change.

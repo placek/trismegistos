@@ -33,8 +33,10 @@ A pipeline that runs when the recorder is plugged in, and the store it writes in
   header (title — empty until something names it, `source:`, device, duration, the source
   file names and their boundaries) and the transcript below it, with the converted audio
   beside it as `HHMM.wav`. No git, no remote: see decision 0007.
-- **The trigger** is the volume, not a timer: a systemd user unit keyed on UUID `001F-CF21`.
-  It must be idempotent — a volume plugged in twice transcribes nothing twice.
+- **The trigger** must be idempotent — a volume plugged in twice transcribes nothing twice.
+  It was specified here as a `.path` unit on the volume, and that shape does not work:
+  [a-path-unit-cannot-watch-a-card.md](../../findings/a-path-unit-cannot-watch-a-card.md).
+  A two-minute timer replaced it.
 - **Per recording**: skip 0-byte and very short files, `ffmpeg -ac 1 -ar 16000` to 16-bit
   PCM, `whisper-cli -ng -l pl` with the turbo-q8 model, write the record.
 - **Stitching**: files whose start is within 5 minutes of the previous file's end are one
@@ -55,9 +57,11 @@ A pipeline that runs when the recorder is plugged in, and the store it writes in
 - [x] A run produces one record per session under `~/.corpus/<date>/`, with its audio beside
       it (real run, 2026-12-18: two ADPCM clips in the device's own format and naming →
       `2026/12/18/1430.md` + `1430.wav`).
-- [ ] … triggered by plugging the card in, with no command typed. **The `.path` unit is
-      rendered but not enabled, and `RECORD/` is empty — needs `systemctl --user enable --now
-      trismegistos-corpus.path` and one real recording.**
+- [x] … triggered by plugging the card in, with no command typed — by
+      `trismegistos-corpus.timer` (every two minutes) rather than by the `.path` unit the
+      ticket assumed: see
+      [a-path-unit-cannot-watch-a-card.md](../../findings/a-path-unit-cannot-watch-a-card.md).
+      Proven on a real 8½-minute meeting, 2026-12-18.
 - [x] A second plug-in of the same card transcribes nothing again and writes no duplicate
       (real second run wrote nothing; test).
 - [x] A 0-byte or sub-5-second file is skipped and named in the run's log.
@@ -96,5 +100,25 @@ through `ffmpeg → whisper-cli -ng` in 3 s wall for 22 s of audio, and the card
 `RECSET.txt` came back with the host's time, `PART:60`, its byte-order mark and every comment
 in the column the firmware had put it in.
 
-Two things left, both needing something only the operator can do: enable the `.path` unit and
-record something, and let one run reach the robot without `--no-announce`.
+2026-12-18, later — the card came back with a real 8½-minute meeting on it, and two things
+changed.
+
+**The trigger is a timer.** The `.path` unit slept through the plug-in and then looped itself
+into `start-limit-hit`; both failures and what replaced them are in
+[a-path-unit-cannot-watch-a-card.md](../../findings/a-path-unit-cannot-watch-a-card.md).
+
+**The record carries timestamps.** Without diarization — whisper.cpp has none outside
+`small.en` — the clock is what tells one side of a conversation from the other, so whisper is
+asked for `-oj` and the body is rendered as `[HH:MM:SS] text` in time of day. Measured on the
+real meeting: 125 segments over 8½ minutes, median 2.0 s and 24 characters each, which
+follows the pauses closely enough that a speaker change is visible. Offsets are walked back
+through each clip, so a session stitched across a pause keeps the real time on both sides of
+it rather than drifting by the length of the pause.
+
+Verified end to end on that meeting: 508.4 s of ADPCM → 63 s wall (16 min 43 s CPU, 1.2 GB
+peak, 11× real time as measured before) → `~/.corpus/2026/12/18/0902.md`, 125 stamped lines
+running `[09:02:48]` to `[09:11:14]` against a header saying `started: 09:02:48` and
+`ended: 09:11:16`.
+
+One thing left that only the operator can do: let a run reach the robot without
+`--no-announce`.
