@@ -4,6 +4,14 @@ The skill-specific branch of [`authoring`](SKILL.md): what changes when the docu
 
 **Hermes note.** Hermes has no user-invoked mode: it ignores `disable-model-invocation`, lists every skill's `description` in its index, and exposes every skill as a `/skill-name` command. In this repo a "user-invoked" skill is simply one with a short, human-facing description and no trigger phrases, so the model rarely reaches for it on its own. Skills reach each other with `skill_view` ("Load the `grill` skill"), and a skill's own reference files load with `skill_view(name, path)`.
 
+## Language
+
+**A skill is written in English; what it produces is written in the operator's language.**
+The instructions are read by a model that was trained in English and are cheaper and sharper
+there; the output is read by Paweł. So a skill that composes journal items, a report or a
+message holds its rules in English and its examples in Polish — the example is a sample of
+the output, not of the instruction.
+
 ## Invocation
 
 Two choices, trading the two loads:

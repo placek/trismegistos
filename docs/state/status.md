@@ -22,6 +22,12 @@ Nothing in flight.
 - [intake/03-the-write-surface.md](../issues/intake/03-the-write-surface.md) — a backlog
   entry can carry a term, a repeat rule, a description and steps. Proven by the suite; the
   three app-side criteria need the phone.
+- [intake/02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
+  — `corpus_search` / `corpus_show`, read-only by construction, and the corpus rules in
+  `private-data`. Needs a Hermes restart to reach a session.
+- [intake/04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) — the
+  `diurnus` rule skill and the language rule in `authoring`. Needs the same restart to appear
+  in `skills list`.
 
 - [escalation/spec.md](../issues/escalation/spec.md) — the escalation
   instrument is built and live; the four verification steps still run on
@@ -51,10 +57,10 @@ Nothing in flight.
   transcripts, an inbox group in the backlog, a write surface that can carry a date, and
   the `intake` / `plan` skills. Seven tickets; the shape is decision
   [0007](../decisions/0007-the-corpus-the-inbox-and-the-write-surface.md).
-  **[02-the-corpus-plugin-and-its-rules.md](../issues/intake/02-the-corpus-plugin-and-its-rules.md)
-  and [04-the-diurnus-rule-skill.md](../issues/intake/04-the-diurnus-rule-skill.md) are the
-  frontier**: both name a blocker that is built and waiting on the operator's own
-  verification, not on code.
+  **[05-intake-and-the-inbox.md](../issues/intake/05-intake-and-the-inbox.md),
+  [06-plan-against-the-calendar.md](../issues/intake/06-plan-against-the-calendar.md) and
+  [07-the-edit-path.md](../issues/intake/07-the-edit-path.md) are the frontier**: 01–04 are
+  built, and what they still wait on is the operator's own verification rather than code.
 
 - [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
 - [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)

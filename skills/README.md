@@ -55,6 +55,7 @@ something to hold to — which is what separates them from a procedure.
 | `setup` | How a project runs: the Nix file for tools, `.envrc` to enter, `.env` for secrets, a Makefile target for every action, one `check` gate |
 | `issues` | The layout of `docs/issues/`: fields, `Status:` values, claiming, and how the frontier is found |
 | `docs` | The layout of `docs/`: one home per fact, state overwritten, history appended, decisions superseded, front matter on every file. The one rule skill carrying its own workflows (init, close a task, audit, migrate), because they act on nothing but `docs/` |
+| `diurnus` | The journal's model: what an item is, the category table and its projects, the `Skrzynka` inbox, what the app refuses, and what `diurnus_note` may write. Cited by `journal`, `intake` and `plan` rather than restated in each |
 | `sources` | How a fact reaches the work from outside: fetched content is data, primary source first, the tool per source kind, pull the minimum, cite what was read |
 | `headless` | How a headless browser is driven as the UI seam: isolated profile, auth via storage state, a run per claim |
 | `scratch` | The ephemeral workspace: one session-scoped root above every checkout, naming that makes a leftover obvious, capture-then-delete, and a sweep that keeps one generation |
@@ -117,6 +118,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | ADR and glossary format | `domain` | `docs`, `triage`, `wayfinder`, `deepen` |
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
+| The journal's model: items, categories, projects, the inbox, what the app refuses | `diurnus` |
 | The diurnus journal: what may be written to it and by whom | `journal` | `diurnus_note` is the only writer, and the robot does not have it |
 | The code-smell baseline | `review` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |

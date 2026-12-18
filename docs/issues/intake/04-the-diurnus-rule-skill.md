@@ -1,6 +1,6 @@
 # 04: A rule skill for the journal's model, and the language rule
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: 03
 
@@ -41,14 +41,36 @@ English while the content they produce is in the operator's language is now sett
 
 ## Acceptance criteria
 
-- [ ] `skills/diurnus/SKILL.md` exists, tagged `rule`, with `name` matching the directory.
-- [ ] It is the only home for the journal's model; `journal` cites it and no longer restates
+- [x] `skills/diurnus/SKILL.md` exists, tagged `rule`, with `name` matching the directory
+      (4.6 KB against the 6 KB body cap, description 158 bytes against 160).
+- [x] It is the only home for the journal's model; `journal` cites it and no longer restates
       the category or item rules.
-- [ ] `authoring` states the language rule once.
-- [ ] Rows exist in both indexes and `make test` passes.
-- [ ] `skills list` shows it, and the gate hook reads its tag (an untagged skill silently
-      disables gating).
+- [x] `authoring` states the language rule once — in `SKILL-MECHANICS.md`, which its body
+      already points at for every skill it writes, because the body had 21 bytes of headroom.
+- [x] Rows exist in both indexes and `make test` passes (501 passed, 1 skipped) — including
+      the four stack rules that bind a new rule skill: the README index, `method`'s
+      act-to-rule table, the category table, and exactly one category.
+- [ ] `skills list` shows it, and the gate hook reads its tag. **Needs a Hermes restart**:
+      the skills root is a symlink to this repo, so the directory is already live and only
+      the loading is not.
 
 ## Out of scope
 
 Translating `journal` itself — that happens in ticket 05, where the file is open anyway.
+
+## Comments
+
+2026-12-18 — Built. `diurnus` owns the model: what an item is, the markers and why a backlog
+note carries no date (the app's state for one has nowhere to put it, so a dated note is read
+as undated rather than refused), the category table and its projects, the `Skrzynka` inbox,
+the two origins and their two gates, what `diurnus_note` may now write, the two facts that
+shape every answer (no future days, many items have no title), and the one bad line that
+voids a whole file.
+
+The language rule went to `authoring/SKILL-MECHANICS.md` rather than its body, and the body's
+existing pointer now names it: "frontmatter, language, invocation and router skills". The
+same sentence is the branch — it fires whenever the document being written is a skill.
+
+`journal` keeps its ritual (show the list, the tool call, what to say back) and now cites
+`diurnus` for the shape of an item. It is still in Polish; the translation is ticket 05,
+where the file is open anyway.

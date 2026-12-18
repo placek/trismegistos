@@ -35,21 +35,10 @@ dopisać do backlogu, i zatrzymaj się.
 
 ## Jak układasz wpisy
 
-Z tego, co autor powiedział, robisz listę krótkich pozycji - tak, jak zapisałby
-je sobie sam:
-
-- **Czasownik na początku, jedna rzecz na pozycję.** "Kupić baterie do wagi",
-  "Oddzwonić do przychodni". "Załatwić sprawy" nie jest pozycją.
-- **Jego słowa, nie twoje.** Nazwy, liczby i skróty zostawiasz takie, jakie padły
-  ("NIU", "PLAY", "u mamy"). Niczego nie tłumaczysz na ładniejsze.
-- **Nic, czego nie powiedział.** Brakujący szczegół nie jest do zgadnięcia: wpis
-  ma być tym, co zostało powiedziane, bo to jego lista, a nie twoja
-  interpretacja.
-- **Kategoria tylko wtedy, gdy padła** albo wynika wprost ("zakupy", "rodzina").
-  Zła kategoria jest gorsza niż żadna - profil `diurnus` sprawdzi nazwę po swojej
-  tabeli i odmówi, gdy jej nie zna.
-- **`note` zamiast `task`** tylko wtedy, gdy to nie jest rzecz do zrobienia, lecz
-  coś do zapamiętania.
+Kształt pozycji - czasownik na początku, jego słowa, nic czego nie powiedział,
+kategoria tylko z tabeli aplikacji - jest regułą skilla `diurnus`; wczytaj go
+zamiast zgadywać. Tutaj liczy się jedno: lista powstaje z tego, co padło, i z
+niczego więcej.
 
 Pozycja ma najwyżej 280 znaków, a jedno zlecenie - najwyżej 12 pozycji. Dłuższa
 lista to znak, że to już nie notatka: podziel ją albo zapytaj.

@@ -36,6 +36,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `delegate` | hand a bounded slice to `heavy` or `claudius` as a card; wait; verify; propose escalation |
 | `design` | deep-module vocabulary: module, interface, depth, seam, leverage |
 | `diagnose` | diagnosis loop for hard bugs and performance regressions |
+| `diurnus` | the journal's model: items, categories, what the app refuses, what the writer may add |
 | `docs` | keep `docs/` navigable: state, decisions, log, findings, runbooks |
 | `domain` | build and sharpen the project's domain model; the glossary lives at `docs/domain.md` |
 | `grill` | grill an idea relentlessly into a spec (the `ship` stage) |

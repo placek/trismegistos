@@ -25,6 +25,7 @@ decides who starts it.
 | claiming anything done | `verify` |
 | a secret, personal data, a leak, a spec's risks | `security` |
 | mail or calendar content, and what may leave with it | `private-data` |
+| reading from or writing to the journal | `diurnus` |
 | tooling, env vars, secrets files, the Makefile | `setup` |
 | planning tasks | `issues` |
 | documenting processes, work, state | `docs` |
