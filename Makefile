@@ -213,6 +213,14 @@ EMPTY_ROOT    ?= $(STATE)/empty
 # into their containers and into no other; NOT the scratch root, which lives inside the
 # projects tree heavy mounts read-write.
 PRIVATE_ROOT  ?= $(STATE)/private
+# The corpus: transcripts of the operator's own recordings, outside git and outside the
+# projects tree (decision 0007). The card is found by UUID rather than by the label udisks
+# mounts it under, because the label is a name and the UUID is the device.
+CORPUS_ROOT   ?= $(HOME)/.corpus
+RECORDER_UUID ?= 001F-CF21
+RECORDER_CARD ?= /run/media/$(shell id -un)/RECORDER
+CORPUS_UNIT   := $(UNIT_DIR)/trismegistos-corpus.service
+CORPUS_WATCH  := $(UNIT_DIR)/trismegistos-corpus.path
 LLAMA_UNIT    := $(UNIT_DIR)/trismegistos-llama.service
 EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 # The fixed-effort shims, as `name:level:port`. One unit each from one template: a wrong
@@ -221,7 +229,10 @@ EFFORT_UNIT   := $(UNIT_DIR)/trismegistos-effort.service
 FIXED_SHIMS   := low:low:$(EFFORT_LOW_PORT) none:none:$(EFFORT_NONE_PORT)
 FIXED_UNITS   := $(foreach s,$(FIXED_SHIMS),$(UNIT_DIR)/trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 EFFORT_LOW_UNIT := $(UNIT_DIR)/trismegistos-effort-low.service
+# Only the .path is enabled: the .service it triggers is a oneshot that must not be started
+# by anything but the card appearing.
 UNITS         := trismegistos-llama.service trismegistos-effort.service \
+                 trismegistos-corpus.path \
                  $(foreach s,$(FIXED_SHIMS),trismegistos-effort-$(firstword $(subst :, ,$(s))).service)
 WRAPPER       := $(BIN_DIR)/trismegistos
 HERMESCTL     := $(BIN_DIR)/hermesctl
@@ -238,7 +249,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
 
 .PHONY: help tui desktop status logs check check-offline test plugin-links \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
-        check-host model effort-verify effort-logs effort-run report \
+        check-host model effort-verify effort-logs effort-run report corpus corpus-run \
         install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
         hermes profile runtime memory defuddle graft sandbox llama effort wrapper hermesctl desktop-build menu
@@ -375,7 +386,7 @@ $(DESKTOP_APP): $(HERMES_STAMP) $(WRAPPER)
 # Setting up and changing it
 # ======================================================================================
 
-install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort wrapper hermesctl desktop-build menu
+install: hermes default-profile runtime memory defuddle graft sandbox llama model voices effort corpus wrapper hermesctl desktop-build menu
 	$(MAKE) profiles
 	$(MAKE) enable-model
 	$(MAKE) enable-gateway
@@ -696,6 +707,23 @@ $(LLAMA_UNIT): systemd/trismegistos-llama.service.in llama/image.lock Makefile |
 	    -e 's|@PORT@|$(PORT)|g' -e 's|@DOCKER@|$(DOCKER)|g' -e 's|@GPU_ARGS@|$(GPU_ARGS)|g' \
 	    -e 's|@UID@|$(shell id -u)|g' -e 's|@GID@|$(shell id -g)|g' -e 's|@IMAGE@|$(LLAMA_IMAGE)|g' \
 	    $< > $@
+	systemctl --user daemon-reload
+
+corpus: $(CORPUS_UNIT) $(CORPUS_WATCH)
+
+# One run by hand, for a card that is already plugged in.
+corpus-run: $(CORPUS_UNIT)
+	systemctl --user start trismegistos-corpus.service
+	@journalctl --user -u trismegistos-corpus.service -n 20 --no-pager
+
+$(CORPUS_UNIT): systemd/trismegistos-corpus.service.in scripts/corpus.py Makefile | $(UNIT_DIR)
+	sed -e 's|@REPO@|$(REPO)|g' -e 's|@CORPUS@|$(CORPUS_ROOT)|g' \
+	    -e 's|@UUID@|$(RECORDER_UUID)|g' -e 's|@PYTHON@|$(HERMES_PY)|g' \
+	    -e 's|@NIXBIN@|$(HOME)/.nix-profile/bin|g' $< > $@
+	systemctl --user daemon-reload
+
+$(CORPUS_WATCH): systemd/trismegistos-corpus.path.in Makefile | $(UNIT_DIR)
+	sed -e 's|@REPO@|$(REPO)|g' -e 's|@CARD@|$(RECORDER_CARD)|g' $< > $@
 	systemctl --user daemon-reload
 
 # Presets are read at startup: restart-model a running router when they change.

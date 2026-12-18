@@ -1,0 +1,12 @@
+[Unit]
+Description=trismegistos: watch for the recorder being plugged in
+Documentation=file://@REPO@/docs/decisions/0007-the-corpus-the-inbox-and-the-write-surface.md
+
+[Path]
+# udisks mounts the card by its label; the script finds it again by UUID, which is the part
+# that cannot be changed by renaming the volume.
+PathExists=@CARD@/RECORD
+Unit=trismegistos-corpus.service
+
+[Install]
+WantedBy=default.target

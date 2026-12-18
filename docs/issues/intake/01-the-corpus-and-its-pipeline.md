@@ -1,6 +1,6 @@
 # 01: The corpus and the pipeline that fills it
 
-Status: ready-for-agent
+Status: in-progress
 Type: enhancement
 Blocked by: none
 
@@ -52,17 +52,27 @@ A pipeline that runs when the recorder is plugged in, and the store it writes in
 
 ## Acceptance criteria
 
-- [ ] Plugging the recorder in produces one record per recording under `~/.corpus/<date>/`,
-      with no terminal command typed.
-- [ ] A second plug-in of the same card transcribes nothing again and writes no duplicate.
-- [ ] A 0-byte or sub-5-second file is skipped and named in the run's log.
-- [ ] Two recordings 3 minutes apart become one record; two 40 minutes apart become two.
-- [ ] The record's header names every source file and its time span.
-- [ ] `RECSET.txt` carries the host's time after a run, with `PART:60` and `Vor:0`.
-- [ ] No file on the card is modified except `RECSET.txt`, and none is deleted.
-- [ ] Audio older than 30 days is gone after the sweep; its transcript is not.
-- [ ] The run touches no GPU (`-ng`), and a run during a live llama.cpp session completes.
-- [ ] A finished run announces itself and starts no session.
+- [x] A run produces one record per session under `~/.corpus/<date>/`, with its audio beside
+      it (real run, 2026-12-18: two ADPCM clips in the device's own format and naming →
+      `2026/12/18/1430.md` + `1430.wav`).
+- [ ] … triggered by plugging the card in, with no command typed. **The `.path` unit is
+      rendered but not enabled, and `RECORD/` is empty — needs `systemctl --user enable --now
+      trismegistos-corpus.path` and one real recording.**
+- [x] A second plug-in of the same card transcribes nothing again and writes no duplicate
+      (real second run wrote nothing; test).
+- [x] A 0-byte or sub-5-second file is skipped and named in the run's log.
+- [x] Two recordings 3 minutes apart become one record; two 40 minutes apart become two.
+- [x] The record's header names every source file and its time span.
+- [x] `RECSET.txt` carries the host's time after a run, with `PART:60` and `Vor:0` — verified
+      on the device itself, with its byte-order mark and every other line byte-identical.
+- [x] No file on the card is modified except `RECSET.txt`, and none is deleted.
+- [x] Audio older than 30 days is gone after the sweep; its transcript is not.
+- [x] The run touches no GPU (`-ng`), and a run during a live llama.cpp session completes —
+      which is also the proof: with the GPU backend, `whisper_init_from_file_with_params`
+      aborts against llama.cpp's slot, so a successful run is a run that stayed off it.
+- [ ] A finished run announces itself and starts no session. **Starts no session (there is no
+      code that could); the announcement itself has only ever been run with
+      `--no-announce`.**
 
 ## Out of scope
 
@@ -73,3 +83,18 @@ Reading the corpus from an agent (ticket 02), and anything that writes to the jo
 The recording habit is per meeting or phone call — roughly 2 hours a day in pieces, not a
 continuous 8-hour track. That is ~180 MB and ~12 minutes of CPU per day; the card holds some
 340 hours. Sizing anything for an all-day stream is sizing for the wrong shape.
+
+## Comments
+
+2026-12-18 — Built: `scripts/corpus.py`, `systemd/trismegistos-corpus.{service,path}.in`,
+`make corpus` / `make corpus-run`, and `tests/test_corpus.py` (30 tests over the decisions:
+the filename clock, what counts as one session, where a record lands, the header, `RECSET.txt`,
+the sweep, and the ingest loop with ffmpeg/ffprobe/whisper faked).
+
+Measured on the real device, not assumed: one ADPCM clip pair in the device's own format went
+through `ffmpeg → whisper-cli -ng` in 3 s wall for 22 s of audio, and the card's own
+`RECSET.txt` came back with the host's time, `PART:60`, its byte-order mark and every comment
+in the column the firmware had put it in.
+
+Two things left, both needing something only the operator can do: enable the `.path` unit and
+record something, and let one run reach the robot without `--no-announce`.
