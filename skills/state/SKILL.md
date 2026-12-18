@@ -1,5 +1,5 @@
 ---
-name: status
+name: state
 description: "Status prac nad zadaniem, do odesłania zgłaszającemu: klientowi, PM-owi, PO."
 metadata:
   hermes:

@@ -1,5 +1,5 @@
 ---
-name: review
+name: recap
 description: 'Review the diff since a fixed point on three axes: standards, spec, security. Use for a branch, a PR, work in progress, or "review since X".'
 metadata:
   hermes:

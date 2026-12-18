@@ -8,7 +8,7 @@ metadata:
 
 # Refactor
 
-Improve the structure of existing code without changing what it does. A refactoring is a sequence of small, named, behaviour-preserving steps, each proven by the tests before the next begins. This is the *change the shape* discipline; adding behaviour is `tdd`, and judging a finished diff is `review`.
+Improve the structure of existing code without changing what it does. A refactoring is a sequence of small, named, behaviour-preserving steps, each proven by the tests before the next begins. This is the *change the shape* discipline; adding behaviour is `tdd`, and judging a finished diff is `recap`.
 
 ## The contract
 
@@ -32,7 +32,7 @@ Read `CONTEXT.md` (if it exists) so new names use the project's vocabulary, and 
 
 If the user named a specific operation ("extract this", "rename X"), skip to step 3.
 
-Otherwise walk the code against the **smell baseline** `review` owns: `skill_view("review", "SMELLS.md")`. Rank what you find:
+Otherwise walk the code against the **smell baseline** `recap` owns: `skill_view("recap", "SMELLS.md")`. Rank what you find:
 
 - **Blocker**: prevents understanding or safe change (a 200-line function, a god class)
 - **Major**: real duplication, coupling, or complexity
