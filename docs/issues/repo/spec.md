@@ -30,8 +30,12 @@ A `/repo` skill is the typed entry point and the rules around the tool.
 
 - Chosen **at session creation**; moving mid-session is allowed but not encouraged.
 - Scan on demand, no registry to keep in step with `git clone`.
-- Own plugin rather than the skill over `desktop_project`: the tool must exist under
-  `agent.coding_context: focus` (the `project` toolset is not in `HERMES_TUI_TOOLSETS`).
+- Own plugin rather than a skill over `desktop_project`. `coding_context: focus` does NOT
+  hide `project` (the gateway folds `project`/`desktop_ui` into every GUI/TUI session after
+  the collapse, `tui_gateway/agent_factory.py::_with_session_toolsets`). What hides it here is
+  the wrapper's `HERMES_TUI_TOOLSETS=coding,kanban` pin, because "an operator pin replaces the
+  surface fold-in". Whether that pin also reaches Desktop sessions is unverified; a tool in
+  `coding` works either way, and the scan/search is something `desktop_project` lacks.
 - One repository per session. Multi-repo sessions (common parent as cwd) were considered
   and dropped: a parent above the repos makes every diff cover everything beneath it.
 - No forcing: a session that never calls `/repo` stays in the projects root.
@@ -43,3 +47,11 @@ A `/repo` skill is the typed entry point and the rules around the tool.
 3. Ambiguous query lists matches; a second `/repo` with the exact name moves.
 4. `moved: "pending"` really lands at the end of the turn (this is the one claim read from
    Hermes' source, not run).
+
+## Native alternative (found later, not adopted yet)
+
+Desktop's own repo discovery: `desktop.repo_scan_roots: [/srv/data/projects]` makes the
+sidebar list every git repo under the root (a walk that stops at `.git`, skips dot folders
+and `node_modules`, caps at 500). Choosing one there starts a chat with an explicit cwd, and
+upstream says to use that rather than a second per-session picker (`apps/desktop/README.md`).
+`/repo` would then only add typed search and an agent-driven move.
