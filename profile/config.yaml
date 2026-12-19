@@ -834,6 +834,13 @@ voice:
   auto_tts: true
   voice_chat_mode: chained
 desktop:
+  # The sidebar lists every git repo under these roots, so a repo you have never opened is
+  # still one click from a chat whose cwd is that repo (default: empty, so only repos with a
+  # session show). The walk stops at .git and skips dot folders, which keeps .scratch out.
+  # Stay under /srv/data/projects: it is the only tree the sandbox mounts, and a cwd outside
+  # it is /root there. /repo (plugins/trismegistos/repo) is the typed way to the same place.
+  repo_scan_roots:
+    - /srv/data/projects
   repo_scan_exclude_paths:
     - /home/placek/.gnupg
 # Telegram bots have NO presence dot -- that is a user-account feature and the Bot API

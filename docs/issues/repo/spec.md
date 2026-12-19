@@ -48,10 +48,10 @@ A `/repo` skill is the typed entry point and the rules around the tool.
 4. `moved: "pending"` really lands at the end of the turn (this is the one claim read from
    Hermes' source, not run).
 
-## Native alternative (found later, not adopted yet)
+## Native route (adopted alongside)
 
 Desktop's own repo discovery: `desktop.repo_scan_roots: [/srv/data/projects]` makes the
 sidebar list every git repo under the root (a walk that stops at `.git`, skips dot folders
 and `node_modules`, caps at 500). Choosing one there starts a chat with an explicit cwd, and
 upstream says to use that rather than a second per-session picker (`apps/desktop/README.md`).
-`/repo` would then only add typed search and an agent-driven move.
+`profile/config.yaml` sets it. `/repo` adds typed search and an agent-driven move.
