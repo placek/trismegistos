@@ -152,6 +152,8 @@ display:
   pet:
     enabled: false
     slug: paperclip
+  runtime_footer:
+    enabled: true
 
 agent:
   # No `delegate_task`. Heavy work leaves this profile as a kanban card with
