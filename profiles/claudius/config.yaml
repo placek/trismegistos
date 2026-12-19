@@ -1,0 +1,139 @@
+# The `claudius` profile: a card's worth of Claude Code, and nothing else.
+#
+# WHY NOT `claude`. It was called that for four hours. Every profile gets a wrapper script in
+# ~/.local/bin, and that directory precedes the nix profile on PATH -- so the wrapper SHADOWED
+# the Claude Code binary: `command -v claude` returned a Hermes launcher, and with it
+# `shutil.which("claude")` in `runner.resolve_bin` and the `CLAUDE_DIR` the Makefile bakes into
+# the gateway's drop-in. This profile's own instrument would have started this profile.
+#
+# This profile does almost nothing itself. Its whole turn is: read the card, take the approval
+# token out of it, call `claude_task`, watch the run with `claude_status`, write `RAPORT.md`
+# into the card's workspace, close the card. The work happens in a `claude -p` subprocess on
+# the host, on Paweł's subscription, with its own tools and its own view of the checkout.
+#
+# WHY A PROFILE AND NOT JUST A TOOL. `claude_task` has always been reachable from the
+# orchestrator directly, and still is. What this adds is a card: a handle you can look at, a
+# place for the report, a summary that the announce watcher can read out loud when the run
+# ends, and a row in a board instead of a background process nobody remembers. The cost is one
+# cold Hermes session per run, which against a forty-minute Claude run is noise.
+#
+# A kanban worker is ALWAYS a Hermes session -- `_worker_argv` is hardcoded to
+# `python -m hermes_cli.kanban_worker_client` -- so `claude -p` cannot be the worker. It can
+# only be the worker's subprocess, which is exactly what this profile arranges.
+
+# The LOW-effort shim on 8091. This session composes three sentences and babysits a
+# subprocess; Laya has nothing to weigh here, and the dial only exists in a shim because
+# Qwen3.8 reads reasoning_effort out of chat_template_kwargs and Hermes has no main-model
+# request override to put it there.
+model:
+  default: orchestrator
+  provider: llama-router
+  base_url: http://127.0.0.1:8091/v1
+  context_length: 131072
+
+custom_providers:
+  - name: llama-router
+    base_url: http://127.0.0.1:8091/v1
+    model: orchestrator
+    models:
+      orchestrator: {}
+    models_discovered: true
+
+agent:
+  disabled_toolsets:
+    # No children: a child inherits the toolsets, and this profile's one tool spends money.
+    - delegation
+    # Every egress toolset, stripped by name -- NOT because of privacy (the subprocess talks
+    # to Anthropic by design) but because this session has no business browsing, searching or
+    # looking at images. Its job is to start one subprocess and report what it did. `coding`
+    # is a composite that expands to fourteen toolsets, and `disabled_toolsets` is the only
+    # lever that reaches inside the expansion.
+    - browser
+    - web
+    - connections
+    - code_execution
+    - vision
+  # NOT `focus`: this runs as a dispatched kanban worker, and focus collapses the toolset to
+  # `coding`, which does not include the kanban tools it needs to report on its own card.
+  coding_context: auto
+
+# Local, like every other profile here. Compaction is unlikely in a session this short, and if
+# it happens it must not ship a brief about somebody's private repository off the machine.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    enabled: false
+    provider: auto
+    model: ""
+
+# `coding` carries `claude_task`/`claude_status` (escalate registers into it) and the file
+# tools that write the report; `kanban` is how a dispatched worker reports on its card.
+platform_toolsets:
+  cli:
+    - coding
+    - kanban
+  local:
+    - coding
+    - kanban
+
+# The switch that stops Hermes seeding its own plugin selection into this file, and the record
+# of what it already seeded. Both are needed: `allow_lazy_installs: false` stops the FETCHING,
+# and `_default_plugins_installed` at the bottom stops the RECORDING -- the write that replaces
+# this symlink with a copy and detaches the profile. Measured twice on 2026-12-17, on diurnus.
+security:
+  allow_lazy_installs: false
+
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
+tts:
+  provider: piper
+  piper:
+    voice: pl_PL-bass-high
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+
+plugins:
+  enabled:
+    # One plugin: the escalation instrument. `claude_task` starts the run, `claude_status`
+    # watches it, and the approval token the card carries is consumed here.
+    - trismegistos/escalate
+  disabled: []
+
+# The projects tree, because the report goes into the card's workspace, which lives there --
+# and because a worker that cannot read the repository cannot describe what Claude did to it.
+# `claude -p` itself runs host-side, as a subprocess of this session, so it is NOT bounded by
+# this mount: its reach is `escalate.workdir_roots`.
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+    # The journal, masked out. This profile is the one that spends the subscription; a day's
+    # file has no business being readable from it, and the `diurnus_*` tools are not here.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
+  docker_env:
+    HOME: /home/pn
+    TZ: Europe/Warsaw
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+  # No network in the container. The subprocess that needs it runs on the host.
+  docker_network: false
+
+timezone: Europe/Warsaw
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false
+    offer_version: 2

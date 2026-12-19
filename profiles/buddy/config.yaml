@@ -1,0 +1,235 @@
+# The `buddy` profile: a voice companion. Short answers, spoken, fast.
+#
+# Latency is the whole specification here, and the two levers are not the obvious one.
+#
+#   1. TOOL SCHEMAS, which buddy measured with the model's own tokeniser on a captured
+#      request: 10,918 of 14,882 prompt tokens were tool schemas -- 73% -- against 3,550
+#      for the personality and the scaffolding. At the router's prefill rate each toolset
+#      costs about a second of silence whenever the prompt cache has been evicted. buddy
+#      dropped five on that basis (cronjob alone was 1,902 tokens) for ~7.3s a turn.
+#      That is why the list below is four entries and not fifteen, and why the fourth one
+#      has a paragraph of its own justifying the second it costs.
+#   2. THINKING, which is the smaller lever and still worth taking: measured on this host,
+#      `reasoning_effort: low` leaves 155 characters of reasoning and 52 completion tokens
+#      where `enable_thinking: false` leaves 0 and 13.
+#
+# Nothing on the kanban at all: no board of its own, no cards assigned to it, no `kanban`
+# toolset to pay prefill for. A card dispatched to a robot would run a turn with nobody in the
+# room, and a card written BY the robot was a one-day experiment that the sixth amendment to
+# docs/decisions/0006 undid -- the three capabilities are back in this profile instead,
+# read-only.
+
+# The NO-THINK shim on 8092, not the `low` one on 8091 and not Laya's on 8090. All three
+# are the same effort/server.py; this one injects `enable_thinking: false` rather than a
+# level, because the template reads both keys out of chat_template_kwargs and only one of
+# them is the floor. Pointing straight at llama.cpp would be the worst of the four options:
+# with nothing injected the template defaults to xhigh.
+model:
+  default: orchestrator
+  provider: llama-router
+  base_url: http://127.0.0.1:8092/v1
+  context_length: 131072
+
+custom_providers:
+  - name: llama-router
+    base_url: http://127.0.0.1:8092/v1
+    model: orchestrator
+    models:
+      orchestrator: {}
+    models_discovered: true
+
+agent:
+  # Not `focus`: the coding brief is a coding brief, and this profile is not writing code.
+  # It also must not collapse the toolset to `coding`, which is a composite that would drag
+  # in browser, web and connections -- the opposite of a short prompt.
+  coding_context: auto
+  disabled_toolsets:
+    - delegation
+    # The same egress list the mail and calendar profiles carry, for the same reason plus
+    # one: every one of these is also prompt weight on a profile whose budget is latency.
+    - browser
+    - web
+    - connections
+    - code_execution
+    - vision
+
+# Three toolsets, and each one earns its place out loud:
+#   terminal  -- "what time is it" is answered by running `date`, which is what Hermes' own
+#                prompt tells the agent to do rather than guess.
+#   memory    -- a companion that forgets everything between turns is a search box.
+#   clarify   -- somebody is standing there and can answer a question.
+# `kanban` was here for one day, between the morning of 2026-12-17 and the evening of the
+# same day, as the way for the robot to ASK another profile for mail, the calendar or the
+# journal. It is gone again, and so is the asking: the three plugins are back in this profile,
+# read-only, so there is nothing left to ask for. One toolset of prefill saved, and a card
+# fewer between a question and its answer.
+# Everything else was left out on the token argument above, not on principle. If one is
+# added back, say in the commit what it bought and what it cost in prefill.
+#
+# The robot's own three -- stackchan_say, stackchan_status, stackchan_battery -- register INTO
+# `coding` rather than as a toolset of their own, so they cost no extra prefill round and no
+# extra second of silence. Measured: 1,130 characters of schema between them, ~320 tokens, against
+# the 1,902 that `cronjob` alone cost. What they buy is in plugins/private/stackchan/body.py.
+platform_toolsets:
+  # `cli` is a person at a keyboard testing this profile; `buddy` is the robot. A custom
+  # platform name is a first-class key here (tools/toolsets.py:977); left unset it would
+  # resolve to the synthetic `hermes-buddy` composite, which is core tools plus whatever the
+  # plugin registered under the platform name. The stackchan plugin registers three tools and
+  # registers them into `coding`, so that composite would still not be the list below -- and
+  # `coding` is what the body toolset is reached through either way.
+  cli:
+    - coding
+    - memory
+    - clarify
+  # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
+  # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
+  # `hermes-local` composite, which for a profile whose plugins register into `coding` is
+  # ZERO tools. Measured on calendar: cli 28 tools, local 0 -- which is why a desktop
+  # session went looking for .ics files on disk. The default profile escapes it only
+  # because `coding_context: focus` answers before platform_toolsets is consulted.
+  local:
+    - coding
+    - memory
+    - clarify
+  buddy:
+    - coding
+    - memory
+    - clarify
+
+# No pins: `auto` means the main model, and the main model is local. This profile hears
+# personal things -- what is on somebody's mind at the desk -- so the same rule the mail
+# and calendar profiles follow applies, and for the same reason: compaction ships the whole
+# conversation to whatever this names.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    provider: auto
+    model: ""
+
+# The switch that stops Hermes seeding its own plugin selection into this file. It matters
+# here for a reason that is not about plugins at all: the seeding WRITES config.yaml, and
+# config.yaml is a symlink into the repo -- so the write replaces it with a regular copy and
+# the profile silently detaches. Measured on `buddy`, which came up with
+# hermes-mobile-app-connector, qqbot and weixin in plugins.enabled and a 4191-byte file
+# where a link had been.
+#
+# `fetch_policy()` is consulted before anything is fetched *or* recorded, so one switch
+# stops both. The default profile has carried this since the same thing happened there;
+# this is that fix finally reaching the named profiles.
+security:
+  allow_lazy_installs: false
+
+plugins:
+  enabled:
+    # Paweł's own data, READ-ONLY, and the asymmetry is the whole point of this profile's
+    # relationship with it. `mail` and `agenda` need no switch: neither can write anything,
+    # by construction -- the subcommand is a literal in each plugin and no path reaches
+    # `notmuch tag` or `gcalcli add`. `diurnus` CAN write, so `make profiles` drops a
+    # `diurnus.yaml` with `read_only: true` into this profile's home, and the plugin then
+    # registers only `diurnus_today` and `diurnus_backlog`.
+    #
+    # The reason is this profile's own configuration: it answers out loud in about two
+    # seconds, which it can only do with `enable_thinking: false`, and a model that does not
+    # think has no business committing to a git repository. It can say what is on today; it
+    # cannot write into the day.
+    - private/agenda
+    - private/diurnus
+    - private/mail
+    # The robot itself: a gateway PLATFORM, not a toolset. Registers `buddy`.
+    - private/stackchan
+  disabled: []
+
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+    # The journal, masked out. The robot asks for it with a card now, and a live microphone
+    # with a real shell is exactly the thing that must not be able to read the file itself.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
+  docker_env:
+    HOME: /home/pn
+    TZ: Europe/Warsaw
+  # Air-gapped, like the other local-only profiles: `curl` from terminal() is an egress
+  # path no credential check would catch, and a profile that answers "która godzina" has
+  # nothing to fetch.
+  docker_network: false
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+
+# Registering the platform is not the same as starting it, and this is the key that was
+# missing. `plugins.enabled` loads the plugin and the plugin calls `register_platform`, but
+# the gateway only builds an adapter for a platform whose config says so:
+# `connected = [p for p, c in self.platforms.items() if c.enabled and ...]`
+# (gateway/config.py:782). Without this block the robot's socket is never opened and nothing
+# reports it -- the plugin loads cleanly, the tools are all there, and there is no listener.
+# buddy's own repo carries the same two lines (hermes/config.yaml:178) for the same reason.
+gateway:
+  platforms:
+    buddy:
+      enabled: true
+
+# ── the voice loop, which is now Hermes' and not a bridge's ───────────────────────────────
+# One thing about it is NOT Hermes': whether a clip becomes a turn at all. The device records
+# on its own wake word, which fires on doors, coughs and the television, and core answers an
+# empty transcript with a sentinel that tells the model to ask the user to resend -- which it
+# read out loud, a dozen times an hour. `plugins/private/stackchan/heard.py` transcribes the
+# clip at the gate and starts a turn only if there were words; `gate:` in stackchan.yaml is
+# where it is tuned or switched off.
+# Inbound: the adapter marks a clip MessageType.VOICE, which is the one type Hermes
+# transcribes deterministically on the way in (run_inbound_transcription.py:208). There is no
+# STT tool in core to forget to call -- `_CONFIG_ONLY_TOOLSETS = {"stt"}` -- which is exactly
+# the objection buddy's README raises against doing this in Hermes, and it was true at 0.19.0.
+#
+# `model` MUST match the default profile's. The local whisper model is a process-global
+# singleton keyed by name (transcriber.py:344) and one gateway serves every profile, so two
+# different names evict and reload each other on every alternation. `device` is left alone:
+# ctranslate2 here reports 0 CUDA devices, so `auto` already resolves to CPU int8 -- measured,
+# not assumed.
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
+tts:
+  provider: piper
+  piper:
+    # SOUL.md requires a male voice in as many words: "masz męski głos i mówisz o sobie jak
+    # mężczyzna". `bass` is a male register by name and was chosen by ear, not by the label --
+    # if it ever sounds wrong for the robot this is the line to change, and the rest of the
+    # stack can keep it. It is the voice every other profile uses too, so the whole stack
+    # speaks with one. Piper's loaded-voice cache is process-wide and keyed by voice file
+    # (synthesis/local.py:27-50), so one shared voice is ONE entry of the three rather than
+    # one per profile.
+    voice: pl_PL-bass-high
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
+    # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
+    # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
+    # profiles would otherwise mean five copies of the same file and five chances to fail.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+    # How fast he talks. 1.0 is piper's own pace and it was reported from the room as somebody
+    # in a hurry; measured on this voice, this line, with the noise knobs pinned:
+    #
+    #     1.00  5.47 s     1.15  6.05 s     1.30  6.70 s     1.50  7.30 s
+    #
+    # 1.15 is eleven per cent and costs almost nothing where it matters: the robot still starts
+    # speaking at the same moment, because the first block of audio leaves as soon as it exists.
+    # What it does not fix is the pauses BETWEEN sentences -- piper writes none at all, which is
+    # measurable (three sentences separately 5.32 s, the same three as one line 5.21 s) and is
+    # not a number in this file.
+    length_scale: 1.15
+
+voice:
+  auto_tts: true
+  # `voice_only`, not the default `all`. The robot's input is always a clip, so the two agree
+  # for it -- but `all` would also speak replies to anything typed at this profile from a
+  # keyboard, which nobody asked to hear. Synthesis is not free and the speaker is in a room.
+  auto_tts_mode: voice_only
+
+timezone: Europe/Warsaw

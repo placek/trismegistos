@@ -28,7 +28,8 @@ PLACEMENT = {
 # the deadline-exempt frozenset, so anything it launches must die before this.
 HERMES_TOOL_DEADLINE_S = 420
 # Local plugins that must be enabled for the stack to work as documented.
-REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate")
+REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate", "trismegistos/gate",
+                    "trismegistos/announce")
 # This repo's own plugin namespace. Nothing outside it ships under this name, so an
 # enabled `trismegistos/*` that is not on disk here is always a mistake -- unlike `web/`,
 # which this repo shares with the providers Hermes bundles.
@@ -144,18 +145,37 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
         if have is not None and have < HERMES_MIN_CONTEXT:
             found.append(f"model.context_length {have} is below Hermes' minimum of {HERMES_MIN_CONTEXT}")
 
+    # Delegation has two shapes, and the rules differ because the constraints do. Local:
+    # children share the router's slots, so the model must be a preset and the child count
+    # must equal that preset's `parallel`. Remote: a child is an API call, so slots stop
+    # binding -- and a limit becomes the failure that has to land somewhere.
     child = delegation.get("model")
-    if child not in names:
-        found.append(f"delegation.model is {child!r}, which is not a preset in llama/presets.ini")
+    local_providers = {model.get("provider")} | {
+        p.get("name") for p in (config.get("custom_providers") or [])}
+    local_providers.discard(None)
+    if (delegation.get("provider") or model.get("provider")) in local_providers:
+        if child not in names:
+            found.append(f"delegation.model is {child!r}, which is not a preset in llama/presets.ini")
+        else:
+            slots = _int(effective(presets, child).get("parallel"))
+            wanted = _int(delegation.get("max_concurrent_children"))
+            if slots is None:
+                found.append(f"the {child} preset sets no parallel; llama.cpp's automatic slot count would "
+                             "split its context")
+            elif wanted != slots:
+                found.append(f"delegation.max_concurrent_children is "
+                             f"{delegation.get('max_concurrent_children')} but the {child} preset has "
+                             f"parallel = {slots}: they must match")
     else:
-        slots = _int(effective(presets, child).get("parallel"))
-        wanted = _int(delegation.get("max_concurrent_children"))
-        if slots is None:
-            found.append(f"the {child} preset sets no parallel; llama.cpp's automatic slot count would split "
-                         "its context")
-        elif wanted != slots:
-            found.append(f"delegation.max_concurrent_children is {delegation.get('max_concurrent_children')} "
-                         f"but the {child} preset has parallel = {slots}: they must match")
+        if not child:
+            found.append("delegation names a remote provider but no delegation.model, so a child has "
+                         "nothing to run on")
+        elif child in names:
+            found.append(f"delegation.model is {child!r}, a llama preset, while delegation.provider is "
+                         f"{delegation.get('provider')!r}: a preset name means nothing to a remote provider")
+        if not (config.get("fallback_providers") or []):
+            found.append("delegation runs on a remote provider with fallback_providers empty: a usage "
+                         "limit would kill the child with nowhere to resolve to")
 
     for provider in config.get("custom_providers") or []:
         if provider.get("name") != model.get("provider"):
@@ -167,8 +187,13 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
     # Hermes must talk to the effort shim, not to llama.cpp. Pointed straight at the
     # router everything still works -- and the reasoning effort silently becomes whatever
     # the preset's server-wide default is, with Laya never asked. Nothing else notices.
-    urls = {"model.base_url": model.get("base_url"),
-            "delegation.base_url": delegation.get("base_url")}
+    urls = {"model.base_url": model.get("base_url")}
+    if (delegation.get("provider") or model.get("provider")) in local_providers:
+        urls["delegation.base_url"] = delegation.get("base_url")
+    elif delegation.get("base_url"):
+        found.append(f"delegation.provider is {delegation.get('provider')!r} but delegation.base_url is "
+                     f"{delegation.get('base_url')!r}: a remote worker's requests would go to the local "
+                     "shim instead")
     for provider in config.get("custom_providers") or []:
         if provider.get("name") == model.get("provider"):
             urls[f"the {provider['name']} provider's base_url"] = provider.get("base_url")
@@ -211,6 +236,32 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
                          f"under plugins/{OWN_NAMESPACE}/ provides it, so the entry registers no "
                          "tools. Remove the line, or restore the plugin")
 
+    # Memory. `memory.provider` is `kind: exclusive`: it REPLACES the built-in store
+    # rather than adding to it, so a provider that does not load leaves the agent with no
+    # memory at all -- and Hermes starts fine either way, recalling nothing. The tree
+    # lives in the Hermes home, not in this repo, so `uninstall PURGE=1` deletes it and
+    # only `make install`'s `memory` step puts it back. Whether that tree is actually
+    # there is check.py's to answer: *local* is the repo's plugins/ for one caller and the
+    # home's for the other, and a provider installed into the home is absent from the
+    # first by design.
+    provider = str((config.get("memory") or {}).get("provider") or "").strip()
+    if provider and provider not in enabled:
+        found.append(f"memory.provider is {provider!r} but plugins.enabled does not name it, so the "
+                     "provider it selects never loads and the agent runs with no memory at all")
+
+    # Hermes installs every catalog entry marked `default: true` into a fresh home, enables
+    # it, and records the set by writing `_default_plugins_installed` into config.yaml
+    # (hermes_cli/default_plugins.py). Here config.yaml is a symlink into this repo, so
+    # that write replaces the link with a copy and the profile detaches. On the first boot
+    # after a purge it enabled google, hermes-mobile-app-connector, qqbot and weixin from
+    # the network before anyone looked. `fetch_policy()` is read before anything is
+    # fetched or recorded, so off stops both.
+    security = config.get("security") or {}
+    if security.get("allow_lazy_installs") is not False:
+        found.append("security.allow_lazy_installs is not off, so Hermes may install catalog "
+                     "default plugins into the home and rewrite config.yaml to record them, "
+                     "which detaches the profile from this repo")
+
     # config.yaml's own comment calls this load-bearing: a recall miss on `delegate` means
     # big work done inline, and it is now also the only description of how to reach
     # Claude Code. Nothing else enforces it.
@@ -249,6 +300,21 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
             found.append(f"escalate.timeout_s is {timeout}, at or past Hermes' {HERMES_TOOL_DEADLINE_S}s "
                          "tool deadline: past it the claude subprocess is abandoned rather than "
                          "killed, so it keeps editing the checkout as an orphan")
+        # The backgrounded door is not under that deadline -- nothing waits on it -- so the
+        # rule here is the opposite one: it must be longer than the blocking door, or
+        # `claude_task` buys nothing over `escalate` and the hand-off is capped at six
+        # minutes by a setting nobody would think to look at.
+        background = _int(escalate.get("background_timeout_s"))
+        if background is not None and timeout is not None and background <= timeout:
+            found.append(f"escalate.background_timeout_s is {background}, not longer than "
+                         f"timeout_s ({timeout}): a backgrounded hand-off exists to outlive the "
+                         "blocking call's ceiling, so this makes claude_task pointless")
+        bg_turns = _int(escalate.get("background_max_turns"))
+        bg_ceiling = _int(escalate.get("background_max_turns_ceiling"))
+        if bg_turns is not None and bg_ceiling is not None and bg_turns > bg_ceiling:
+            found.append(f"escalate.background_max_turns is {bg_turns} but "
+                         f"background_max_turns_ceiling is {bg_ceiling}: the default would be "
+                         "clamped below itself on every hand-off")
 
     for name in sorted(names):
         opts = effective(presets, name)

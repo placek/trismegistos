@@ -9,11 +9,11 @@ order):
   preview parent with `git commit-tree <tree> -p <base> -p <branch>`, and
   merge-tree the next branch against it. Dangling commits are harmless.
 - **Dry-run the script before the real remote**: build a throwaway local
-  clone — `git clone --bare <repo> /tmp/x/origin.git`,
-  `git clone /tmp/x/origin.git /tmp/x/clone`, push a synthetic placeholder
+  clone — `git clone --bare <repo> $S/origin.git`,
+  `git clone $S/origin.git $S/clone` under the scratch root (`scratch`), push a placeholder
   branch (empty commit) for any remote-only branch the script merges, run the
   script, then verify the final `git log --oneline --graph` shape and each
-  merge's message. Use a fresh temp dir per run; `rm -rf` of the old one gets
+  merge's message. A fresh scratch directory per run; `rm -rf` of the old one gets
   blocked by the approval gate, a new path does not.
 - **Merges inside scripts target `origin/<branch>` refs, not local branch
   names** — a checkout may lack the local branch and `git merge <name>` dies

@@ -1,0 +1,8 @@
+name: trismegistos-agenda
+version: 0.1.0
+description: "Reads the calendar through gcalcli: calendar_agenda returns the events between today and a bounded number of days ahead, with an all-day flag gcalcli's own output only implies. Read-only by construction -- no gcalcli subcommand that writes is reachable from any code path here. Settings live in agenda.yaml beside config.yaml. Installed into one profile only, so no remote provider is configured where this tool exists."
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - calendar_agenda

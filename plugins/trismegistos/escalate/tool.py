@@ -48,7 +48,7 @@ ESCALATE_SCHEMA = {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
-                   "description": "Path to the .issues/ ticket. It IS the brief: Claude Code reads "
+                   "description": "Path to the docs/issues/ ticket. It IS the brief: Claude Code reads "
                                   "it from its own working directory. Must be inside workdir."},
         "workdir": {"type": "string",
                     "description": "The project checkout. Must be under escalate.workdir_roots."},
@@ -75,20 +75,22 @@ STATUS_SCHEMA = {
     "parameters": {"type": "object", "properties": {}},
 }
 RECORD_SCHEMA = {
-    "description": "Record the outcome of a delegated attempt AFTER you have run its "
-                   "acceptance check yourself. One row per attempt, written when the "
-                   "verdict is known; it joins the Laya probability that preceded the "
-                   "attempt so the effort and escalation thresholds can be read, not "
-                   "guessed. Call it after EVERY delegated attempt's check, child or "
-                   "Claude Code — a delegated attempt with no row is itself a finding.",
+    "description": "Record a checkable task's outcome AFTER you have run its acceptance "
+                   "check yourself — your own inline work as well as a delegated attempt. "
+                   "One row per task, written when the verdict is known; it joins the Laya "
+                   "probability that preceded the turn so the effort and escalation "
+                   "thresholds can be read, not guessed. Checkable means there is an "
+                   "acceptance command to run: a conversational turn records no row. A "
+                   "checkable task with no row is itself a finding.",
     "parameters": {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
-                   "description": "The .issues/ ticket path the attempt was working."},
+                   "description": "The docs/issues/ ticket path the attempt was working."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
-                     "description": "Who did the work: 'child' (a delegate_task child) or "
-                                    "'claude' (an escalated Claude Code run)."},
+                     "description": "Who did the work: 'inline' (you, directly), 'child' (a "
+                                    "delegate_task child) or 'claude' (an escalated Claude "
+                                    "Code run)."},
         "verdict": {"type": "string", "enum": list(outcomes.VERDICTS),
                     "description": "The verdict YOUR OWN run of the acceptance check gave: "
                                    "'pass' or 'fail'. The receiver's report is not evidence."},
@@ -169,6 +171,15 @@ class Escalator:
     def _mode(self, kwargs: Dict[str, Any]) -> str:
         return self._modes.get(self._conversation(kwargs), "auto")
 
+    def mode_for(self, kwargs: Dict[str, Any]) -> str:
+        """This conversation's mode, for the other door onto the same rung (handoff.py).
+
+        The mode is per-conversation state held in this instance, and `local` means the
+        whole rung is off -- not just the failure-driven path -- so the hand-off tools have
+        to be able to read it without owning a second copy of it.
+        """
+        return self._mode(kwargs)
+
     def mode(self, args: Dict[str, Any], **kwargs: Any) -> str:
         wanted = args.get("mode")
         if wanted is None:
@@ -216,7 +227,7 @@ class Escalator:
         if verdict not in outcomes.VERDICTS:
             return _error(f"verdict must be one of {list(outcomes.VERDICTS)}")
         if not ticket:
-            return _error("ticket is required: the .issues/ path the attempt worked")
+            return _error("ticket is required: the docs/issues/ path the attempt worked")
         if not acceptance:
             return _error("acceptance is required: the command that produced the verdict")
         if not turn.strip():
@@ -422,7 +433,8 @@ def register(ctx, escalator: Optional[Escalator] = None) -> Escalator:
                       emoji="📊")
     ctx.register_tool(name="record_outcome", toolset="coding", schema=RECORD_SCHEMA,
                       handler=escalator.record,
-                      description="Record a delegated attempt's pass/fail after you ran its "
-                                  "acceptance check; joins the Laya probability that preceded it.",
+                      description="Record a checkable task's pass/fail after you ran its "
+                                  "acceptance check, inline or delegated; joins the Laya "
+                                  "probability that preceded it.",
                       emoji="📒")
     return escalator

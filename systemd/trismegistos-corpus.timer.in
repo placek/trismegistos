@@ -1,0 +1,21 @@
+[Unit]
+Description=trismegistos: look for the recorder every few minutes
+Documentation=file://@REPO@/docs/issues/intake/01-the-corpus-and-its-pipeline.md
+
+# A .path unit on the mount was the obvious shape and it failed twice over, measured on
+# 2026-12-18 (see the ticket's Comments):
+#   * a filesystem appearing at a mount point fires no inotify event for what is inside it,
+#     so the watch slept through the card being plugged in;
+#   * PathExists= re-triggers the moment the triggered unit goes inactive, so the one run it
+#     did manage became five runs in one second and then start-limit-hit.
+# A poll has neither edge. The script exits in milliseconds when no card is mounted, and it
+# is idempotent by construction -- the record's path comes from the recording's own start
+# time -- which is what makes polling safe rather than merely simple.
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

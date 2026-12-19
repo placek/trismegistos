@@ -1,6 +1,9 @@
 ---
 name: perf
-description: Performance work discipline. Use when a ticket's goal is speed or resource use (latency, throughput, memory), not a behaviour change. Baseline before code, budget from the spec, one change per measurement.
+description: "Performance work: baseline before code, budget from the spec, one change per measurement. Use when the goal is latency, throughput or memory."
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
 # Perf
@@ -33,6 +36,15 @@ when its numbers prove it.
 loop for behaviour tickets: red is the baseline red against the budget; green
 is the measurement passing it. Refactoring a hot path for style is a `refactor`
 session, not this one.
+
+**Perf work or a diagnosis?** The question is whether the cause is known.
+
+- **A budget to reach** — the spec names a number, the gap to it is the job:
+  this skill, from the baseline on.
+- **A regression** — it was fast, it is not, and nothing says why: that is a bug
+  with a number for a symptom. `diagnose` owns it, with its measurement
+  as the red loop, until the cause is named. Then a budgeted ticket brings the
+  work back here.
 
 ## Report shape
 

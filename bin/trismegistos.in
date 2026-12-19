@@ -10,6 +10,16 @@ export HERMES_DEFUDDLE_BIN="@PREFIX@/tools/defuddle/node_modules/.bin/defuddle"
 export PATH="@PREFIX@/tools/graft/node_modules/.bin:$PATH"
 # Graft (and anything else that honours it) sends no usage telemetry.
 export DO_NOT_TRACK=1
+# The handoff tools. `agent.coding_context: focus` collapses the toolset to `coding` plus
+# MCP servers (agent/coding_context.py, _posture_toolsets), and the kanban tools are in
+# neither -- so with delegate_task off and no pin here the orchestrator would have no way
+# to hand work to the heavy profile at all. An explicit pin is also what stops the
+# collapse (coding_context.py: "apply it only when the user hasn't pinned a selection"),
+# which is why `coding` has to be named again rather than added to.
+#
+# TUI-only on purpose, and TUI-only as a fact: tui_gateway/agent_factory.py is the single
+# reader. The dispatched workers get their own toolsets from their own profile.
+export HERMES_TUI_TOOLSETS=coding,kanban
 # Child processes (delegate_task, the sandbox, graft) read keys from their
 # environment rather than from Hermes' own config, so the profile's .env has to be
 # exported here and not merely read by Hermes.
@@ -21,16 +31,21 @@ if [ -f "$HERMES_HOME/.env" ]; then
 fi
 # terminal() runs in the sandbox container, and its working directory comes from
 # terminal.cwd in config.yaml — an explicit key there overrides this env var
-# (hermes_cli/config.py: apply_terminal_config_to_env), so the key stays absent and
-# the launch directory fills it instead. That keeps both behaviours available: launch
-# inside a project and the agent starts there; launch anywhere else and it starts at
-# the projects root, which is the right default now that the whole tree is mounted and
-# a session usually names the project it is about.
+# (hermes_cli/config.py: apply_terminal_config_to_env), so the key stays absent and the
+# launch directory fills it instead. Launch inside a project and the agent starts there;
+# launch anywhere else and it starts at the projects root.
+#
+# The clamp is load-bearing, and measured rather than assumed: with the container backend
+# restored (decision 0005) a session launched from ~/.config/home-manager put the agent in
+# `/root` — an unmounted path is not a path the container has, and nothing reports it. The
+# clamp was dropped while the terminal ran on the host, where it was the thing stopping a
+# session from seeing the checkout it was launched from; under docker it is the thing
+# stopping the opposite. Whichever backend is live, this line follows it.
 #
 # `pwd -P`, not $PWD: a shell keeps the spelling you typed, so launching from
-# ~/Projects/foo leaves $PWD as /home/placek/Projects/foo. Only the real path is
-# bind-mounted, so that spelling does not exist inside the container and it would
-# silently start in /root — the same failure as launching from outside the tree.
+# ~/Projects/foo leaves $PWD as the symlinked spelling. Only the real path is bind-mounted,
+# so that spelling does not exist inside the container — the same failure as launching
+# from outside the tree.
 workdir="$(pwd -P 2>/dev/null || printf '%s' "$PWD")"
 case "$workdir" in
     "@PROJECTS@" | "@PROJECTS@"/*) ;;

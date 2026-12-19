@@ -23,22 +23,98 @@ custom_providers:
 # The model + custom_providers blocks above are deliberately left untouched.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Hermes runs on the host; the commands the agent runs do not. Every terminal()
-# call executes in the trismegistos-sandbox container (sandbox/Dockerfile, built by
-# `make install`). Projects are mounted at the SAME path as on the host, so a
-# workdir the agent sees is the same path a delegate_task child sees.
+# terminal() runs in the trismegistos-sandbox container again. Decision 0004 took it to
+# the host and decision 0005 brings it back: the fault 0004 diagnosed was real but
+# misattributed. One bind mount made the sandbox unusable -- no keys, so no signed commit
+# and no push; nothing from ~/Downloads; no reach to a service the operator had started --
+# and 0004 read that as "the isolation is thin, drop it" when it was "the mount list is
+# too narrow". The exceptions below are what make it usable; 0005 records what each buys.
+#
+# The one exception NOT made, and the reason this is a sandbox at all: /var/run/docker.sock
+# stays out. A container that can run `docker compose up` is root on the host wearing a
+# sandbox's clothes. So the agent VERIFIES services the operator started (hence the host
+# network) and never starts them itself.
 #
 # There is deliberately no `cwd` key: an explicit one here overrides TERMINAL_CWD
-# (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper
-# hands the container the directory you launched from. Setting it to "." does not
-# work either — placeholders read as unset and the container starts in /root, as
-# it also does when you launch from outside the docker_volumes mounts below.
+# (hermes_cli/config.py, apply_terminal_config_to_env), which is how the wrapper hands
+# over the directory you launched from. Hermes' own default for the key is ".", which
+# reads as unset rather than as the launch directory, so leaving it out is what makes
+# the wrapper's value win.
 terminal:
   backend: docker
   temp_dir: ''
   docker_image: trismegistos-sandbox:local
+
+  # Every path the agent may see. Projects stay mounted at the SAME path as the host, so
+  # a workdir the agent names is a workdir a delegate_task child resolves identically.
+  #
+  # The home-relative entries land in /home/pn, NOT /home/placek, and that is not a typo.
+  # uid 1000 inside this image is `pn`, and OpenSSH resolves `~` through getpwuid() rather
+  # than $HOME -- so ssh reads /home/pn/.ssh/known_hosts whatever HOME says. Mounting the
+  # operator's home path instead left `ssh-keygen -F github.com` finding nothing while the
+  # file sat there readable, and push failed on a host key the file actually contained.
+  # One home for every tool is the fix; /home/pn is the image's, so the image is the one
+  # place that could invalidate it.
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
+    # The private extract root, and this mount is INVERTED from what decision 0006 wrote.
+    # It existed so an extract of a mail or an agenda was readable by the local profiles and
+    # unreadable by heavy -- and this profile was deliberately NOT given it, because its
+    # compaction went to OpenRouter. Both halves of that changed on 2026-12-17: the profiles
+    # that produced extracts are gone and this one reads that data itself, and `auxiliary`
+    # above is local now. So the extract root belongs here, and still nowhere near heavy.
+    #
+    # Deliberately NOT the scratch root from decision 0002: that lives at
+    # /srv/data/projects/.scratch/<session>/, inside the tree heavy mounts read-write, so a
+    # temp file there would read as a precaution and be plain text to Claude.
+    - /home/placek/.local/state/trismegistos/private:/home/placek/.local/state/trismegistos/private
+    # The journal, masked out. `diurnus` is the only profile allowed near it, and that
+    # claim is only true if the bytes are out of reach too: the projects mount above
+    # would otherwise put Paweł's whole day one `cat` away from every ordinary session.
+    # An empty read-only directory over the path is the enforcement; the three
+    # `diurnus_*` tools, host-side in that one profile, are the access.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
+    # Read-only on purpose: the agent reads what you put there, and cannot write back.
+    - /home/placek/Downloads:/home/pn/Downloads:ro
+    - /home/placek/Documents:/home/pn/Documents:ro
+    # Identity, so a commit is yours: name, email, user.signingkey, commit.gpgsign.
+    # Git's global config is XDG here, not ~/.gitconfig.
+    - /home/placek/.config/git/config:/home/pn/.config/git/config:ro
+    # The PUBLIC half of the keyring, and the agent sockets that do the signing. The
+    # secret keys are on an OpenPGP card (`ssb>` against serial D2760001...19784308, and
+    # `sec#` -- the primary is not on this machine at all), so forwarding these grants
+    # USE and nothing else: the key physically cannot leave the token, which is what makes
+    # agent forwarding safe here and would not make it safe with a software key.
+    - /home/placek/.gnupg/pubring.kbx:/home/pn/.gnupg/pubring.kbx:ro
+    - /home/placek/.gnupg/trustdb.gpg:/home/pn/.gnupg/trustdb.gpg:ro
+    - /run/user/1000/gnupg/S.gpg-agent:/home/pn/.gnupg/S.gpg-agent
+    # Same card, [A] subkey, via gpg-agent's enable-ssh-support: this IS the ssh agent.
+    - /run/user/1000/gnupg/S.gpg-agent.ssh:/home/pn/.gnupg/S.gpg-agent.ssh
+    # Without it `git push` fails host verification; ~/.ssh is otherwise unmounted, so no
+    # private key is reachable even by name.
+    - /home/placek/.ssh/known_hosts:/home/pn/.ssh/known_hosts:ro
+
+  # gpg honours GNUPGHOME, git honours HOME, ssh honours neither (see above) -- naming all
+  # three keeps the three tools pointed at one home instead of three.
+  docker_env:
+    HOME: /home/pn
+    GNUPGHOME: /home/pn/.gnupg
+    SSH_AUTH_SOCK: /home/pn/.gnupg/S.gpg-agent.ssh
+    # The container is UTC without this and the host is CET, so `date` came back an hour
+    # off -- the same instant, the wrong wall clock, with nothing to notice it by. That
+    # matters because Hermes' own system prompt tells the agent to answer "what time is
+    # it?" by running `date` rather than guessing, so the one sanctioned path was the
+    # wrong one. Must match `timezone:` further down, which the agent's cron side reads;
+    # the image carries tzdata, so the name resolves rather than silently falling back.
+    TZ: Europe/Warsaw
+
+  # The host's network namespace, so `localhost:8700` inside the container is the service
+  # the operator started outside it -- a project's own config says localhost and should not
+  # have to be edited to be testable. The cost is explicit: this is reach to every service
+  # on this host, the router and the shim included, not just the one being verified.
+  docker_extra_args:
+    - --network=host
+
   # Files the agent writes stay owned by you, not root.
   docker_run_as_host_user: true
   docker_mount_cwd_to_workspace: false
@@ -46,7 +122,11 @@ terminal:
   docker_persist_across_processes: true
   docker_network: true
 
-  font_family: JetBrains Mono
+  # Must be a family fontconfig actually resolves: a name it misses falls back to
+  # DejaVu Sans, which is proportional, and a terminal in a proportional font is not
+  # obviously broken -- it just looks wrong. `CaskaydiaCove Nerd Font` was that miss.
+  # This one is `fc-match`-exact on the host and carries the Nerd Fonts glyphs.
+  font_family: Iosevka Nerd Font Mono
 
 # Rewind is a coding agent's safety net: it makes the tdd/refactor skills'
 # "revert on red" cheap instead of a git surgery session.
@@ -66,8 +146,31 @@ display:
     subagents: collapsed
     activity: collapsed
   mouse_tracking: all
+  in_app_tours: false
+  in_app_tips: false
+  personality: concise
+  pet:
+    enabled: false
+    slug: paperclip
 
 agent:
+  # No `delegate_task`. Heavy work leaves this profile as a kanban card with
+  # `assignee: heavy`, which the dispatcher inside the gateway claims and runs under the
+  # heavy profile's own HERMES_HOME -- so the handoff is a card, not a child.
+  #
+  # This is a toolset decision and not a `delegation.*` one, which is worth saying because
+  # the obvious-looking key does something else: `delegation.orchestrator_enabled: false`
+  # means "every child is a leaf, whatever max_spawn_depth says" (config_defaults.py), not
+  # "no children". `delegation` is a toolset, so removing the toolset is what removes the
+  # tool. Measured through Hermes' own selector: the selected set goes 23 -> 22 and
+  # delegate_task is the one that leaves.
+  #
+  # The cost, recorded rather than discovered later: the escalation ledger joins an outcome
+  # row to a turn through `turn_key`, and a card has no turn. Tickets 01-03 measured the
+  # in-turn path; with that path off they measure nothing new. docs/issues/kanban/01 is the
+  # rewire, and until it lands the ledger is instrumentation for a path no longer taken.
+  disabled_toolsets:
+    - delegation
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
   # toolset collapsed to the lean coding set, and non-coding skill categories
   # demoted to names-only. The deny-list in agent/coding_context.py is explicit
@@ -79,26 +182,20 @@ agent:
   # block. This is where the repo's workflow becomes the agent's default.
   # Cache-safe: edits take effect on the NEXT session.
   coding_instructions:
-    - "Skills in skills/ are the house method, not suggestions. Before acting, check whether one covers the task and load it (skill_view). If one applies, use it."
-    - "Whole feature, loose idea -> /ship. It sequences the rest (grill -> spec -> tickets -> failing acceptance tests -> implement -> verify -> document -> report) and resumes from .issues/<feature>/."
-    - "Writing code for a feature or bugfix -> /tdd first: red test, then green. Never write implementation before the failing test exists."
-    - "Behaviour-preserving cleanup -> /refactor. Green before, green after, revert on red. Never mix a refactor and a behaviour change in one step."
-    - "Hard bug or perf regression -> /diagnosing-bugs. Build the feedback loop before proposing a fix; no speculative patches."
-    - "Standing rules, load the matching skill (skill_view) BEFORE the act: touching git -> branching; claiming anything done -> verify; fetching or citing web content -> web-sources; writing docs, decisions or tickets -> docs; changing tooling, env vars, secrets files or the Makefile -> project-setup; handling a secret, personal data, a leak, or a spec's risks -> security."
+    - "Choosing a skill is the method skill, pinned by skills.auto_load: the three shapes, which rule each act loads, what starts itself, and what needs the user's yes through the approval gate. It is in context already -- follow it rather than guessing."
     - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a delegate child, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
-    - "Never claim done, fixed, passing, or ready without /verify: run the command, read the output, then say it. 'Should pass' and 'looks right' are not evidence."
-    - "Issues live as markdown in .issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
-    - "Find work with: grep -rl '^Status: ready-for-agent' .issues"
+    - "Issues live as markdown in docs/issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
+    - "Find work with: grep -rl '^Status: ready-for-agent' docs/issues"
     - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
-    - "Handing work to a fresh agent -> /to-agent (writes the handoff doc). Reporting to a person -> /to-report. The skill is named to-agent because Hermes owns the built-in /handoff command."
-    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a .issues/ ticket to /to-tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
+    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a docs/issues/ ticket to /tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
     - "A child that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the work inline, or propose escalating. Park the failure first (git stash push), because escalate does not look at the tree."
     - "Escalation is never yours to take. escalate(ticket, workdir, failure) asks Laya about the failure you observed and then asks the USER, through a gate you do not control; it spends nothing on its own. A refusal is an answer: take one of the other two moves and do not ask twice for the same ticket."
-    - "Never run claude from the terminal. escalate is the only path: it strips the variables that would put the run on metered billing instead of the subscription, scopes the shell it hands over, records a limit lockout, and logs the decision. A hand-rolled call does none of that and spends the user's quota invisibly."
+    - "When the USER asks for the work to go to Claude Code, that is claude_task(brief, workdir), not escalate: no failed check is needed, Laya is not asked, and the user still answers the gate. It runs in the BACKGROUND -- the call returns an id while the work goes on, so tell them it started and in which directory, then get on with something else. claude_status(run) reports turns taken and the tool it is in, and collects the outcome; poll it when they next write, not in a loop, and never edit that checkout while it runs. Reaching for it uninvited is the one thing it is not for: the ask has to be theirs."
+    - "Never run claude from the terminal. escalate and claude_task are the only paths: they strip the variables that would put the run on metered billing instead of the subscription, scope the shell they hand over, record a limit lockout, log the decision, and allow one run at a time. A hand-rolled call does none of that and spends the user's quota invisibly."
     - "After EVERY delegated attempt, from a child or from Claude Code, run the acceptance check yourself. The report is a claim, not evidence; /verify still applies, and a stronger model does not make its 'done' evidence."
-    - "Record every delegated attempt's outcome. After you run the acceptance check for ANY delegated attempt -- a delegate_task child or a Claude Code escalate run -- call record_outcome(ticket, receiver=<child|claude>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). The row joins the Laya probability that preceded the attempt, so the effort and escalation thresholds stop being guesses. A delegated attempt with no outcome row is itself a finding."
+    - "Record every CHECKABLE task's outcome, inline or delegated. After you run an acceptance check -- on your own inline work just as much as on a delegate_task child or a Claude Code run from either door -- call record_outcome(ticket, receiver=<inline|child|claude>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). `inline` means you did the work yourself. The row joins the Laya probability that preceded the turn, so the effort and escalation thresholds stop being guesses; recording delegated attempts alone would label only the hardest tail, which is the one sample that cannot calibrate the effort dial. Checkable means there is an acceptance command: a conversational turn with nothing to run records NO row, and inventing one is noise in the ledger. A checkable task with no outcome row is itself a finding."
     - "Keep the outer loop yourself. You decide the plan, the tickets, and the gates; a receiver executes a bounded slice. Never hand one /ship, an unscoped 'make it work', or the decision about whether something is done."
     - "Research is available and keyless: web_search finds sources, web_extract reads the page. Use /research for anything non-trivial (it runs in the background and writes a cited file). Never answer a factual or API question from memory when a primary source is one search away, and cite what you actually read rather than the search snippet."
     - "Default to web_research(query): one call that searches AND returns the top pages as clean markdown, main content only. Use plain web_search only when you want a list of links you do not intend to read, and web_extract when you already have the URL."
@@ -136,21 +233,40 @@ agent:
   # Local models spin. 180s status pings surface a stuck run before a /restart.
   gateway_notify_interval: 180
 
+# INERT while `agent.disabled_toolsets` above contains `delegation`: with the toolset gone
+# there is no delegate_task for any of this to configure. Kept rather than deleted because
+# it is the exact configuration to restore if cards turn out to be the wrong handoff, and
+# because docs/issues/kanban/01 may need the comparison. `make check` does not assert on it.
 delegation:
-  # Children run on the one model, in its single slot, while the parent waits.
-  # The llama.cpp prompt cache (cache-ram in the preset) keeps the parent's KV in
-  # RAM meanwhile. They go through the effort shim too, so a child's turns get
-  # their own effort rather than inheriting the parent's.
-  model: orchestrator
-  provider: llama-router
-  base_url: http://127.0.0.1:8090/v1
+  # The worker is Claude through Anthropic's API; the local model stays the
+  # orchestrator that triages, writes the ticket, and verifies what comes back.
+  # `scripts/stack.py` knows both shapes and checks a different rule set for each
+  # (preset + slot count when local; a model and a fallback chain when remote).
+  #
+  # To go back to local children, restore these four lines and drop the two below:
+  #   model: orchestrator
+  #   provider: llama-router
+  #   base_url: http://127.0.0.1:8090/v1
+  #   max_concurrent_children: 1      # MUST equal the preset's `parallel`
+  # ...and delete the fallback_providers block, which only exists because the
+  # worker is remote.
+  # Sonnet rather than Opus: a delegated child is metered API billing, and Opus-tier
+  # was the single largest line on the bill. $3/$15 per MTok against Opus 5's $5/$25,
+  # so ~40% off both directions for the same 1M context and 128K output ceiling.
+  # One thing it also buys, and the reason not to treat this as free: Sonnet 5's
+  # minimum cacheable prefix is 1024 tokens where Opus 5's was 512, so a short
+  # delegated brief that used to cache now silently does not -- no error, just
+  # cache_creation_input_tokens: 0. Worth watching before concluding the saving is
+  # the full 40%. Rate limits are a per-model bucket, so this moves to a fresh one.
+  model: claude-sonnet-5
+  provider: anthropic
   max_spawn_depth: 2
   orchestrator_enabled: true
-  # MUST equal that preset's `parallel` in llama/presets.ini (1; make test checks).
-  # Children beyond the server's slot count do not run in parallel: they queue,
-  # and each one's request evicts the others' KV cache from the single slot, so
-  # every turn re-reads its whole context. 3 here was slower than 1, not faster.
-  max_concurrent_children: 1
+  # A remote child is an API call, so it no longer contends for the router's one
+  # slot and parallelism stops being self-defeating. Kept low on purpose: each
+  # child spends real money, and the parent still verifies every one of them by
+  # hand. Raise only with a measured reason.
+  max_concurrent_children: 2
   max_summary_chars: 16000
   max_iterations: 60
   # Leave false to keep a human in the loop on spawns. Set true if you want
@@ -170,6 +286,14 @@ delegation:
 # Swap either one from the TUI without a restart or an edit here:
 #   `hermes model` → Configure auxiliary models… → Title Gen / Compression
 #   POST /api/model/set {"scope":"auxiliary","task":"title_generation",...}
+# The kanban dispatcher's tick. Hermes' default is 60 s, which was fine while a card meant
+# "a piece of work somebody will come back for"; now `kanban_await` blocks the asking turn on
+# it, so a minute of that minute is spent waiting for the loop to come round. 10 s costs eight
+# thousand extra wake-ups a day, each one a couple of SQLite reads over a board that holds a
+# handful of rows -- measurably nothing against a turn that otherwise sits silent.
+kanban:
+  dispatch_interval_seconds: 10
+
 auxiliary:
   # NOT true, deliberately. This reads like a guard on the fallback lane, but
   # _resolve_openrouter_branch hands an explicitly pinned model to the SAME
@@ -200,8 +324,14 @@ auxiliary:
   # the derived title standing. Verified alternates, both reasoning-disablable:
   #   nvidia/nemotron-3.5-lightning:free   3B active, free, 1M ctx, 0.65 s
   #   inclusionai/ling-3.0-flash           $0.021/M, 262k ctx, 0.82 s
+  # OFF since 2026-12-17, and the pins below are kept as the record of what was measured
+  # rather than as live settings. This profile can now read mail, the calendar and the
+  # journal, so every auxiliary call it makes may carry somebody's day in it — and titling is
+  # the only one that fires UNPROMPTED, once per session, for a string nobody reads twice.
+  # Disabling it is cheaper than moving it: the instant derived title (the conversation's
+  # first line) stays, and that was always good enough.
   title_generation:
-    enabled: true
+    enabled: false
     # A model call that fails leaves the instant derived title in place, which
     # is why a title is the safe place to try an unproven model.
     model_upgrade_enabled: true
@@ -240,9 +370,20 @@ auxiliary:
   # Alternates:
   #   inclusionai/ling-3.0-flash   $0.021/$0.063, 262k ctx, cheaper
   #   qwen/qwen3.7-flash           $0.03/$0.13, 1M ctx, same family as local
+  # LOCAL since 2026-12-17. Everything above this line is the measurement that justified
+  # sending compaction to OpenRouter, and all of it still holds — except the premise. This
+  # profile now carries mail_show, calendar_agenda and diurnus_today, so the conversation
+  # compaction is handed may contain a mail body, an agenda and somebody's whole day. That
+  # cannot leave the machine, whatever it costs here.
+  #
+  # What it costs, stated plainly: a full-context compaction now runs on the local 27B, on
+  # the same single llama.cpp slot the turn itself uses, so a long coding session pauses
+  # while it happens. It fires only when a conversation runs out of context, which is rare
+  # and is the moment you are already waiting anyway. `provider: auto` means "the main
+  # model"; the OpenRouter pins stay as comments, not as values.
   compression:
-    provider: openrouter
-    model: deepseek/deepseek-v4.1-flash
+    provider: auto
+    model: ""
     # Summarising is not reasoning; thinking tokens here are pure latency.
     reasoning_effort: none
     # Informational only: Hermes clamps compression to a 300 s floor
@@ -259,7 +400,7 @@ auxiliary:
   # ($0.10/$0.50 per M tokens) and strong at OCR, which is the workload. Direct to
   # Anthropic rather than via OpenRouter, billed from API credit: needs
   # ANTHROPIC_API_KEY in the profile .env (a Claude subscription does not include
-  # API credit) and model-providers/anthropic in plugins.enabled. escalate strips
+  # API credit), the same key delegation.provider uses. escalate strips
   # every ANTHROPIC_* variable from its own runs, so that key never reaches
   # Claude Code. No fallback_chain, same reasoning as the two tasks above.
   vision:
@@ -311,13 +452,16 @@ skills:
   project_discovery: true
   trusted_project_dirs: []
 
-  # Pinned fully-loaded in every session. verify is 2.3 KB and is the one rule
-  # that must never be a recall miss: no completion claim without evidence.
-  # delegate is the other: it is the only path to a delegate_task child, and a
-  # recall miss means big work done inline instead of in a fresh context.
+  # Pinned fully-loaded in every session, smallest first. method is the map:
+  # the three skill shapes, which rule each act loads, and what needs the user's
+  # yes -- a recall miss there costs every other skill. verify is the one rule
+  # that must never be missed: no completion claim without evidence. delegate is
+  # the only path to a delegate_task child, and a miss means big work done inline
+  # instead of in a fresh context.
   # Keep this list tiny — the full skills/ tree is ~107 KB (~27k tokens) against
   # a 128k context, so everything else stays description-only until loaded.
   auto_load:
+    - method
     - verify
     - delegate
 
@@ -330,7 +474,7 @@ skills:
 
   # The agent edits its own skills here, and they're in git — the ledger gives
   # `hermes curator ledger` / `rollback`, and git gives the rest. No staging
-  # gate, so /writing-for-agents edits land without a round trip.
+  # gate, so /authoring edits land without a round trip.
   write_approval: false
   ledger: true
 
@@ -354,7 +498,7 @@ curator:
   # The LLM consolidation fork is the only pass that rewrites skill BODIES in place,
   # on an aux-model call. Off: the deterministic prune needs no model, and merging
   # two skills into an umbrella is an editorial decision that goes through
-  # /writing-for-agents. One-off: `trismegistos curator run --consolidate`.
+  # /authoring. One-off: `trismegistos curator run --consolidate`.
   consolidate: false
   # Bundled built-ins never age out (they are not ours to prune), and the archive is
   # kept forever — `curator purge` is the only thing that deletes, and only by hand.
@@ -376,6 +520,20 @@ curator:
 memory:
   provider: mnemosyne
 
+# Where a turn goes when its provider fails -- which for a remote worker means a
+# usage limit, not an outage. Read by hermes_cli/fallback_config.py
+# (`get_fallback_chain`) and activated from agent/turn_recovery.py, so it lives here
+# rather than as `hermes fallback` CLI state that this repo could not track.
+#
+# The chain points back at the local model: a child that hits Anthropic's limit
+# resolves to the orchestrator instead of dying. The `delegate` skill carries the
+# same rule in prose, because a fallback that silently did not fire would otherwise
+# look exactly like a child that failed.
+fallback_providers:
+  - model: orchestrator
+    provider: llama-router
+    base_url: http://127.0.0.1:8090/v1
+
 plugins:
   # NOTHING BUT LIST ITEMS BELOW. `hermes plugins enable/disable` rewrites both lists
   # as `sorted(selection)` through ruamel (pm/publication.py), and a replaced sequence
@@ -395,17 +553,71 @@ plugins:
   # web/defuddle — local, plugins/web/defuddle/. Pinned as web.extract_backend below.
   # trismegistos/graft — local: graft_wire, which wires graft into a project and
   #   commits only graft's own files. Settings in graft.yaml beside this file.
-  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status.
-  #   Claude Code on the Max subscription, headless, after Laya advises and you confirm
-  #   through the human-approval gate. Settings in escalate.yaml beside this file. Safe
-  #   to enable before that gate is proven to reach a human: it fails closed, so an
-  #   unreachable gate means escalate refuses rather than runs.
+  # trismegistos/gate — local, hooks only: the orchestrator gate. A model-issued
+  #   skill_view of a skill tagged `orchestrator` goes to the human-approval gate; a
+  #   slash command you type never reaches the hook, and one yes covers the tree that
+  #   orchestrator names. Also sweeps $TRISMEGISTOS_SCRATCH/<session>/ at session end.
+  #   Settings in gate.yaml beside this file.
+  # private/mail, private/agenda, private/diurnus — local, plugins/private/. The reading and
+  #   writing surface for Paweł's own data: mail_search, mail_show, calendar_agenda,
+  #   diurnus_today, diurnus_backlog, diurnus_note. They used to live in three profiles of
+  #   their own, reached by a kanban card; a quick lookup then cost a dispatcher tick and a
+  #   cold session, which is a heavy answer to a question that was never about privacy. The
+  #   fear was a model WRITING without thinking, and only one of these can write at all —
+  #   so the boundary moved to `read_only` in each profile's own diurnus.yaml, and the
+  #   profiles went away. See the sixth amendment to docs/decisions/0006.
+  #
+  #   THE PRICE, paid in `auxiliary` below: a session here can now hold a mail body, and
+  #   compaction ships the whole conversation to whatever that block names. It names the
+  #   local model from now on, and titling is off.
+  # private/corpus — local, plugins/private/corpus/. The transcripts of Paweł's own
+  #   material: corpus_search and corpus_show over ~/.corpus, which scripts/corpus.py fills
+  #   when the voice recorder is plugged in. Read-only by construction like mail and agenda,
+  #   and bounded in a way they are not: a search returns the lines that matched and
+  #   corpus_show hands a record over a part at a time, because an hour of speech is some
+  #   50,000 characters and a silent truncation would read as "the conversation". Settings in
+  #   corpus.yaml beside this file. What may leave the store is `private-data`'s rule;
+  #   decision 0007 is why the store exists at all.
+  # trismegistos/announce — local: announce_done, plus two hooks and a watcher thread. The
+  #   robot on the desk, told out loud about the three things worth leaving the keyboard for:
+  #   long work that finished (the tool, refused below a measured floor so a quick edit can
+  #   never speak), a prompt that has sat unanswered for twenty seconds (cancelled silently if
+  #   you answer it first), and a `claude_task` hand-off that stopped — which nothing else
+  #   notices until `claude_status` is polled. Every line leaves as `POST /announce` to the
+  #   `buddy` platform, so it works from here, the TUI and the desktop app alike; whether the
+  #   robot may say it now is decided on its side. Inert with no robot: the POST fails and the
+  #   trigger is told so. Settings in announce.yaml beside this file.
+  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
+  #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
+  #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
+  #   failed, after Laya advises and you confirm; `claude_task` for work you asked to hand
+  #   over, with no judge, running in the background and polled with `claude_status`.
+  #   Settings in escalate.yaml beside this file. Safe to enable before that gate is proven
+  #   to reach a human: both doors fail closed, so an unreachable gate means they refuse
+  #   rather than run.
+  # platforms/telegram — bundled: the Telegram gateway adapter. Inert until
+  #   TELEGRAM_BOT_TOKEN is in $HERMES_HOME/.env — that variable is the platform's
+  #   enable switch (the plugin's gateway_env.ENV_ENABLE_CREDENTIALS), so enabling the
+  #   plugin here only means the SDK and the adapter are loaded and ready. Access is
+  #   env-gated too: with no allowlist an unknown sender is refused and offered a
+  #   pairing code, and TELEGRAM_ALLOWED_USERS both authorizes you and suppresses that
+  #   offer. Worth reading before the token goes in: a message here reaches an agent
+  #   whose terminal is this host (decision 0004).
   # mnemosyne — the memory provider selected above; catalog plugin, community tier,
-  #   pinned at d7384873. Installed into $HERMES_HOME/plugins/, not into this repo.
+  #   0.7.7 at catalog pin 7106311a. It lives in $HERMES_HOME/plugins/ rather than in
+  #   this repo, so `uninstall PURGE=1` takes it; `make install`'s `memory` step is
+  #   what puts it back, and its SQLite database under $HERMES_HOME/mnemosyne/ is the
+  #   one piece of state no reinstall can recreate.
   enabled:
     - mnemosyne
-    - model-providers/anthropic
+    - platforms/telegram
+    - private/agenda
+    - private/corpus
+    - private/diurnus
+    - private/mail
+    - trismegistos/announce
     - trismegistos/escalate
+    - trismegistos/gate
     - trismegistos/graft
     - web/ddgs
     - web/defuddle
@@ -434,6 +646,7 @@ plugins:
     - model-providers/ai-gateway
     - model-providers/alibaba
     - model-providers/alibaba-coding-plan
+    - model-providers/anthropic
     - model-providers/arcee
     - model-providers/azure-foundry
     - model-providers/bedrock
@@ -483,7 +696,6 @@ plugins:
     - platforms/slack
     - platforms/sms
     - platforms/teams
-    - platforms/telegram
     - platforms/wecom
     - platforms/whatsapp
     - security-guidance
@@ -527,7 +739,33 @@ web:
 
 security:
   redact_secrets: true
-_config_version: 56
+  # Hermes installs every catalog entry marked `default: true` into a fresh home and
+  # enables it (hermes_cli/default_plugins.py), recording the set as
+  # `_default_plugins_installed` in config.yaml. The first boot after a purge did
+  # exactly that: google, hermes-mobile-app-connector, qqbot and weixin arrived from
+  # the network and joined the enabled list, and the write replaced this file -- a
+  # symlink into the repo -- with a regular copy, detaching the profile and failing
+  # `make check`.
+  #
+  # Off, because this repo owns the plugin selection: every plugin here is installed by
+  # `make install` at a pin this tree records. `fetch_policy()` is consulted before
+  # anything is fetched *or* recorded, so one switch stops the rewrite as well as the
+  # install. Turning it back on re-ran the seeding within minutes: the same four plugins,
+  # enabled again, and config.yaml a regular file again.
+  #
+  # Editing this key does not change a running agent. A session is served by a long-lived
+  # worker (`gateway run --quiet --idle-exit --sessions-only`) that reads the policy once
+  # at start and keeps that verdict for its whole life, while every new turn renews its
+  # idle timer -- so the switch looks inert until that process exits. The same worker
+  # carries the ENVIRONMENT it was born with, which is why a key edited in .env, or an
+  # ANTHROPIC_* override on one command line, never reaches a turn an older worker
+  # serves.
+  #
+  # What that looks like, because it cost an afternoon: a package installed in every
+  # venv, recorded in pm's facts, importable in a fresh process -- and still reported by
+  # every session as `venv: not installed and lazy installs are disabled`.
+  allow_lazy_installs: false
+_config_version: 59
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false
@@ -536,3 +774,164 @@ telemetry:
     enabled: false
     send: false
     offer_version: 2
+
+# The chained voice chat, local end to end: nothing here calls out to a cloud API, so
+# `voice.client_direct` cannot apply and the desktop relays audio through the gateway
+# (speech/voice/client_config.py returns mode: relay for a local provider -- the floor,
+# not an error). Both halves are installed, not fetched: the packages come from
+# PM_EXTRAS (`voice`, `piper`), because security.allow_lazy_installs is off above and
+# the piper importer has no lazy-install path at all.
+stt:
+  provider: local
+  # The global hint every provider inherits (stt.local.language is left blank so it
+  # does): Whisper auto-detect misreads short, accented Polish clips, so the language is
+  # named rather than guessed. Keeping only the global means the two cannot disagree.
+  language: pl
+  local:
+    # tiny | base | small | medium | large-v3 | turbo. `small` is the floor that gets
+    # Polish inflection right often enough to be worth dictating into; the model lands
+    # in the Hugging Face cache on first use.
+    model: small
+    # Device is left at ctranslate2's `auto`, which resolves to CPU int8 here: the venv
+    # carries no CUDA runtime for it, and llama.cpp holds the card anyway (the preset
+    # leaves well under a gigabyte free). Measured at ~0.7s for a 4.5s clip, so there is
+    # nothing to win by pinning `device: cuda` until the router stops owning the GPU.
+tts:
+  provider: piper
+  piper:
+    # One of five Polish voices in rhasspy/piper-voices; downloaded on first synthesis
+    # into $HERMES_HOME/cache/piper-voices/. The others: gosia-medium, mc_speech-medium,
+    # bass-high, mls_6892-low.
+    #
+    # The only `high` of the five Polish voices, which is why it is 109 MB where the
+    # mediums are 60 and its synthesis is 0.33s against 0.14s for 5s of speech. Irrelevant
+    # at two or three sentences; taken for how it sounds, not for the numbers.
+    #
+    # The SAME voice in every profile, deliberately. Piper keeps loaded voices in a
+    # process-wide LRU of three keyed by voice file (synthesis/local.py:27-50), and one
+    # multiplexed gateway serves them all -- so one voice is one entry however many profiles
+    # speak, and two voices are two. Sharing also means a reply sounds the same whoever
+    # answered, which matters when the operator cannot see which profile is talking.
+    voice: pl_PL-bass-high
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
+    # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
+    # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
+    # profiles would otherwise mean five copies of the same file and five chances to fail.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+voice:
+  # Desktop reads this once, as the initial state of its own "Read replies aloud" toggle
+  # (apps/desktop store/voice-prefs.ts); after that the toggle is local and this key is
+  # ignored. So it speaks every reply, code blocks included, until it is switched off
+  # there -- voice.auto_tts_mode: voice_only would narrow that on the gateway platforms,
+  # but the desktop does not read it.
+  auto_tts: true
+  voice_chat_mode: chained
+desktop:
+  repo_scan_exclude_paths:
+    - /home/placek/.gnupg
+# Telegram bots have NO presence dot -- that is a user-account feature and the Bot API
+# exposes nothing like it. The closest surface is the bot's short description, the line
+# under its name on the profile and in share links, which is what status_indicator drives.
+# The emoji is the dot; the word is there because this is a description, not a badge.
+#
+# The operator's own text is captured before the first write and kept in
+# $HERMES_HOME/telegram_status_description.json, so this borrows the line without
+# destroying it: turning status_indicator off puts the original back on the next connect.
+# Changing the two texts below is safe -- every text Hermes has written is remembered, so
+# a live "Online" is never mistaken for the original on a later boot.
+# Progressive tool disclosure OFF. Hermes defers every MCP and PLUGIN tool behind three
+# bridge tools (tool_search / tool_describe / tool_call) and activates that bridge whenever
+# a single deferrable tool exists (tools/deferral.py: is_deferrable_tool_name treats any
+# toolset outside the client surfaces as deferrable; should_activate returns True on the
+# first one). So every tool this repo ships -- claude_task, escalate, graft_wire,
+# record_outcome -- was reachable only through a two-step protocol.
+#
+# Measured on the live model, not assumed: given the schema it needed, the 27B spent an
+# entire turn budget alternating `tool_search` and "I MUST use tool_call now", with the
+# repetition guardrail blocking each retry, and never issued the call. A model that cannot
+# drive the bridge has no tools behind it.
+#
+# `enabled` is the only lever: `defer` ADDS names, it cannot exempt a plugin tool. The cost
+# of "off" is every schema in the prompt instead of a searchable catalog -- about 35 of
+# them here, which this context can hold and which is the whole point of a focused toolset.
+tools:
+  tool_search:
+    enabled: "off"
+
+# Which toolsets each SURFACE gets. Declared explicitly because the default is a trap:
+# with this key absent, `cli` and `telegram` fall back to the `hermes-cli` composite --
+# sixteen toolsets that do NOT include `coding` -- and `local`/`desktop` fall back to
+# composites that expand to ZERO tools. Every plugin tool this repo ships registers into
+# `coding`, so until this block existed the only way the agent ever saw escalate,
+# claude_task, graft_wire or record_outcome was the `focus` posture, which needs BOTH an
+# interactive surface (agent/coding_context.py: INTERACTIVE_CODING_PLATFORMS = cli, tui,
+# acp, desktop -- telegram is NOT in it) AND a cwd that looks like a code workspace. A TUI
+# started from $HOME had them; the same agent on Telegram did not, and nothing said so.
+#
+# The list is the sixteen the default composite already gave, PLUS `coding`. Deliberately
+# additive: `coding` on its own LACKS web_research, cronjob_manage, text_to_speech,
+# image_generate and computer_use, so declaring it alone would silently take the research
+# tool away from an agent whose own rules above tell it to prefer web_research.
+#
+# `focus` still collapses an interactive session in a code workspace to `coding` + MCP,
+# which is why a TUI session in this repo has no web_research while a Telegram one does.
+# That is Hermes' own posture, not this block.
+platform_toolsets:
+  cli: &surface_toolsets
+    - browser
+    - clarify
+    - code_execution
+    - coding
+    - computer_use
+    - connections
+    - cronjob
+    - file
+    - image_gen
+    - memory
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - vision
+    - web
+  # The gateway surfaces. telegram never enters the coding posture (it is not an
+  # interactive coding platform), so for it this block is the ONLY route to the plugin
+  # tools. local and desktop are the app's two names, and both defaulted to zero tools.
+  telegram: *surface_toolsets
+  local: *surface_toolsets
+  desktop: *surface_toolsets
+
+platforms:
+  telegram:
+    # Where a bare `deliver="telegram"` goes: cron jobs, gateway notifications and anything
+    # sent without a chat id. Without it they have nowhere to land and stay silent
+    # (gateway/run_startup.py: "no home channel configured for telegram").
+    #
+    # Written here BY HAND rather than with /sethome, which is the documented way to set it.
+    # /sethome calls persist_home_channel -> save_config, and a Hermes write of config.yaml
+    # replaces this repo's symlink with a regular file (AGENTS.md, "Hermes writes config.yaml
+    # too"): the home channel would work and every later edit in this repo would do nothing.
+    #
+    # `${...}` rather than the id itself, because gateway/config_loader.py expands env refs
+    # across the whole config before building GatewayConfig -- so the chat id stays in the
+    # gitignored 600 .env with the token and the allowlist, instead of being committed here.
+    # `make check` fails when the variable behind this ref is empty.
+    home_channel:
+      platform: telegram
+      chat_id: "${TELEGRAM_HOME_CHANNEL}"
+      user_id: "${TELEGRAM_HOME_CHANNEL}"
+      name: "DM"
+    extra:
+      status_indicator: true
+      status_online: "🟢 Online"
+      status_offline: "🔴 Offline"
+onboarding:
+  seen:
+    busy_input_prompt: true
+gateway:
+  multiplex_profiles: true
+  service_install_choice: install
+approvals:
+  mode: "smart"

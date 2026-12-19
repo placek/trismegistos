@@ -1,0 +1,175 @@
+# The `heavy` profile: Claude, for the work the local 27B should not be spending a turn on.
+#
+# This is the receiver half of the kanban handoff. The orchestrator writes a card with
+# `assignee: heavy`, the dispatcher inside the gateway claims it and spawns a worker with
+# THIS profile's HERMES_HOME (hermes_cli/kanban_db_dispatch.py -- `_worker_argv`, and the
+# comment at the HERMES_HOME injection: "so the worker reads the profile-scoped
+# config.yaml"). Nothing here is reached by a `delegate_task` call: that path is off in the
+# default profile now, and the card is what replaced it.
+#
+# It works the `default` board and only that board. The mail and calendar profiles work
+# `personal`, and a dispatched worker resolves its board through the pin the dispatcher
+# injects -- "a worker on one board never sees another" (hermes_cli/kanban_db.py). That is
+# the line keeping mail out of Claude's context, and it is enforced rather than advised.
+model:
+  default: claude-sonnet-5
+  provider: anthropic
+  # Sonnet rather than Opus for the reason the default profile's delegation block gives:
+  # ~40% off both directions for the same 1M context. The caveat travels with it --
+  # Sonnet 5's minimum cacheable prefix is 1024 tokens against Opus 5's 512, so a short
+  # brief that used to cache now silently does not (cache_creation_input_tokens: 0, no
+  # error). A card brief is short. Worth watching before calling the saving the full 40%.
+  context_length: 1000000
+
+agent:
+  # A dispatched worker is not an interactive coding session, so there is nothing for
+  # `focus` to collapse against and the kanban tools have to stay reachable: a worker that
+  # cannot call kanban_comment/kanban_complete cannot report, and the card hangs in
+  # progress until the heartbeat gives up on it.
+  coding_context: auto
+  # Delegation stays ON here, unlike the three local profiles. This is the profile that is
+  # meant to cost money: a card worth sending to Claude is usually worth Claude spreading
+  # it across children. The blast radius is bounded by max_concurrent_children below and
+  # by the board pin above, not by denying it the tool.
+  disabled_toolsets: []
+
+delegation:
+  model: claude-sonnet-5
+  provider: anthropic
+  max_spawn_depth: 2
+  max_concurrent_children: 2
+  max_summary_chars: 16000
+  max_iterations: 60
+  subagent_auto_approve: false
+
+# No pins. In the default profile title_generation and compression go to OpenRouter to
+# keep side jobs off the GPU's single slot; here the main model is already a remote API
+# call with no slot to protect, so "auto" (inherit) is both cheaper to reason about and
+# one less provider in the path.
+auxiliary:
+  compression:
+    provider: auto
+    model: ""
+  title_generation:
+    provider: auto
+    model: ""
+
+# The session's toolsets, and this key is NOT optional here -- it was learned by the mail
+# profile coming up with no mail tools at all.
+#
+# tui_gateway/agent_factory._load_enabled_toolsets resolves in three steps: an explicit
+# HERMES_TUI_TOOLSETS pin, else the coding posture, else "the configured CLI toolsets".
+# Step two returns something only under `coding_context: focus` (coding_context.py:
+# focus_toolsets -- "else None"), and this profile is deliberately on `auto` so a
+# dispatched worker keeps its kanban tools. So resolution fell through to step three, and
+# step three with no platform_toolsets key is `hermes-cli` (tools/toolsets.py,
+# _platform_default_toolset) -- a surface with neither `coding` nor any plugin tool. The
+# plugin had loaded and registered both tools; they were simply not in the session.
+#
+# `coding` carries terminal() and the plugin's own tools; `kanban` is how a dispatched
+# worker reports on the card it was given.
+platform_toolsets:
+  cli:
+    - coding
+    - kanban
+  # `local` is the desktop and the TUI, and it is NOT `cli`. A session opened in the app is
+  # `agent:<profile>:local:dm:...`; with no `local` key it resolves to the synthetic
+  # `hermes-local` composite, which for a profile whose plugins register into `coding` is
+  # ZERO tools. Measured on calendar: cli 28 tools, local 0 -- which is why a desktop
+  # session went looking for .ics files on disk. The default profile escapes it only
+  # because `coding_context: focus` answers before platform_toolsets is consulted.
+  local:
+    - coding
+    - kanban
+
+# The switch that stops Hermes seeding its own plugin selection into this file. It matters
+# here for a reason that is not about plugins at all: the seeding WRITES config.yaml, and
+# config.yaml is a symlink into the repo -- so the write replaces it with a regular copy and
+# the profile silently detaches. Measured on `buddy`, which came up with
+# hermes-mobile-app-connector, qqbot and weixin in plugins.enabled and a 4191-byte file
+# where a link had been.
+#
+# `fetch_policy()` is consulted before anything is fetched *or* recorded, so one switch
+# stops both. The default profile has carried this since the same thing happened there;
+# this is that fix finally reaching the named profiles.
+security:
+  allow_lazy_installs: false
+
+# Polish, named rather than inherited. Hermes' own default is `en`, and a profile with no
+# `stt:` block of its own silently gets it -- which is how mail, calendar and heavy ended up
+# listening in English while the default profile and buddy listened in Polish. Nothing
+# reports it: a Polish sentence transcribed as English comes back as plausible nonsense, not
+# as an error.
+#
+# `model` MUST match every other profile's. The local whisper model is a process-global
+# singleton keyed by name (transcriber.py:344) and one multiplexed gateway serves them all,
+# so two different names evict and reload each other on every alternation. `device` is left
+# at `auto`, which resolves to CPU int8 here -- ctranslate2 in the environment holding
+# faster-whisper reports zero CUDA devices.
+stt:
+  provider: local
+  language: pl
+  local:
+    model: small
+
+# Piper, named rather than inherited. Hermes' default provider is `edge` -- Microsoft's CLOUD
+# voice -- and a profile with no `tts:` block of its own silently gets it. Latent rather than
+# live today (auto_tts is off here and `tts` is not in the toolsets), but it is the same class
+# of hole as the egress toolsets: a default that sends audio off this machine, waiting for
+# somebody to switch one thing on. Named here so it cannot.
+#
+# Same voice as every other profile: piper's loaded-voice cache is process-wide and keyed by
+# voice file, so one voice across five profiles is one entry rather than five.
+tts:
+  provider: piper
+  piper:
+    voice: pl_PL-bass-high
+    # ONE directory for every profile, and this key is why the desktop said "Piper voice
+    # download failed". Without it the path is <HERMES_HOME>/cache/piper-voices, which is
+    # PER PROFILE -- so a named profile starts with an empty directory, tries to fetch 63 MB
+    # on its first spoken reply, and fails if anything about that fetch goes wrong. Five
+    # profiles would otherwise mean five copies of the same file and five chances to fail.
+    voices_dir: /home/placek/.local/state/trismegistos/home/cache/piper-voices
+
+plugins:
+  enabled: []
+  disabled: []
+
+# The same sandbox and the same exceptions as decision 0005: this profile does code work
+# in the projects tree, signs commits with the operator's card, and pushes.
+terminal:
+  backend: docker
+  temp_dir: ''
+  docker_image: trismegistos-sandbox:local
+  docker_volumes:
+    - /srv/data/projects:/srv/data/projects
+    # The journal, masked out -- and this is the mount that matters most. This profile is
+    # Claude: it mounts the projects tree READ-WRITE, so without the mask a day's file
+    # would be readable, quotable and editable by a model off this machine.
+    - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
+    - /home/placek/Downloads:/home/pn/Downloads:ro
+    - /home/placek/Documents:/home/pn/Documents:ro
+    - /home/placek/.config/git/config:/home/pn/.config/git/config:ro
+    - /home/placek/.gnupg/pubring.kbx:/home/pn/.gnupg/pubring.kbx:ro
+    - /home/placek/.gnupg/trustdb.gpg:/home/pn/.gnupg/trustdb.gpg:ro
+    - /run/user/1000/gnupg/S.gpg-agent:/home/pn/.gnupg/S.gpg-agent
+    - /run/user/1000/gnupg/S.gpg-agent.ssh:/home/pn/.gnupg/S.gpg-agent.ssh
+    - /home/placek/.ssh/known_hosts:/home/pn/.ssh/known_hosts:ro
+  docker_env:
+    HOME: /home/pn
+    GNUPGHOME: /home/pn/.gnupg
+    SSH_AUTH_SOCK: /home/pn/.gnupg/S.gpg-agent.ssh
+    TZ: Europe/Warsaw
+  docker_extra_args:
+    - --network=host
+  docker_run_as_host_user: true
+  docker_mount_cwd_to_workspace: false
+  docker_persist_across_processes: true
+  docker_network: true
+
+timezone: Europe/Warsaw
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

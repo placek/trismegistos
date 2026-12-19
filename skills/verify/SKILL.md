@@ -1,6 +1,9 @@
 ---
 name: verify
 description: Evidence before claims. Use before saying anything is done, fixed, passing, or ready, and before committing, merging, or opening a PR.
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
 # Verify
@@ -11,12 +14,21 @@ No completion claim without fresh evidence from this session. "Should pass", "lo
 
 Before claiming any status:
 
-1. **Identify** the command that proves the claim (the project's `check` target, or a single test suite, typecheck, lint, build, a reproduction of the original bug).
+1. **Identify** the command that proves the claim (the project's `check` target — `setup` owns it — or a single test suite, typecheck, lint, build, a reproduction of the original bug).
 2. **Run** it, in full, now. Not a subset, not an earlier run.
 3. **Read** the whole output: exit code, failure count, warnings that matter.
 4. **Compare** with the claim. If it does not match, state the real status with the evidence. If it does, state the claim *with* the evidence.
 
 Only then make the claim.
+
+5. **Record it**, when the task had a ticket and an acceptance command:
+   `record_outcome(ticket, receiver=<inline|child|claude>, verdict, acceptance, effort,
+   turn)`. The verdict you just read is the only evidence the effort and escalation
+   thresholds will ever get, and it exists for one turn — the gate is where it lives, so
+   recording belongs here rather than in a habit kept separately. Inline work counts:
+   recording only what was delegated labels the hardest tail and calibrates nothing. A
+   turn with no acceptance command records nothing; a made-up row is worse than a gap,
+   because a gap is countable.
 
 | Claim | Needs | Not enough |
 |---|---|---|
@@ -30,11 +42,12 @@ Only then make the claim.
 
 ## Rules
 
-- Run the project's **full** checks at least once before the final claim, even if every step along the way was green: typecheck, lint, test suite, build, whichever exist.
+- Run the project's **full** checks (its `check` target, per `setup`) at least once before the final claim, even if every step along the way was green: typecheck, lint, test suite, build, whichever exist.
 - A test you never saw fail proves nothing about the fix. For a bug or a review finding, write the test, watch it fail, then make it pass.
 - Long output goes to a file; read its tail and grep for failures. Never truncate and assume.
 - Wording does not matter: "done", "fixed", "ready", "works now", a satisfied tone, all need the same evidence.
 - If you cannot run the proof (no test command, no environment), say so plainly and say what was and was not verified. Do not round up.
+- When a suite carries environment failures, prove they are not yours: run the same suite on the unmodified base commit (`git worktree add <tmp> <base>`, same command, same environment) and require the failure set to be identical before attributing anything to your change.
 
 ## Credits
 

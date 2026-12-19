@@ -1,0 +1,470 @@
+#!@HERMES_PY@
+"""Drive the running Hermes Desktop from a script: dictation, approvals, chat switching.
+
+A template, not a script: `make install` substitutes @HERMES_PY@, @WRAPPER@, @DESKTOP_APP@,
+@ELECTRON_LIBS@ and @ELECTRON_SCHEMAS@ and writes the result to $(BIN_DIR)/hermesctl.
+
+There is no single API for the app window. Hermes Desktop is a *client* of the gateway,
+exactly like the TUI, so this tool speaks three separate surfaces and each one owns part of
+the job (all three measured on this box -- docs/findings/hermes-desktop-control-surfaces.md):
+
+1. Gateway JSON-RPC over WebSocket -- the real API. `trismegistos gateway attach` mints a
+   single-use ticket (30 s), and from there a script is a peer client of the same session
+   authority the window talks to. Approvals, the chat inventory and sending turns live here.
+2. `hermes://` deep links delivered as the argv of a SECOND app launch. The primary holds a
+   single-instance lock, extracts the URL and routes it; the second process exits at once.
+   `hermes://open/<session_id>` is how the open window is moved to another chat -- the route
+   IS which chat is on screen (apps/desktop/src/app/routes.ts).
+3. Synthetic key events (`hyprctl dispatch sendshortcut`). Everything that exists only in the
+   renderer -- scrolling, and dictation, whose microphone is the renderer's own
+   (use-mic-recorder.ts), not the backend's `voice.record` -- has no API at all. Measured to
+   land on the window WITHOUT focusing it, so a keybind can dictate while you work elsewhere.
+
+The packaged app never opens a CDP port (electron/dev-cdp.ts: "Packaged wins over
+everything"), so key events are the only renderer-side lever short of writing a desktop
+plugin.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import itertools
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+WRAPPER = "@WRAPPER@"
+DESKTOP_APP = "@DESKTOP_APP@"
+ELECTRON_LIBS = "@ELECTRON_LIBS@"
+ELECTRON_SCHEMAS = "@ELECTRON_SCHEMAS@"
+
+# electron-builder bakes this app id into the bundle, so it is what the compositor sees
+# whichever launcher started the app (menu/trismegistos.desktop.in says the same).
+WINDOW_CLASS_NAME = "com.nousresearch.hermes"
+WINDOW_MATCH = r"class:^(com\.nousresearch\.hermes)$"
+
+# `composer.focus` as a held key (src/lib/keybinds/actions.ts:528). The focus key the composer
+# verbs lead with, and deliberately this one: the soft focus keys (`/` and Enter) either type a
+# character into the draft or, when the composer already had focus, submit it.
+COMPOSER_FOCUS = ("CTRL", "l")
+
+# gateway/session_pending_controls.py builds the choice list per prompt; "deny" and "once"
+# are always offered, "session" and "always" only when the request allows them.
+CONSENT = ("once", "session", "always")
+
+
+def die(msg: str, code: int = 1):
+    print(f"hermesctl: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+# ── the gateway ─────────────────────────────────────────────────────────────
+
+def attach() -> dict:
+    """URL + single-use ticket for the gateway serving this profile.
+
+    Through the wrapper rather than `hermes` directly: the ticket is minted per HERMES_HOME,
+    and only the wrapper knows which home this profile is (a bare `hermes gateway attach`
+    answers "gateway absent" out of the default home while this profile's gateway is up)."""
+    try:
+        out = subprocess.run([WRAPPER, "gateway", "attach", "--json"],
+                             capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        die(f"gateway attach failed: {exc}")
+    try:
+        info = json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        die(f"gateway attach returned no JSON: {out.strip()[:200]}")
+    if info.get("state") != "ready" or not info.get("ticket"):
+        die(f"gateway not ready ({info.get('message') or info.get('state')}); "
+            f"start it with: {WRAPPER} gateway start")
+    return info
+
+
+def with_gateway(body):
+    """Run `body(call)` with one open socket; `call(method, **params)` awaits one RPC.
+
+    One connection per invocation (a ticket is single-use and expires 30 s after minting),
+    but several dependent calls inside it -- answering an approval needs the snapshot that
+    names the prompt, and both must happen on the SAME connection: the authority refuses
+    `prompt.submit` and publishes prompts per subscription, not per profile.
+
+    Closing the socket is also the detach: the authority drops this connection's
+    subscriptions on teardown, leaving the window's own viewer alone."""
+    info = attach()
+
+    async def runner():
+        import websockets
+
+        ids = itertools.count(1)
+        async with websockets.connect(
+                info["url"],
+                subprotocols=["hermes-gateway-v1", f"hermes-gateway-ticket.{info['ticket']}"]) as ws:
+            async def call(method, _strict=True, **params):
+                rid = next(ids)
+                await ws.send(json.dumps({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}))
+                while True:
+                    # Event frames (`{"method": "event"}`) share the socket with replies, and a
+                    # resumed session streams them: skip anything that is not the answer to THIS id.
+                    frame = json.loads(await asyncio.wait_for(ws.recv(), 60))
+                    if frame.get("id") != rid:
+                        continue
+                    if "error" in frame:
+                        err = frame["error"]
+                        if _strict:
+                            die(f"{method}: {err.get('message')} ({err.get('code')})")
+                        return {"_error": err}
+                    return frame.get("result") or {}
+            return await body(call)
+
+    try:
+        return asyncio.run(runner())
+    except SystemExit:
+        raise
+    except Exception as exc:  # the socket, the handshake, or a timeout
+        die(f"gateway call failed: {type(exc).__name__}: {exc}")
+
+
+def rpc_one(method, **params):
+    return with_gateway(lambda call: call(method, **params))
+
+
+def live_sessions() -> list:
+    """Chats live in the gateway right now. Rows carry `id`, not `session_id` -- the stored
+    `session.list` spells it the other way, which is a trap worth naming once."""
+    return (rpc_one("session.active_list") or {}).get("sessions") or []
+
+
+# ── the window ──────────────────────────────────────────────────────────────
+
+def window_present() -> bool:
+    if not shutil.which("hyprctl"):
+        return False
+    try:
+        clients = json.loads(subprocess.run(["hyprctl", "clients", "-j"],
+                                            capture_output=True, text=True, check=True).stdout)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
+    return any(c.get("class") == WINDOW_CLASS_NAME for c in clients)
+
+
+def send_keys(mods: str, key: str, repeat: int = 1):
+    """One synthetic shortcut to the Hermes window. `mods` is space-separated ("CTRL SHIFT")
+    or empty. Does NOT focus or raise the window."""
+    send_sequence([(mods, key)] * repeat, pause=0.0)
+
+
+def send_sequence(steps, pause: float = 0.12):
+    """Several shortcuts in order, with a beat between them.
+
+    The beat is not decoration: the composer verbs lead with a focus key, and
+    `requestComposerFocus` lands the caret on a later frame (it defers through
+    requestAnimationFrame), so a key sent in the same tick would be delivered to whatever
+    had focus before."""
+    if not shutil.which("hyprctl"):
+        die("hyprctl not on PATH: key events need Hyprland (ydotool would want ydotoold + uinput)")
+    if not window_present():
+        die("no Hermes Desktop window is open (start it with: trismegistos desktop)")
+    for i, (mods, key) in enumerate(steps):
+        if i and pause:
+            time.sleep(pause)
+        res = subprocess.run(["hyprctl", "dispatch", "sendshortcut", f"{mods},{key},{WINDOW_MATCH}"],
+                             capture_output=True, text=True)
+        answer = (res.stdout or res.stderr).strip()
+        # hyprctl exits 0 even when it refuses ("key not found", "window not found"), so the
+        # body is the verdict.
+        if answer != "ok":
+            die(f"sendshortcut refused: {answer or 'no answer'}")
+
+
+def deep_link(url: str):
+    """Hand `url` to the running app as the argv of a second launch.
+
+    The primary's single-instance handler extracts it (electron/main-window-lifecycle.ts);
+    this process prints "another Hermes Desktop instance holds the single-instance lock" and
+    exits. The nix library set is the same bargain bin/trismegistos.in makes for `desktop` --
+    a prebuilt Electron finds none of its GTK/NSS libraries on NixOS without it.
+
+    Not `xdg-open`: nothing owns x-scheme-handler/hermes on this box, and the entry Hermes
+    writes for itself names a `hermes` binary that cannot start here."""
+    if not os.path.exists(DESKTOP_APP):
+        die(f"packaged app not found at {DESKTOP_APP} (build it with: make desktop-build)")
+    if not window_present():
+        die("no Hermes Desktop window is open: a deep link needs a running app to route into")
+    env = dict(os.environ)
+    if ELECTRON_LIBS:
+        env["LD_LIBRARY_PATH"] = (f"{ELECTRON_LIBS}:{env['LD_LIBRARY_PATH']}"
+                                  if env.get("LD_LIBRARY_PATH") else ELECTRON_LIBS)
+    if ELECTRON_SCHEMAS:
+        env["GSETTINGS_SCHEMA_DIR"] = ELECTRON_SCHEMAS
+    res = subprocess.run([DESKTOP_APP, url], env=env, capture_output=True, text=True, timeout=120)
+    if "single-instance lock" not in (res.stdout + res.stderr):
+        die("the second launch did not hand off to a running app; the link may not have arrived")
+
+
+# ── approvals ───────────────────────────────────────────────────────────────
+#
+# Two wires meet here, and only one of them answers. `approval.pending` reads the blocking
+# approval queue and is cheap and read-only, so it is the scan. The ANSWER goes to the
+# session authority, whose `approval.respond` takes exactly
+# {session_id, execution_generation, prompt_id, choice} and refuses anything else as
+# invalid_params (gateway/session_controls.py::respond) -- a `request_id`-only answer is the
+# pre-0.23 Desktop wire, translated only for sockets that already spoke it. The generation
+# and the prompt id come from `session.resume`, whose reply carries `prompts`, so answering
+# is always resume-then-respond on one socket.
+
+def _approval_prompts(snapshot: dict) -> list:
+    return [p for p in (snapshot.get("prompts") or []) if p.get("kind") == "approval"]
+
+
+async def _scan_pending(call, only: str | None):
+    """[(session_id, [{request_id, command, ...}, ...])] for the live chats with approvals
+    waiting -- `only` to look at one chat."""
+    if only:
+        ids = [only]
+    else:
+        rows = (await call("session.active_list")).get("sessions") or []
+        ids = [row["id"] for row in rows]
+    found = []
+    for sid in ids:
+        # strict=False: a chat the sidecar cannot resolve answers 4001 rather than "none",
+        # and one unresolvable chat must not sink the scan.
+        answer = await call("approval.pending", _strict=False, session_id=sid)
+        if approvals := (answer.get("approvals") or []):
+            found.append((sid, approvals))
+    return found
+
+
+def cmd_pending(args):
+    found = with_gateway(lambda call: _scan_pending(call, args.session))
+    if args.json:
+        print(json.dumps(dict(found), indent=2))
+        return
+    if not found:
+        print("nothing is waiting for approval")
+    for sid, items in found:
+        for item in items:
+            what = item.get("command") or item.get("description") or item.get("tool") or "?"
+            print(f"{sid}  {item.get('request_id','?')}  {str(what)[:90]}")
+
+
+def _respond(args, choice: str):
+    """Answer one pending approval, or every one in a chat with --all.
+
+    Ambiguity is refused rather than guessed: a keybind that answers the wrong chat's prompt
+    is worse than one that does nothing."""
+    async def body(call):
+        found = await _scan_pending(call, args.session)
+        if not found:
+            die("nothing is waiting for approval", code=3)
+        if len(found) > 1:
+            die("approvals pending in more than one chat; name one with --session "
+                f"({', '.join(sid for sid, _ in found)})", code=4)
+        sid, waiting = found[0]
+        if args.request and args.request not in {w.get("request_id") for w in waiting}:
+            die(f"{args.request} is not pending in {sid}", code=3)
+
+        # The snapshot is what makes this connection a subscriber AND what names the prompts.
+        snapshot = await call("session.resume", session_id=sid, omit_messages=True)
+        target = snapshot.get("session_id") or sid
+        prompts = _approval_prompts(snapshot)
+        if args.request:
+            prompts = [p for p in prompts if p.get("prompt_id") == args.request]
+        elif not args.all:
+            prompts = prompts[:1]  # the queue is FIFO: the oldest is the one on screen
+        if not prompts:
+            die("the authority holds no approval prompt for that chat (it settled meanwhile)", code=3)
+
+        answered = []
+        for prompt in prompts:
+            if choice not in (prompt.get("choices") or ["once", "deny"]):
+                die(f"this prompt does not offer '{choice}' (offers: {', '.join(prompt.get('choices') or [])})", code=2)
+            await call("approval.respond", session_id=target,
+                       execution_generation=prompt["execution_generation"],
+                       prompt_id=prompt["prompt_id"], choice=choice)
+            answered.append(prompt["prompt_id"])
+        return target, answered
+
+    target, answered = with_gateway(body)
+    print(f"{choice}: {len(answered)} in {target} ({', '.join(answered)})")
+
+
+def cmd_approve(args):
+    _respond(args, args.choice)
+
+
+def cmd_deny(args):
+    _respond(args, "deny")
+
+
+# ── the rest ────────────────────────────────────────────────────────────────
+
+def resolve_session(ref: str | None, rows: list | None = None) -> str:
+    """A session id, or `#N` into the `chats` listing, or None -> the most recent chat."""
+    if ref and ref.startswith("#"):
+        rows = live_sessions() if rows is None else rows
+        try:
+            return rows[int(ref[1:]) - 1]["id"]
+        except (ValueError, IndexError):
+            die(f"no chat {ref} in the listing (hermesctl chats)")
+    if ref:
+        return ref
+    recent = (rpc_one("session.most_recent") or {}).get("session_id")
+    return recent or die("no recent chat to fall back on")
+
+
+def cmd_chats(args):
+    rows = live_sessions()
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print("no live chats (the gateway holds none right now)")
+    for i, row in enumerate(rows, start=1):
+        title = (row.get("title") or "—")[:48]
+        print(f"#{i:<3} {row.get('status','?'):<8} {row.get('message_count',0):>4} msg  {title:<50} {row['id']}")
+
+
+def cmd_open(args):
+    deep_link(f"hermes://open/{resolve_session(args.session)}")
+
+
+def cmd_next(args):
+    send_keys("CTRL", "tab", args.count)
+
+
+def cmd_prev(args):
+    send_keys("CTRL SHIFT", "tab", args.count)
+
+
+def cmd_scroll(args):
+    send_keys("", "Page_Up" if args.direction == "up" else "Page_Down", args.count)
+
+
+def cmd_dictate(args):
+    """`composer.dictate` (Ctrl+Shift+D) -- start/stop, one toggle per press. The renderer's
+    own microphone; the transcript lands in the composer of whichever chat is on screen."""
+    send_keys("CTRL SHIFT", "d")
+
+
+def cmd_send_input(args):
+    """Send what is ALREADY in the composer, whatever that is.
+
+    Enter in a focused composer is `composer.send` (`composer.steer` while a turn runs), and
+    an empty composer sends nothing -- so this is safe to fire without knowing the draft,
+    which is the only way it can be fired: nothing outside the renderer can read it."""
+    send_sequence([COMPOSER_FOCUS, ("", "Return")])
+
+
+def cmd_discard_input(args):
+    """Throw away what is in the composer.
+
+    The composer is a hand-rolled contenteditable (rich-editor.ts), not a text input, so this
+    is Chromium's own editing: select-all scopes to the editing host, Backspace clears it, and
+    the editor's input handler syncs the emptied text into the draft store like any other
+    edit. There is no `composer.clear` action to bind -- Escape is `composer.cancel`, which
+    closes a popover and ABORTS A LIVE TURN, and is never the right key here."""
+    send_sequence([COMPOSER_FOCUS, ("CTRL", "a"), ("", "BackSpace")])
+
+
+def cmd_voice(args):
+    """The BACKEND voice mode (`voice.toggle`), which is NOT the window's dictation: its
+    capture runs in the gateway process and the transcript goes back to the client that asked
+    for it. Here to read `voice status`; dictation into the window is `dictate`."""
+    print(json.dumps(rpc_one("voice.toggle", action=args.action), indent=2))
+
+
+def cmd_send(args):
+    """Submit a turn. The authority only takes input from a subscriber and wants an
+    idempotency key, so this is resume-then-submit on one socket."""
+    sid = resolve_session(args.session)
+
+    async def body(call):
+        snapshot = await call("session.resume", session_id=sid, omit_messages=True)
+        return await call("prompt.submit", session_id=snapshot.get("session_id") or sid,
+                          text=args.text, submission_id=uuid.uuid4().hex)
+
+    print(json.dumps(with_gateway(body), indent=2))
+
+
+def cmd_rpc(args):
+    """Escape hatch onto the rest of the surface. `k=v` pairs are JSON when they parse as
+    JSON, strings otherwise."""
+    params = {}
+    for pair in args.params:
+        if "=" not in pair:
+            die(f"not a k=v pair: {pair}", code=2)
+        key, raw = pair.split("=", 1)
+        try:
+            params[key] = json.loads(raw)
+        except ValueError:
+            params[key] = raw
+    print(json.dumps(rpc_one(args.method, **params), indent=2))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="hermesctl", description="Drive the running Hermes Desktop: dictation, approvals, chats.")
+    sub = parser.add_subparsers(dest="cmd", required=True, metavar="<command>")
+
+    def add(name, fn, help_text):
+        p = sub.add_parser(name, help=help_text)
+        p.set_defaults(fn=fn)
+        return p
+
+    p = add("chats", cmd_chats, "list the chats the gateway holds live")
+    p.add_argument("--json", action="store_true")
+
+    p = add("open", cmd_open, "move the open window to a chat (deep link)")
+    p.add_argument("session", nargs="?", help="session id, or #N from `chats` (default: most recent)")
+
+    p = add("next", cmd_next, "next chat (Ctrl+Tab in the window)")
+    p.add_argument("-n", "--count", type=int, default=1)
+    p = add("prev", cmd_prev, "previous chat (Ctrl+Shift+Tab)")
+    p.add_argument("-n", "--count", type=int, default=1)
+
+    p = add("scroll", cmd_scroll, "scroll the transcript (PageUp/PageDown)")
+    p.add_argument("direction", choices=("up", "down"))
+    p.add_argument("-n", "--count", type=int, default=1)
+
+    add("dictate", cmd_dictate, "start/stop dictation in the window's composer (Ctrl+Shift+D)")
+    add("send-input", cmd_send_input, "send what is already in the composer")
+    add("discard-input", cmd_discard_input, "clear the composer")
+
+    p = add("voice", cmd_voice, "backend voice mode (NOT the window's dictation)")
+    p.add_argument("action", nargs="?", default="status", choices=("status", "on", "off", "tts"))
+
+    p = add("pending", cmd_pending, "approvals waiting for an answer")
+    p.add_argument("--session")
+    p.add_argument("--json", action="store_true")
+
+    p = add("approve", cmd_approve, "approve a pending request")
+    p.add_argument("--session")
+    p.add_argument("--request", help="prompt id (default: the oldest in the one chat that has any)")
+    p.add_argument("--all", action="store_true", help="every approval pending in that chat")
+    p.add_argument("--choice", default="once", choices=CONSENT)
+
+    p = add("deny", cmd_deny, "refuse a pending request")
+    p.add_argument("--session")
+    p.add_argument("--request")
+    p.add_argument("--all", action="store_true")
+
+    p = add("send", cmd_send, "submit a turn into a chat")
+    p.add_argument("text")
+    p.add_argument("--session")
+
+    p = add("rpc", cmd_rpc, "call any gateway method: hermesctl rpc session.list limit=5")
+    p.add_argument("method")
+    p.add_argument("params", nargs="*", metavar="k=v")
+
+    args = parser.parse_args()
+    args.fn(args)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

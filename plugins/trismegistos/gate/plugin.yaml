@@ -1,0 +1,6 @@
+name: trismegistos-gate
+version: 0.1.0
+description: "Puts an orchestrator skill behind the human-approval gate: a pre_tool_call hook reads the category tag the skill declares and escalates a model-issued skill_view to the user, while a slash command the user types never reaches the hook. One yes covers the tree the orchestrator announced. Also sweeps the session's scratch directory at session end. Settings live in gate.yaml beside config.yaml."
+author: placek
+license: MIT
+kind: standalone

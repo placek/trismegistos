@@ -1,0 +1,50 @@
+[Unit]
+Description=trismegistos: reasoning-effort shim, fixed @EFFORT@ (@USERS@)
+Documentation=file://@REPO@/effort/README.md
+# The same effort/server.py as the Laya shim, with EFFORT pinned instead of judged. Two
+# processes rather than one with a per-request rule, and the reason is failure mode:
+# with one shim, a wrong or missing mapping sends these profiles to the DEFAULT policy
+# silently, and the default when nothing names a level is `xhigh` -- the template says so
+# itself ("Supported types are xhigh (default), medium, and low"). With two, a
+# misconfiguration means the profile cannot reach a model at all. Loud beats quiet on the
+# component that sits in front of every turn.
+After=trismegistos-llama.service
+Wants=trismegistos-llama.service
+
+[Service]
+Type=simple
+WorkingDirectory=@REPO@
+# Fixed, never judged: these turns have an answer that does not change with the question,
+# so asking Laya per turn would spend a 421M-parameter classifier call to learn it again.
+#
+# `none` is a real mode and not a synonym for `low`. The template reads two keys out of
+# chat_template_kwargs, and measured against the live model on this host:
+#   reasoning_effort=low   -> 155 chars of reasoning, 52 completion tokens
+#   enable_thinking=false  ->   0 chars,              13 completion tokens
+# A turn whose answer is spoken out loud pays for every thinking token in latency, which is
+# why buddy gets `none` and the extraction profiles get `low`.
+Environment=EFFORT=@EFFORT@
+# Deliberately NOT set: EFFORT_EXPLORE. Off-policy exploration exists to make the
+# effort->outcome function observable for CODE work, and these turns are never in that
+# sample -- an explored turn here would just run the operator's mail at a level nobody
+# chose, for an experiment it does not feed.
+Environment=EFFORT_PORT=@EFFORT_LOW_PORT@
+Environment=LLAMA_URL=http://127.0.0.1:@PORT@
+# No HF_HOME, no LD_LIBRARY_PATH, and the system python rather than the laya venv.
+# effort/server.py imports nothing but the standard library at module scope and builds the
+# judge on first use -- "Deferred so the fixed effort modes never need torch, and so a
+# shim started without the venv still proxies". Verified on this host: bare python3 served
+# a turn and logged `effort=low turn=... (fixed) greedy=low explored=false`. So this unit
+# does not depend on the ~5.6 GB torch venv existing, which also means it keeps working
+# when that venv is blown away.
+# The system python3, resolved at install time and baked in -- the same bargain the laya
+# unit makes for torch and the wrapper makes for Electron, with the same consequence: a
+# nixpkgs update moves the store path, so `make effort` has to re-bake it. `/usr/bin/env
+# python3` was the alternative and is worse here, because a systemd user unit's PATH is not
+# the login shell's and a miss would be a dead shim rather than a loud error.
+ExecStart=@PYTHON3@ @REPO@/effort/server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

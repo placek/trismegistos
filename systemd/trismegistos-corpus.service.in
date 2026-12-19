@@ -1,0 +1,19 @@
+[Unit]
+Description=trismegistos: the recorder's card into the corpus
+Documentation=file://@REPO@/docs/issues/intake/01-the-corpus-and-its-pipeline.md
+
+[Service]
+Type=oneshot
+# ffmpeg, ffprobe and whisper-cli live in the operator's nix profile, and a user unit
+# inherits none of the login PATH.
+Environment=PATH=@NIXBIN@:/run/current-system/sw/bin:/usr/bin:/bin
+Environment=TRISMEGISTOS_CORPUS=@CORPUS@
+Environment=TRISMEGISTOS_RECORDER_UUID=@UUID@
+# Sixteen threads of whisper on the desk the operator is working at. The card is not going
+# anywhere, so this runs behind everything else.
+Nice=10
+IOSchedulingClass=idle
+ExecStart=@PYTHON@ @REPO@/scripts/corpus.py
+# Two hours of recordings is about twelve minutes of CPU; an eight-hour card after a
+# forgotten stop is about forty-five. The ceiling is for a card nobody emptied for a month.
+TimeoutStartSec=14400

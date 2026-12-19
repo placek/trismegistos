@@ -1,6 +1,9 @@
 ---
 name: branching
-description: "Git branch discipline for any change in any repo. Use before making changes in a git checkout: verify the base branch, cut a feature branch, commit frequently with atomic commits, and merge only as a merge commit with a work summary."
+description: "Git discipline for any change: pin the base, cut a feature branch, atomic commits, merge with a summary. Use before touching a checkout."
+metadata:
+  hermes:
+    tags: [rule]
 ---
 
 # Branching
@@ -40,6 +43,10 @@ commit.
 - **Docs are their own commits**, subject `docs: <what changed>` with a body
   that says why, touching docs paths only, placed after the code commit they
   describe on the same branch (what to write is the `docs` skill's business).
+- **A commit-only request commits only.** When the user asks to commit named
+  changes ("just commit X, lowest effort"), stage and commit exactly those files
+  as-is: no check-suite runs, no extra edits to satisfy a check. A known failing
+  check is reported in one line in the summary, not fixed unasked.
 - Commit as part of the work on the feature branch. Push when the user or the
   task asks for it. Amending or rewriting commits is for unpublished commits
   only; published history stays as it is.
@@ -69,7 +76,8 @@ commit.
 ## 4. Scratch branches
 
 Throwaway work (a prototype, a research capture, an experiment) lives on
-`scratch/<slug>`, cut from the base like any feature branch. A scratch branch
+`scratch/<slug>`, cut from the base like any feature branch. This is the branch rule only;
+where a throwaway *file* lives is the `scratch` skill's. A scratch branch
 is never merged: it is deleted when the work is done, or kept as a primary
 source and named in the ticket or doc that cites it. The stop-and-ask check in
 section 1 applies to feature branches only; whatever the scratch work proved is

@@ -25,6 +25,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+# Aliased: `outcomes` is the name of analyze's own row-list parameter, and the
+# receiver sets have to stay readable from inside it.
+from . import outcomes as outcomes_mod
+
 
 def _side(value: Optional[float], threshold: float) -> Optional[str]:
     """Which bucket a probability falls in; None when there is no probability to bucket."""
@@ -58,6 +62,19 @@ def _first_by_key(rows: List[Dict[str, Any]], key: str, field: str) -> Dict[Any,
     return out
 
 
+def _first_row_by_key(rows: List[Dict[str, Any]], key: str,
+                      field: str) -> Dict[Any, Dict[str, Any]]:
+    """`_first_by_key`, keeping the row rather than the probability -- same selection, so
+    the two cannot disagree about which decision a turn joins to."""
+    out: Dict[Any, Dict[str, Any]] = {}
+    for r in rows:
+        k, v = r.get(key), r.get(field)
+        if k is None or not isinstance(v, (int, float)) or k in out:
+            continue
+        out[k] = r
+    return out
+
+
 def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
             escalation: List[Dict[str, Any]], hard_threshold: float,
             beyond_threshold: float) -> Dict[str, Any]:
@@ -65,8 +82,12 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
 
     ``effort`` rows: {turn_key, p}. ``escalation`` rows: {session_id, p_beyond}.
     """
-    effort_by_turn = _first_by_key(effort, "turn_key", "p")
+    # The effort side needs the whole row, not just the probability: `explored` rides on it
+    # and decides which column a turn's outcome belongs to.
+    effort_rows = _first_row_by_key(effort, "turn_key", "p")
+    effort_by_turn = {k: r["p"] for k, r in effort_rows.items()}
     esc_by_session = _first_by_key(escalation, "session_id", "p_beyond")
+    explored_turns = {k for k, r in effort_rows.items() if r.get("explored")}
 
     # Bucket the DECISIONS (how many the report had to work with, per side of the cut).
     def _decision_buckets(probs: Dict[Any, float], threshold: float):
@@ -76,10 +97,23 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
     effort_dec = _decision_buckets(effort_by_turn, hard_threshold)
     esc_dec = _decision_buckets(esc_by_session, beyond_threshold)
 
+    # One ledger, two readings. Every checkable task speaks to HARD_THRESHOLD, which is
+    # about how hard a turn was; only work that was actually handed off speaks to
+    # BEYOND_THRESHOLD, which is about whether it should have been. An inline row in the
+    # escalation buckets would be evidence for a decision nobody faced.
+    #
+    # A row with no `receiver` reads as delegated: every row written before ticket 02 was,
+    # by construction -- `inline` was not a value the recorder accepted -- so defaulting the
+    # other way would delete the escalation side's whole history on upgrade.
+    delegated = [o for o in outcomes
+                 if str(o.get("receiver") or outcomes_mod.DELEGATED_RECEIVERS[0])
+                 in outcomes_mod.DELEGATED_RECEIVERS]
+
     # Bucket the OUTCOMES by the decision they join to. A row with no match is unjoined.
-    def _outcome_buckets(key: str, lookup: Dict[Any, float], threshold: float):
+    def _outcome_buckets(rows: List[Dict[str, Any]], key: str, lookup: Dict[Any, float],
+                         threshold: float):
         above, below, unjoined = [], [], 0
-        for o in outcomes:
+        for o in rows:
             side = _side(lookup.get(o.get(key)), threshold)
             if side is None:
                 unjoined += 1
@@ -89,12 +123,22 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
                 below.append(o)
         return {"above": above, "below": below, "unjoined": unjoined}
 
-    eff_out = _outcome_buckets("turn_key", effort_by_turn, hard_threshold)
-    esc_out = _outcome_buckets("session_id", esc_by_session, beyond_threshold)
+    # On-policy and off-policy are bucketed by the same P(hard) side so the two are
+    # comparable, but counted apart. Averaged together an explored turn would move the
+    # policy's own rate -- the threshold would look worse the more it was measured, which
+    # is the one reading this experiment must not produce.
+    on_policy = [o for o in outcomes if o.get("turn_key") not in explored_turns]
+    off_policy = [o for o in outcomes if o.get("turn_key") in explored_turns]
+    eff_out = _outcome_buckets(on_policy, "turn_key", effort_by_turn, hard_threshold)
+    exp_out = _outcome_buckets(off_policy, "turn_key", effort_by_turn, hard_threshold)
+    esc_out = _outcome_buckets(delegated, "session_id", esc_by_session, beyond_threshold)
 
-    # A decision with no matching ledger row is a miss — the ledger's coverage gap.
-    def _uncovered(lookup: Dict[Any, float], key: str) -> int:
-        matched = {o.get(key) for o in outcomes}
+    # A decision with no matching ledger row is a miss — the ledger's coverage gap. The
+    # escalation side counts only delegated rows here too: an inline row sharing a session
+    # would otherwise mask a handoff nobody ever labelled, and the gap this number exists
+    # to show is exactly that.
+    def _uncovered(rows: List[Dict[str, Any]], lookup: Dict[Any, float], key: str) -> int:
+        matched = {o.get(key) for o in rows}
         return sum(1 for k in lookup if k not in matched)
 
     return {
@@ -106,7 +150,14 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
             "above": {"joined": len(eff_out["above"]), "rate": _rate(eff_out["above"])},
             "below": {"joined": len(eff_out["below"]), "rate": _rate(eff_out["below"])},
             "unjoined_outcomes": eff_out["unjoined"],
-            "uncovered": _uncovered(effort_by_turn, "turn_key"),
+            # Coverage counts every row: an explored turn that recorded an outcome is
+            # covered, whichever effort it ran at.
+            "uncovered": _uncovered(outcomes, effort_by_turn, "turn_key"),
+            "explored": {
+                "rows": len(off_policy),
+                "above": {"joined": len(exp_out["above"]), "rate": _rate(exp_out["above"])},
+                "below": {"joined": len(exp_out["below"]), "rate": _rate(exp_out["below"])},
+            },
         },
         "escalation": {
             "decisions": len(esc_by_session),
@@ -115,9 +166,28 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
             "above": {"joined": len(esc_out["above"]), "rate": _rate(esc_out["above"])},
             "below": {"joined": len(esc_out["below"]), "rate": _rate(esc_out["below"])},
             "unjoined_outcomes": esc_out["unjoined"],
-            "uncovered": _uncovered(esc_by_session, "session_id"),
+            "uncovered": _uncovered(delegated, esc_by_session, "session_id"),
         },
     }
+
+
+def _explored_lines(explored: Dict[str, Any], threshold: float) -> List[str]:
+    """The off-policy column, rendered only when there is one.
+
+    With exploration off this is zero rows, and printing `n/a` against a cut nobody
+    deviated from would read as a measurement that came back empty rather than as an
+    experiment that was never run. The counts above and below are the point of the block:
+    a difference is only worth reading with enough turns in a band to carry it.
+    """
+    if not explored.get("rows"):
+        return []
+    return [
+        f"  off-policy (explored, {explored['rows']} row(s)) -- the other effort, same turns:",
+        f"    above  P(hard) >= {threshold:g}: {explored['above']['joined']} row(s), "
+        f"pass rate {_fmt_rate(explored['above']['rate'])}",
+        f"    below  P(hard) <  {threshold:g}: {explored['below']['joined']} row(s), "
+        f"pass rate {_fmt_rate(explored['below']['rate'])}",
+    ]
 
 
 def _fmt_rate(rate: Optional[float]) -> str:
@@ -151,6 +221,7 @@ def build_report(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
         f"{_fmt_bucket(eff['below'], eff['decisions_below'])}",
         f"  unjoined outcome rows: {eff['unjoined_outcomes']}",
         f"  effort decisions with no recorded outcome: {eff['uncovered']}",
+        *_explored_lines(eff["explored"], hard_threshold),
         "",
         f"Escalation threshold (BEYOND_THRESHOLD = {beyond_threshold:g}):",
         f"  above  p_beyond >= {beyond_threshold:g}: "

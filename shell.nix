@@ -42,6 +42,17 @@ pkgs.mkShell {
     # unit baked this shell's value while the Makefile documented another -- and
     # Laya's checkpoints ended up downloaded into both caches. The Makefile owns it.
 
+    # Hermes' own Python reaches the network: `hermes pm repair` fetches a standalone
+    # interpreter and `hermes plugins install` clones and resolves wheels. OpenSSL in a
+    # uv-managed CPython looks for its CA bundle in the nix store, and this host sets
+    # neither SSL_CERT_FILE nor NIX_SSL_CERT_FILE -- not even in a login shell. Without
+    # this `make install` printed "python: install failed: CERTIFICATE_VERIFY_FAILED",
+    # left every plugin dependency uninstalled, and still exited 0.
+    #
+    # The host bundle rather than nixpkgs' cacert, for the reason the header gives for
+    # the driver and docker: it has to match what this machine trusts.
+    export SSL_CERT_FILE=''${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+
     # PyPI wheels are manylinux binaries that dlopen a libstdc++ the loader cannot
     # find on NixOS: torch in effort/.venv dies with
     # "libstdc++.so.6: cannot open shared object file" without this.

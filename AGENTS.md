@@ -1,8 +1,9 @@
 # AGENTS.md
 
 The trismegistos stack: llama.cpp router, pinned Hermes, the `trismegistos` profile, the
-reasoning-effort shim, and two local plugins (`graft`, `escalate`). See
-[README.md](./README.md) for how the parts fit.
+reasoning-effort shim, and four local plugins (`graft`, `escalate`, `gate`, `announce`) --
+plus the private ones the named profiles carry, among them the robot `stackchan` registers
+as the `buddy` platform. See [README.md](./README.md) for how the parts fit.
 
 ## This checkout is live
 
@@ -53,13 +54,19 @@ Couplings a change must keep in step:
 ## Writing a skill
 
 `skills/<name>/SKILL.md`, YAML frontmatter with `name` (matching the directory)
-and `description`; reference files sit beside it. Add a line to the README's
-skill index. Load `writing-for-agents` before writing one — it covers the
-description wording that decides whether the skill ever fires, and
-`SKILL-MECHANICS.md` beside it covers frontmatter.
+and `description`; reference files sit beside it. Decide first which of the three
+shapes it is — rule skill, procedure, orchestrator — and which concern it owns:
+[`skills/README.md`](./skills/README.md) holds the categories and the ownership
+table, and the new skill goes in both tables, plus the README's skill index.
+Load `authoring` before writing one — it covers the description wording
+that decides whether the skill ever fires, and `SKILL-MECHANICS.md` beside it
+covers frontmatter.
 
 Two names to avoid: anything Hermes already owns as a built-in command (that is
-why `handoff` became `to-agent`), and a name already in `skills/`.
+why `handoff` became `handover`, and why `review`, `status` and `plan` became
+`audit`, `recap` and `schedule`), and a name already in `skills/`. Aliases count
+and a retired name stays reserved, so check rather than guess:
+[docs/findings/a-skill-name-hermes-already-owns.md](./docs/findings/a-skill-name-hermes-already-owns.md).
 
 That is the hand-authored path. The agent's own skills (`skill_manage`, and the
 background review that writes as `actor: curator` in the ledger) land in
@@ -83,6 +90,6 @@ disagrees with its directory, or invalid frontmatter YAML.
 
 ## Conventions
 
-Issues are markdown in `.issues/`, committed with the code (layout and states: the
+Issues are markdown in `docs/issues/`, committed with the code (layout and states: the
 `issues` skill); finishing one changes its `Status:` line rather than deleting the file. Commits use an imperative
 subject and a body explaining why, not what.
