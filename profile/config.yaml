@@ -395,6 +395,19 @@ auxiliary:
       provider:
         sort: throughput
 
+  # Vision: the local 27B has no mmproj, so an image the agent is handed (a
+  # screenshot, a diagram, an error dialog) goes here. Haiku 5.5 is cheap
+  # ($0.10/$0.50 per M tokens) and strong at OCR, which is the workload. Direct to
+  # Anthropic rather than via OpenRouter, billed from API credit: needs
+  # ANTHROPIC_API_KEY in the profile .env (a Claude subscription does not include
+  # API credit), the same key delegation.provider uses. escalate strips
+  # every ANTHROPIC_* variable from its own runs, so that key never reaches
+  # Claude Code. No fallback_chain, same reasoning as the two tasks above.
+  vision:
+    provider: anthropic
+    model: claude-haiku-5-5
+    timeout: 60
+
 skills:
   # This profile's skills/ dir is a symlink to this repo's skills/, so the
   # repo IS the local skill tier: every skill is a /slash command, and the

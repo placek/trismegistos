@@ -563,7 +563,8 @@ def check_claude() -> None:
     # make check sources the profile .env, so it sees exactly what the agent sees. Any of
     # these outranks the subscription credential; escalate strips them, but anything else
     # running claude by hand would be on metered billing.
-    leaked = [v for v in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+    # ANTHROPIC_API_KEY is deliberate: auxiliary.vision (config.yaml) calls Anthropic with it.
+    leaked = [v for v in ("ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
                           "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK")
               if os.environ.get(v)]
     if leaked:
