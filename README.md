@@ -57,6 +57,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `report` | turn this session into a report for a named reader |
 | `research` | investigate a question against primary sources |
 | `audit` | review a finished diff on three axes |
+| `repo` | choose the repository a session works in: `/repo acme api` moves its working directory there |
 | `scratch` | where temporary scripts, extracts and harnesses live |
 | `security` | standing security rules: secrets, personal data, leaks, spec risks |
 | `setup` | how a project runs: Nix file, `.envrc`, `.env`, Makefile |

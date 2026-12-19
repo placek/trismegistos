@@ -73,6 +73,7 @@ its work to another procedure, but it starts and finishes inside one run.
 |---|---|
 | `delegate` | Hands work bigger than a surgical edit to `heavy` or `claudius` as a kanban card, waits for it with `kanban_await`, verifies what comes back, and proposes the judged door when a check fails |
 | `diagnose` | The diagnosis loop: build a tight red loop first, reproduce, minimise, rank falsifiable hypotheses, instrument, fix behind a regression test |
+| `repo` | Chooses the repository a session works in: `repo_select` scans `/srv/data/projects/<org>/<repo>`, moves the session's working directory there, and the turn ends so the move lands |
 | `refactor` | Changes shape without changing behaviour: one named technique per step, tests green before and after, red means revert |
 | `threats` | Threat-models one diff along four axes: injection, secrets, trust boundaries, dependencies |
 | `conflicts` | Resolves an in-progress merge or rebase hunk by hunk from the primary sources, then runs the project's checks |
