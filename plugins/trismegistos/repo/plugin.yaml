@@ -1,0 +1,8 @@
+name: trismegistos-repo
+version: 0.1.0
+description: "Picks the repository a session works in: scans /srv/data/projects/<org>/<repo>, and on one match registers it as a Desktop Project and moves this chat's working directory there, so the terminal, git status and diff all run in the repo. Settings live in repo.yaml beside config.yaml."
+author: placek
+license: MIT
+kind: standalone
+provides_tools:
+  - repo_select

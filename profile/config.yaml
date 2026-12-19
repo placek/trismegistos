@@ -589,6 +589,9 @@ plugins:
   #   `buddy` platform, so it works from here, the TUI and the desktop app alike; whether the
   #   robot may say it now is decided on its side. Inert with no robot: the POST fails and the
   #   trigger is told so. Settings in announce.yaml beside this file.
+  # trismegistos/repo — local: repo_select, the typed /repo. Scans /srv/data/projects/<org>/<repo>
+  #   and moves THIS session's working directory (and its Desktop Project) into one repo.
+  #   Settings in repo.yaml beside this file. The cwd is otherwise fixed at launch.
   # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
   #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
   #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
@@ -621,6 +624,7 @@ plugins:
     - trismegistos/escalate
     - trismegistos/gate
     - trismegistos/graft
+    - trismegistos/repo
     - web/ddgs
     - web/defuddle
     - web/firecrawl
@@ -830,6 +834,13 @@ voice:
   auto_tts: true
   voice_chat_mode: chained
 desktop:
+  # The sidebar lists every git repo under these roots, so a repo you have never opened is
+  # still one click from a chat whose cwd is that repo (default: empty, so only repos with a
+  # session show). The walk stops at .git and skips dot folders, which keeps .scratch out.
+  # Stay under /srv/data/projects: it is the only tree the sandbox mounts, and a cwd outside
+  # it is /root there. /repo (plugins/trismegistos/repo) is the typed way to the same place.
+  repo_scan_roots:
+    - /srv/data/projects
   repo_scan_exclude_paths:
     - /home/placek/.gnupg
 # Telegram bots have NO presence dot -- that is a user-account feature and the Bot API
