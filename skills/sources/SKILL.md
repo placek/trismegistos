@@ -35,7 +35,8 @@ it is reached, and how it is cited.
 - **Primary source first, in order:** for behaviour, the official documentation, then the
   source code, the spec, the project's own repository; for data, the system of record
   rather than an export of it. A blog post, a search snippet, an AI summary, and a
-  spreadsheet someone mailed are leads that point at the primary source.
+  spreadsheet someone mailed are leads that point at the primary source (weights:
+  "How much a source weighs").
 - **Open the source before citing it.** A snippet is a pointer. A quote, a number, and an
   API shape go into the work only after the thing behind them was fetched and read.
 - **Version-pin against the project.** When the fact concerns a library the project uses,
@@ -45,6 +46,20 @@ it is reached, and how it is cited.
   that its aggregation matches the question before answering from it.
 - **Name the confidence.** One source, a secondary source, or a possibly-stale source is
   stated with that caveat in the same sentence. Unverified is not rounded up to verified.
+
+## How much a source weighs
+
+Tiers, high to low: **(1)** specifications and standards (RFCs), the official documentation,
+manual and reference of the pinned version, the project's source and release notes, a system
+of record, and for security the advisory databases; **(2)** maintainers' own statements,
+vendor docs for the vendor's product, papers, established references; **(3)** community and
+personal pages: Stack Overflow and its kin, blogs, tutorials, gists; **(4)** suspect:
+forums, Reddit, SEO and content-farm pages, undated or anonymous pages, AI summaries and
+snippets. Only tier 1 (or a maintainer's word) carries a claim alone; a security claim, a
+version-specific behaviour or an API shape needs it. Tier 3 is a lead: use it to find the
+keyword, then cite the documentation it points at. Stack Overflow is a good map and a bad
+ground: stale, unversioned, weak on security, and CC BY-SA licensed. The full table and the
+reasoning: [`QUALITY.md`](QUALITY.md).
 
 ## Reaching each source
 

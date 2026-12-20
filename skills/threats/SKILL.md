@@ -41,7 +41,10 @@ Walk each, in order, against the diff since the fixed point:
    function now exposed, a path taken from a user, a flag that skips a check?
 4. **Dependencies.** Every new dependency: why it is needed, what it touches,
    is it maintained? A dependency is a supply-chain decision and gets the same
-   scrutiny as the code it ships.
+   scrutiny as the code it ships. The procedure (lockfile delta, scanners, the
+   advisory sources to cross-check, reachability, new-package checks) is
+   [`../audit/DEPENDENCIES.md`](../audit/DEPENDENCIES.md); `audit` runs all of it, and a
+   lighter pass here still names each new dependency and what it touches.
 
 ## Rules
 

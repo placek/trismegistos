@@ -1,6 +1,6 @@
 ---
 name: audit
-description: 'Review the diff since a fixed point on three axes: standards, spec, security. Use for a branch, a PR, work in progress, or "review since X".'
+description: 'Review the diff since a fixed point on three axes: standards, spec, security (code and dependencies). Use for a branch, a PR, or "review since X".'
 metadata:
   hermes:
     tags: [orchestrator]
@@ -10,12 +10,11 @@ Three-axis review of the diff between `HEAD` and a fixed point the user supplies
 
 - **Standards**: does the code conform to this repo's documented coding standards?
 - **Spec**: does the code faithfully implement the originating issue / spec?
-- **Security**: does the diff add an attack surface? Run by loading `threats` (`skill_view`) over the same diff, after the two sub-agents return.
+- **Security**: does the diff add an attack surface, and are the dependencies it ships safe? Run by loading `threats` (`skill_view`) over the same diff, plus the dependency audit in [`DEPENDENCIES.md`](DEPENDENCIES.md), after the other two passes return.
 
-Both axes run as **separate passes in sequence**, each written from its own brief and
-none reading the other's findings, which is what matters for the separation. Where the diff
-is too big for this context, each pass is a card through `delegate` instead. Then this skill
-aggregates the findings. Where the steps below say "sub-agent", read "pass".
+The axes run as **separate passes in sequence**, each from its own brief, none reading
+another's findings. A diff too big for this context sends each pass as a card through
+`delegate`. Where the steps below say "sub-agent", read "pass".
 
 ## When the head branch is not fetchable
 
@@ -30,7 +29,7 @@ Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside a pass.
 
 ### 2. Identify the spec source
 
@@ -70,7 +69,17 @@ prompt, which has no other access to it.
 
 If the spec is missing, skip the Spec sub-agent and note this in the final report.
 
-### 5. Aggregate
+### 5. Run the security pass
+
+Load `threats` (`skill_view`) and walk its four axes over the same diff. The fourth,
+dependencies, is the full audit in [`DEPENDENCIES.md`](DEPENDENCIES.md): scanners over every
+lockfile and pin, each finding and each new dependency cross-checked against reputable
+advisory sources (OSV, GitHub Advisory Database, NVD, CISA KEV, EPSS) read through
+`web_research` under `sources`. Report what **this diff introduces** apart from what was
+**already there**. A scanner or lookup that could not run is reported as not run, never as
+clean. This pass reads neither of the other reports.
+
+### 6. Aggregate
 
 Present the three reports under `## Standards`, `## Spec` and `## Security` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_).
 
