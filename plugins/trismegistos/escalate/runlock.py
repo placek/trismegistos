@@ -61,7 +61,7 @@ def _read() -> Optional[Holder]:
 
 
 def holder() -> Optional[Holder]:
-    """The live holder, or None. A read, never a take: `escalation_status` and `make check`
+    """The live holder, or None. A read, never a take: `claude_status` and `make check`
     both need to say what is running without becoming the thing that runs."""
     h = _read()
     return h if h is not None and h.alive else None

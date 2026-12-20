@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from escalate import outcomes, report, tool
+from escalate import ledger, outcomes, report
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,7 +51,7 @@ def rec(esc, **over):
 # -- the writer: one row per delegated attempt, written when the verdict is known -----
 
 def test_record_writes_one_distinguishable_row(world):
-    res = rec(tool.Escalator())
+    res = rec(ledger.Ledger())
     assert res["status"] == "recorded"
     rows = ledger_rows(world)
     assert len(rows) == 1
@@ -75,15 +75,25 @@ def test_record_accepts_an_inline_task(world):
     is for calibrating HARD_THRESHOLD, since the routine turns that make up the bulk were
     never labelled.
     """
-    res = rec(tool.Escalator(), receiver="inline")
+    res = rec(ledger.Ledger(), receiver="inline")
     assert res["status"] == "recorded"
     [row] = ledger_rows(world)
     assert row["receiver"] == "inline"
     assert row["turn_key"] == outcomes.turn_key("Fix the failing test")
 
 
+def test_record_accepts_a_heavy_card_as_a_delegated_attempt(world):
+    """The heavy profile is the second receiver of a card (claudius first, heavy when claudius
+    fails). Before it was a value, a heavy outcome could not be recorded at all."""
+    res = rec(ledger.Ledger(), receiver="heavy")
+    assert res["status"] == "recorded"
+    [row] = ledger_rows(world)
+    assert row["receiver"] == "heavy"
+    assert "heavy" in outcomes.DELEGATED_RECEIVERS
+
+
 def test_record_is_append_only_and_distinguishable(world):
-    esc = tool.Escalator()
+    esc = ledger.Ledger()
     rec(esc, verdict="pass", receiver="child", turn="First turn")
     rec(esc, verdict="fail", receiver="claude", turn="Second turn")
     rows = ledger_rows(world)
@@ -95,7 +105,7 @@ def test_record_is_append_only_and_distinguishable(world):
 
 
 def test_record_requires_the_fields(world):
-    esc = tool.Escalator()
+    esc = ledger.Ledger()
     assert "error" in rec(esc, receiver="")          # not a receiver
     assert "error" in rec(esc, verdict="maybe")      # not a verdict
     assert "error" in rec(esc, ticket="")
@@ -114,7 +124,7 @@ def test_record_outcome_registers_into_coding():
             self.tools.append(kw)
 
     ctx = Ctx()
-    tool.register(ctx)
+    ledger.register(ctx)
     names = {t["name"]: t for t in ctx.tools}
     assert names["record_outcome"]["toolset"] == "coding"
     assert "turn" in names["record_outcome"]["schema"]["parameters"]["required"]

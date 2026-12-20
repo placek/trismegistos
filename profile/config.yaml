@@ -46,7 +46,7 @@ terminal:
   docker_image: trismegistos-sandbox:local
 
   # Every path the agent may see. Projects stay mounted at the SAME path as the host, so
-  # a workdir the agent names is a workdir a delegate_task child resolves identically.
+  # a workdir the agent names is a workdir a worker on a card resolves identically.
   #
   # The home-relative entries land in /home/pn, NOT /home/placek, and that is not a typo.
   # uid 1000 inside this image is `pn`, and OpenSSH resolves `~` through getpwuid() rather
@@ -185,19 +185,18 @@ agent:
   # Cache-safe: edits take effect on the NEXT session.
   coding_instructions:
     - "Choosing a skill is the method skill, pinned by skills.auto_load: the three shapes, which rule each act loads, what starts itself, and what needs the user's yes through the approval gate. It is in context already -- follow it rather than guessing."
-    - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a delegate child, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
+    - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
     - "Issues live as markdown in docs/issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
     - "Find work with: grep -rl '^Status: ready-for-agent' docs/issues"
     - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
-    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a docs/issues/ ticket to /tickets' standard and give its path to a delegate_task child. The child runs on this same model with a fresh context, one at a time, holding the single slot while you wait. Nothing from this conversation goes with it: the ticket carries everything."
-    - "A child that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the work inline, or propose escalating. Park the failure first (git stash push), because escalate does not look at the tree."
-    - "Escalation is never yours to take. escalate(ticket, workdir, failure) asks Laya about the failure you observed and then asks the USER, through a gate you do not control; it spends nothing on its own. A refusal is an answer: take one of the other two moves and do not ask twice for the same ticket."
-    - "When the USER asks for the work to go to Claude Code, that is claude_task(brief, workdir), not escalate: no failed check is needed, Laya is not asked, and the user still answers the gate. It runs in the BACKGROUND -- the call returns an id while the work goes on, so tell them it started and in which directory, then get on with something else. claude_status(run) reports turns taken and the tool it is in, and collects the outcome; poll it when they next write, not in a loop, and never edit that checkout while it runs. Reaching for it uninvited is the one thing it is not for: the ask has to be theirs."
-    - "Never run claude from the terminal. escalate and claude_task are the only paths: they strip the variables that would put the run on metered billing instead of the subscription, scope the shell they hand over, record a limit lockout, log the decision, and allow one run at a time. A hand-rolled call does none of that and spends the user's quota invisibly."
-    - "After EVERY delegated attempt, from a child or from Claude Code, run the acceptance check yourself. The report is a claim, not evidence; /verify still applies, and a stronger model does not make its 'done' evidence."
-    - "Record every CHECKABLE task's outcome, inline or delegated. After you run an acceptance check -- on your own inline work just as much as on a delegate_task child or a Claude Code run from either door -- call record_outcome(ticket, receiver=<inline|child|claude>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). `inline` means you did the work yourself. The row joins the Laya probability that preceded the turn, so the effort and escalation thresholds stop being guesses; recording delegated attempts alone would label only the hardest tail, which is the one sample that cannot calibrate the effort dial. Checkable means there is an acceptance command: a conversational turn with nothing to run records NO row, and inventing one is noise in the ledger. A checkable task with no outcome row is itself a finding."
+    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a brief (or a docs/issues/ ticket to /tickets' standard) and hand it over as a kanban card -- claudius first (claude_card), heavy when claudius fails or is locked out (kanban_create assignee=heavy). The receiver reads it cold: nothing from this conversation goes with it."
+    - "A card that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the same brief to heavy if it was claudius, or the work inline. Park the failure first (git stash push)."
+    - "When the USER asks for the work to go to Claude Code without a card, that is claude_task(brief, workdir), and the user still answers the gate. It runs in the BACKGROUND -- the call returns an id while the work goes on, so tell them it started and in which directory, then get on with something else. claude_status(run) reports turns taken and the tool it is in, and collects the outcome; poll it when they next write, not in a loop, and never edit that checkout while it runs."
+    - "Never run claude from the terminal. claude_card and claude_task are the only paths: they strip the variables that would put the run on metered billing instead of the subscription, scope the shell they hand over, record a limit lockout, log the decision, and allow one run at a time. A hand-rolled call does none of that and spends the user's quota invisibly."
+    - "After EVERY delegated attempt, from claudius or heavy, run the acceptance check yourself. The report is a claim, not evidence; /verify still applies, and a stronger model does not make its 'done' evidence."
+    - "Record every CHECKABLE task's outcome, inline or delegated. After you run an acceptance check -- on your own inline work just as much as on a card -- call record_outcome(ticket, receiver=<inline|claude|heavy|child>, verdict=<pass|fail>, acceptance=<the command you ran>, effort, turn=<the last user message>). `inline` means you did the work yourself, `claude` is a claudius card or a claude_task run, `heavy` is a heavy card; `child` is legacy (delegate_task is off) and nothing new records it. The row joins the Laya probability that preceded the turn, so the effort threshold stops being a guess; recording delegated attempts alone would label only the hardest tail. Checkable means there is an acceptance command: a conversational turn with nothing to run records NO row, and inventing one is noise in the ledger. A checkable task with no outcome row is itself a finding."
     - "Keep the outer loop yourself. You decide the plan, the tickets, and the gates; a receiver executes a bounded slice. Never hand one /ship, an unscoped 'make it work', or the decision about whether something is done."
     - "Research is available and keyless: web_search finds sources, web_extract reads the page. Use /research for anything non-trivial (it runs in the background and writes a cited file). Never answer a factual or API question from memory when a primary source is one search away, and cite what you actually read rather than the search snippet."
     - "Default to web_research(query): one call that searches AND returns the top pages as clean markdown, main content only. Use plain web_search only when you want a list of links you do not intend to read, and web_extract when you already have the URL."
@@ -458,8 +457,8 @@ skills:
   # the three skill shapes, which rule each act loads, and what needs the user's
   # yes -- a recall miss there costs every other skill. verify is the one rule
   # that must never be missed: no completion claim without evidence. delegate is
-  # the only path to a delegate_task child, and a miss means big work done inline
-  # instead of in a fresh context.
+  # the only path to a card for claudius or heavy, and a miss means big work done
+  # inline instead of in a fresh context.
   # Keep this list tiny — the full skills/ tree is ~107 KB (~27k tokens) against
   # a 128k context, so everything else stays description-only until loaded.
   auto_load:
@@ -592,11 +591,11 @@ plugins:
   # trismegistos/repo — local: repo_select, the typed /repo. Scans /srv/data/projects/<org>/<repo>
   #   and moves THIS session's working directory (and its Desktop Project) into one repo.
   #   Settings in repo.yaml beside this file. The cwd is otherwise fixed at launch.
-  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
-  #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
-  #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
-  #   failed, after Laya advises and you confirm; `claude_task` for work you asked to hand
-  #   over, with no judge, running in the background and polled with `claude_status`.
+  # trismegistos/escalate — local: claude_card, claude_task, claude_status, claude_stop,
+  #   kanban_await, record_outcome. Claude Code on the Max subscription, headless, through
+  #   two doors, both confirmed by the user: `claude_card` puts the brief on the board for
+  #   `claudius`; `claude_task` runs it in the background, polled with `claude_status`.
+  #   `record_outcome` is the ledger.
   #   Settings in escalate.yaml beside this file. Safe to enable before that gate is proven
   #   to reach a human: both doors fail closed, so an unreachable gate means they refuse
   #   rather than run.

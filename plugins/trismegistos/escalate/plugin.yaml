@@ -1,6 +1,6 @@
 name: trismegistos-escalate
 version: 0.1.0
-description: "Claude Code as a worker on this machine, through three doors: `escalate` hands over a docs/issues/ ticket a local attempt already failed, after Laya advises and the user confirms; `claude_task` hands over work the user asked to delegate, with no judge and no failed check, running in the background and polled with `claude_status`; `claude_card` is that same hand-off as a kanban card for the `claude` profile, waited on with `kanban_await`, with the approval carried to the worker as a one-time token because a dispatched session has no human to ask. Both strip ANTHROPIC_* so the run uses the subscription rather than metered billing, confine it to escalate.workdir_roots, allow one run at a time, record a limit lockout, and log every decision. Settings live in escalate.yaml beside config.yaml."
+description: "Claude Code as a worker on this machine, through two doors: `claude_task` hands over work the user asked to delegate, running in the background and polled with `claude_status`; `claude_card` is that same hand-off as a kanban card for the `claudius` profile, waited on with `kanban_await`, with the approval carried to the worker as a one-time token because a dispatched session has no human to ask. `record_outcome` writes the outcome ledger. Both doors strip ANTHROPIC_* so the run uses the subscription rather than metered billing, confine it to escalate.workdir_roots, allow one run at a time, record a limit lockout, and log every decision. Settings live in escalate.yaml beside config.yaml."
 author: placek
 license: MIT
 kind: standalone
@@ -9,8 +9,5 @@ provides_tools:
   - claude_status
   - claude_stop
   - claude_task
-  - escalate
-  - escalation_mode
-  - escalation_status
   - kanban_await
   - record_outcome

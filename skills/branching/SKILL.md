@@ -26,6 +26,11 @@ commit.
 
 ## 2. During the work: commit frequently
 
+- **Commit early and often, one success step at a time.** A commit closes a step that
+  worked: the tests went green, a step of the task is done, a component or method runs.
+  The moment such a step is real, commit it; do not carry it into the next one. A
+  tree of many finished steps and no commits is lost work and an unreviewable diff.
+  Never commit a step that is still red, and never wait for "all done" to commit.
 - One logical change per commit, in dependency order: each commit leaves the
   tree in a state that makes sense on its own (tests pass where they exist, no
   half-applied renames).

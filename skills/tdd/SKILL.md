@@ -24,7 +24,7 @@ A **seam** is the public boundary you test at: the interface where you observe b
 
 **Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
 
-Ask: "What's the public interface, and which seams should we test?" Unattended (inside `ship`, or as a `delegate` child), the spec's Testing Decisions name the seams: take them, and log a ruling for any seam the spec left open.
+Ask: "What's the public interface, and which seams should we test?" Unattended (inside `ship`, or working a delegated card), the spec's Testing Decisions name the seams: take them, and log a ruling for any seam the spec left open.
 
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), load the `design` skill (`skill_view`) for the vocabulary. It is the shared source of the module, interface, depth, seam, adapter, leverage and locality terms, and it is a reference to consult, not a session to run.
 

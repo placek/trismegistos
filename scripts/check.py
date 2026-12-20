@@ -31,8 +31,7 @@ REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
                     "private/corpus": {"corpus_search", "corpus_show"},
                     "trismegistos/graft": {"graft_wire"},
                     "trismegistos/repo": {"repo_select"},
-                    "trismegistos/escalate": {"escalate", "escalation_mode", "escalation_status",
-                                             "record_outcome", "claude_task", "claude_status",
+                    "trismegistos/escalate": {"record_outcome", "claude_task", "claude_status",
                                              "claude_stop", "claude_card", "kanban_await"},
                     "web/defuddle": {"web_research"}}
 # Hooks-only plugins: they register no tools, so the loop above would report them as fine
@@ -1554,8 +1553,8 @@ def _check_journal_mount(profile_id: str, config: dict) -> None:
 # What this repo's own plugins put in front of the DEFAULT profile's agent. Registering
 # them is a different question from the session having them, and only the second one
 # matters -- see check_default_session.
-DEFAULT_PROFILE_TOOLS = ("claude_task", "claude_status", "claude_stop", "escalate",
-                         "escalation_status", "record_outcome", "graft_wire",
+DEFAULT_PROFILE_TOOLS = ("claude_task", "claude_status", "claude_stop",
+                         "record_outcome", "graft_wire",
                          # The card door and the wait that makes a board usable from one turn.
                          "claude_card", "kanban_await",
                          # Paweł's own data, read here and written in the one place it may be:

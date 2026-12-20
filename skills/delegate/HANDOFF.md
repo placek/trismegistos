@@ -47,7 +47,6 @@ half-applied change into an unreadable one.
 | `locked_out` | Claude Code is rate-limited. The reply carries the reset time; tell the user and continue locally |
 | `refused` | the user said no at the gate, or the gate could not reach a human. Nothing launched, no quota spent. Take the work inline or hand it back — do not ask twice |
 | `off` | the plugin is disabled in `escalate.yaml` |
-| mode `local` | the whole rung is off for this session. Say so and name `escalation_mode(mode='auto')`; do not flip it for them |
 
 ## Stopping it
 

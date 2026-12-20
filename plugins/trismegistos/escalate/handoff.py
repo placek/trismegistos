@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Optional
 
 from . import background, lockout, log, runlock, runner, settings
 from . import approval_token
-from .tool import request_approval
+from .approval import request_approval
 
 # How much of the brief the gate prompt shows. Consent to hand work over is consent to
 # *this* work: a prompt that named only the directory would be asking about the blast
@@ -111,33 +111,22 @@ class Handoff:
 
     def __init__(self, approver: Callable = request_approval,
                  launcher: Callable = background.launch,
-                 mode_of: Optional[Callable[[Dict[str, Any]], str]] = None,
                  clock: Callable[[], float] = time.time) -> None:
         self._approve = approver
         self._launch = launcher
-        self._mode_of = mode_of or (lambda kwargs: "auto")
         self.clock = clock
 
     # -- launching --------------------------------------------------------------------
 
     def task(self, args: Dict[str, Any], **kwargs: Any) -> str:
         cfg = settings.load()
-        mode = self._mode_of(kwargs)
-        common = {"door": "claude_task", "mode": mode, "session_id": kwargs.get("session_id")}
+        common = {"door": "claude_task", "session_id": kwargs.get("session_id")}
 
         if not cfg["enabled"]:
             log.append("off", **common)
             return _json({"status": "off",
                           "next": "Claude Code is switched off in escalate.yaml. Do the work "
                                   "locally or hand the task back to the user."})
-        if mode == "local":
-            log.append("disabled_mode", **common)
-            return _json({"status": "refused", "mode": mode,
-                          "next": "This session's escalation mode is 'local', so the whole rung is "
-                                  "off and nothing was asked. Tell the user it is off and that "
-                                  "escalation_mode(mode='auto') turns it back on; do not flip it "
-                                  "for them."})
-
         brief = str(args.get("brief") or "").strip()
         if not brief:
             log.append("bad_input", **common)
@@ -374,17 +363,15 @@ class Handoff:
         return out
 
 
-def register(ctx, handoff: Optional[Handoff] = None,
-             mode_of: Optional[Callable[[Dict[str, Any]], str]] = None) -> Handoff:
+def register(ctx, handoff: Optional[Handoff] = None) -> Handoff:
     """Into the ``coding`` toolset, like everything else here: under
     ``agent.coding_context: focus`` Hermes collapses the tool list to that toolset, so a
     tool registered anywhere else silently vanishes.
 
-    Synchronous handlers, same as ``tool.py`` — but for a different reason. There the 300 s
-    ``_run_async`` cap would abandon a 380 s subprocess; here nothing is waited on at all,
-    so there is nothing an async handler would buy.
+    Synchronous handlers: nothing is waited on here at all, so there is nothing an async
+    handler would buy.
     """
-    handoff = handoff or Handoff(mode_of=mode_of)
+    handoff = handoff or Handoff()
     ctx.register_tool(name="claude_task", toolset="coding", schema=TASK_SCHEMA,
                       handler=handoff.task,
                       description="Hand work to Claude Code on this machine, in the background, "
