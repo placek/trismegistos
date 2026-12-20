@@ -56,8 +56,7 @@ def world(tmp_path, monkeypatch):
     ticket.write_text("# 01: Do the thing\n\nStatus: ready-for-agent\n\n## Acceptance criteria\n\n- [ ] it works\n")
 
     cfg = settings._merge(settings.DEFAULTS, {
-        "bin": str(fake), "workdir_roots": [str(projects)], "timeout_s": 30,
-        "judge_url": "http://127.0.0.1:1/judge",
+        "bin": str(fake), "workdir_roots": [str(projects)],
     })
     monkeypatch.setattr(settings, "load", lambda path=None: cfg)
     return {"cfg": cfg, "repo": repo, "ticket": ticket, "projects": projects,
@@ -359,6 +358,23 @@ class TestTheCardDoor:
         answer = json.loads(cards.create({"brief": "x",
                                           "workdir": str(self.repo)}))
         assert answer["status"] == "refused" and calls == []
+
+    def test_a_heavy_card_is_assigned_to_heavy_after_the_gate(self):
+        calls = []
+        answer = json.loads(self._cards(calls, [{"id": "t8"}]).create_heavy(
+            {"brief": "przepisz parser", "workdir": str(self.repo)}))
+        assert answer["status"] == "queued" and answer["task"] == "t8"
+        [create] = calls
+        assert create[create.index("--assignee") + 1] == "heavy"
+        assert "approval-token" not in create[create.index("--body") + 1]
+
+    def test_a_heavy_card_needs_no_checkout_and_a_refusal_creates_nothing(self):
+        calls = []
+        ok = json.loads(self._cards(calls, [{"id": "t9"}]).create_heavy({"brief": "porównaj dwie opcje"}))
+        assert ok["status"] == "queued" and "--workspace" not in calls[0]
+        calls = []
+        no = json.loads(self._cards(calls, [{"id": "t9"}], approve=False).create_heavy({"brief": "x"}))
+        assert no["status"] == "refused" and calls == []
 
     def test_a_workdir_outside_the_roots_is_refused_before_the_gate(self):
         calls = []

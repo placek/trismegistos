@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 # Docs index
@@ -58,7 +58,10 @@ skill). Individual tickets are not indexed here; the top-level work items:
 | [issues/adopt-docs-layout.md](issues/adopt-docs-layout.md) | adopt the full docs layout |
 | [issues/kanban/](issues/kanban/) | rejoin the ledger to kanban cards |
 | [issues/graft/](issues/graft/) | the graft code-graph plugin (implemented) |
-| [issues/escalation/](issues/escalation/) | the escalation instrument |
+| [issues/escalation/](issues/escalation/) | the escalation instrument (the `escalate` door is removed; wontfix) |
+| [issues/repo/](issues/repo/) | choose the repository a session works in (implemented) |
+| [issues/intake/](issues/intake/) | material in, journal items out (built; live verification owed) |
+| [issues/assistant/](issues/assistant/) | the assistant role: reminders and a morning brief |
 | [issues/handoff/](issues/handoff/) | the hand-off the user asks for, run in the background |
 | [issues/ledger/](issues/ledger/) | the outcome ledger |
 | [issues/announce/](issues/announce/) | three things the robot says without being asked (implemented) |

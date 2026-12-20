@@ -1,6 +1,6 @@
 # Design It Twice
 
-When the user wants to explore alternative interfaces for a chosen deepening candidate, use this parallel sub-agent pattern. Based on "Design It Twice" (Ousterhout): your first idea is unlikely to be the best.
+When the user wants to explore alternative interfaces for a chosen deepening candidate, use this pattern. There is no sub-agent to spawn (`delegate_task` is off). Small work runs inline, one pass after another, each as if it had no memory of the last; big work goes as one card through `delegate`, the brief carrying everything the passes would have. Read "sub-agents" below as separate passes, each given only its own constraint. Based on "Design It Twice" (Ousterhout): your first idea is unlikely to be the best.
 
 Uses the vocabulary in [SKILL.md](SKILL.md): **module**, **interface**, **seam**, **adapter**, **leverage**.
 

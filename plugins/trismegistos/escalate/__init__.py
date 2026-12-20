@@ -4,9 +4,8 @@ Two doors onto one rung. `claude_task` is the one the user opens: work handed ov
 backgrounded, polled with `claude_status`. `claude_card` is the same hand-off shaped as a
 kanban card, executed by the `claudius` profile and waited on with `kanban_await` -- which
 buys a row you can look at, a workspace for the report, and a summary the robot can read out
-loud when nobody is waiting any more. (A third, failure-driven door, `escalate`, asked Laya
-and then the user after a local attempt failed. It was removed: delegation is claudius first,
-heavy second.)
+loud when nobody is waiting any more. (The failure-driven `escalate` door that once asked Laya
+is gone: delegation is claudius first, heavy second.)
 
 Both share the subprocess, the stripped environment, the workdir roots, the run-lock, the
 limit lockout and the decision log. `record_outcome` is the ledger the effort threshold is

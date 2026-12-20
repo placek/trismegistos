@@ -12,10 +12,10 @@ Three-axis review of the diff between `HEAD` and a fixed point the user supplies
 - **Spec**: does the code faithfully implement the originating issue / spec?
 - **Security**: does the diff add an attack surface? Run by loading `threats` (`skill_view`) over the same diff, after the two sub-agents return.
 
-Both axes run as **sub-agents in sequence** — this stack serves a single model
-slot, so the second agent starts only after the first returns; they are
-separate contexts, which is what matters for the separation. Then this skill
-aggregates their findings.
+Both axes run as **separate passes in sequence**, each written from its own brief and
+none reading the other's findings, which is what matters for the separation. Where the diff
+is too big for this context, each pass is a card through `delegate` instead. Then this skill
+aggregates the findings. Where the steps below say "sub-agent", read "pass".
 
 ## When the head branch is not fetchable
 

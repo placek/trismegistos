@@ -20,8 +20,10 @@ not on the host. The decisions behind the layout are in
 
 ## The named exceptions
 
-Three host paths are mounted into the container, each for a specific reason
-(see decision 0005):
+Three host paths were the first named exceptions (decision 0005); the container now carries
+more: the projects tree, the private extract root, read-only Downloads and Documents, the git
+config, the gpg-agent and ssh-agent sockets, and an empty directory over the journal. The
+authoritative list is `docker_volumes` in `profile/config.yaml`. The first three, and why:
 
 | mount | what it buys |
 |---|---|
@@ -32,8 +34,9 @@ Three host paths are mounted into the container, each for a specific reason
 ## Traps
 
 - **`/tmp` is `noexec`.** A venv or script created there cannot be
-  executed. Put working venvs and harnesses under the project tree
-  (e.g. `.venv-<name>` next to the project).
+  executed. Put working venvs and harnesses under the scratch root
+  (`skills/scratch`, `/srv/data/projects/.scratch/<session>/`), which is executable and swept
+  after the session; a venv a project keeps for good is `.venv` inside it, gitignored.
 - **`patch` refuses `profile/config.yaml`** — it is the live config (a
   symlink to the running home); edit it through the terminal with anchors,
   never through a file-writing tool's guard.

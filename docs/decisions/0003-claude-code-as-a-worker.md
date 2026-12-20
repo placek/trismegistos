@@ -109,6 +109,10 @@ Six facts settled what was possible:
   a given piece of work is a separate decision, not settled here.
 - Every skill gains a reader it was not written for, so wording that assumed Hermes
   becomes a bug rather than a quirk.
+- **(2026-12-20: the `escalate` tool was dropped after all**, as the failure-driven door; see the
+  seventh amendment to [0006](0006-a-profile-per-role-and-two-boards.md). What follows about the
+  subprocess, the stripped environment, the lockout and the log is carried by `claude_task` /
+  `claude_card`.)
 - `escalate` is revised rather than dropped: it still owns the subprocess, the stripped
   environment that keeps the run on the subscription, the limit lockout and the decision
   log — all of which a Claude-first stack needs more of, not less.

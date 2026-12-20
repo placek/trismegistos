@@ -1,7 +1,7 @@
 """One line per delegated attempt, append-only.
 
 The ledger that ``decisions.jsonl`` lacks. ``decisions.jsonl`` records what was
-PREDICTED (the p_beyond that preceded an escalation, the effort a turn ran at); this
+PREDICTED (the effort a turn ran at); this
 records what HAPPENED (the acceptance check's pass/fail). A row is written when the
 verdict is known, by a tool the orchestrator calls after each acceptance check — the
 verdict exists only in the orchestrator's head (it runs the check itself and the
@@ -15,7 +15,7 @@ Two correlation keys, so a row joins to the probability that preceded it with no
 guesswork about which decision it belongs to:
   - ``turn_key``    sha256 of the last user turn, truncated — the id the effort shim
                     logs for the same turn (effort/server.py). Must match that.
-  - ``session_id``  the conversation id the escalation decision carries.
+  - ``session_id``  the conversation id the hand-off decision carries.
 """
 from __future__ import annotations
 
@@ -29,16 +29,11 @@ from . import settings
 
 # How the work was done. `inline` joined in ticket 02: the effort threshold is calibrated
 # from every checkable task, and inline-first working practice means the delegated rows are
-# the hardest tail rather than a sample. The escalation side of the report still reads only
-# the delegated receivers -- see DELEGATED_RECEIVERS. `claude` is Claude Code on the
-# subscription, by either door (a `claudius` card or `escalate`); `heavy` is the heavy
+# the hardest tail rather than a sample. `claude` is Claude Code on the
+# subscription, by either door (a `claudius` card or `claude_task`); `heavy` is the heavy
 # profile on the metered API. `child` is kept for the rows written while delegate_task was
 # the handoff: nothing new should record it.
 RECEIVERS = ("child", "claude", "heavy", "inline")
-# The receivers that represent work handed off, which is the only kind BEYOND_THRESHOLD is
-# about. Narrower than RECEIVERS on purpose, and not derived from it: a receiver added for
-# the effort side must not silently widen the escalation side too.
-DELEGATED_RECEIVERS = ("child", "claude", "heavy")
 VERDICTS = ("pass", "fail")
 
 # The last user turn is hashed to its tail, exactly as effort/laya_judge.TAIL_CHARS

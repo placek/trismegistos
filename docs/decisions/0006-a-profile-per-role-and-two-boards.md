@@ -536,3 +536,28 @@ only when the environment says it is really running as a worker.
 the rule is prose in `delegate` and in the worker's SOUL. `kanban.dispatch_profiles` is
 deliberately unset: it is fail-closed, and a profile added later and forgotten there would
 have cards that never run, with nothing in any log to say why.
+
+## Seventh amendment: claudius first, heavy second, and the judge is gone (2026-12-20)
+
+The ladder this decision lived beside no longer exists. The failure-driven `escalate` tool, its
+Laya "how far past a child is it" judge, `escalation_mode` and `escalation_status` were
+removed; the plugin stays because it carries the hand-off tools. Delegation is one rule:
+
+- **A card, never a child.** `claude_card` for `claudius` (Claude Code on Paweł's
+  subscription) **first**; `heavy_card` for `heavy` (Claude on the metered API) when
+  `claudius` failed, is locked out, or the work is thinking over text. Each asks the user,
+  once per card, on purpose: one is subscription hours, the other is money.
+- **`heavy_card` is a plugin tool, not `kanban_create`.** The `kanban` toolset reaches only
+  the TUI (the wrapper's `HERMES_TUI_TOOLSETS` pin); `focus` drops it on the Desktop and
+  Telegram. A tool registered in `coding` reaches every surface, Desktop being the primary one.
+- **One board.** `default`. The `personal` board went with `mail` and `calendar`; `buddy` has
+  none. The table above is the record of the shape before this amendment: the `claude`
+  profile in it is `claudius` now.
+- **The receiver cuts the branch and commits.** The brief names the feature branch; the
+  receiver cuts it from the base and commits atomically there; the orchestrator verifies.
+- **Outcome ledger receivers:** `inline`, `claude` (claudius), `heavy`, and `child` kept
+  for old rows only.
+- **Not all of it stays local, and that is a stated trade.** `claudius` and `heavy` run on
+  Anthropic, `heavy` and vision (`auxiliary.vision`, Claude Haiku) need `ANTHROPIC_API_KEY`.
+  This follows from the subscriptions the operator currently holds; the stack is
+  local-first, not local-only.

@@ -35,40 +35,38 @@ gate):
    child's "done" is a claim.
 5. **Document** — a `docs:` commit (log entry, finding, status update).
 
-A failed child check parks the work (`git stash`), then one of: a tighter
-brief, the work inline, or a proposed escalation (the gate decides; the
-agent never takes the rung itself).
+A failed check on a card's work parks it (`git stash` for what the receiver left
+uncommitted; a branch it committed is simply left unmerged), then one of: a tighter brief,
+the same brief to `heavy` if it was `claudius`, or the work inline.
 
 ## Handing work to Claude Code
 
-Two doors onto the same receiver, both answered by a human at the approval
-gate, both running `claude` natively on this host inside
-`escalate.workdir_roots`. Which one applies is decided by who started it:
+Claudius first, heavy second; every hand-off is answered by a human at the approval
+gate. `claude` runs natively on this host inside `escalate.workdir_roots`.
 
-- `escalate(ticket, workdir, failure)` — a local attempt failed its acceptance
-  check. Laya weighs the observed failure, the call waits for the run, and the
-  run gets about six minutes.
-- `claude_task(brief, workdir)` — **you** asked for the work to be handed over.
-  No judge and no failed check; the run is backgrounded and gets hours, and
-  `claude_status` reports its turns and collects the outcome.
-  `claude_stop` ends it.
+- `claude_card(brief, workdir)` — a card for the `claudius` profile, whose worker runs the
+  job through `claude_task`; `kanban_await(task)` waits for it (380 s at a time).
+- `claude_task(brief, workdir)` — the same run with no card: backgrounded, hours long,
+  `claude_status` reports its turns and collects the outcome, `claude_stop` ends it.
+- `heavy_card(brief, workdir)` — a card for the `heavy` profile (Claude on the metered API),
+  when claudius failed, is locked out, or the work is thinking over text.
 
-One run at a time across both, and a finished run nobody has read blocks the
+One Claude Code run at a time across the first two, and a finished run nobody has read blocks the
 next one until it is collected. Records and transcripts live under
 `$HERMES_HOME/escalation/runs/`, the decisions in `decisions.jsonl` beside
 them. The design: [../issues/handoff/spec.md](../issues/handoff/spec.md); the
 agent-side rules: the `delegate` skill.
 
 **`delegate_task` is off in this profile** (`agent.disabled_toolsets:
-[delegation]`, pending [../issues/kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)),
-so there is no child to fail a check — which leaves `claude_task` as the only
-door that can actually be opened today.
+[delegation]`; the ledger's join to cards is
+[../issues/kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)),
+so delegation is always a card or `claude_task`, never a child.
 
 ## Using graft
 
 Before exploring a repo, wire it: call `graft_wire` (it commits only its own
 files — `AGENTS.md` graft section and `.mcp.json` — and refuses to mix with
-uncommitted work). Then read the code through the graph: `graft map`
+uncommitted work, or to run on the base branch: cut a feature branch first). Then read the code through the graph: `graft map`
 (orientation), `ask` (a question), `callers` (who calls this), `skeleton`
 (the shape of a module). Hand re-exploration is the fallback, not the
 default.

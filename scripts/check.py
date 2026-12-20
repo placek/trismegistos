@@ -32,7 +32,7 @@ REQUIRED_PLUGINS = {"trismegistos/announce": {"announce_done"},
                     "trismegistos/graft": {"graft_wire"},
                     "trismegistos/repo": {"repo_select"},
                     "trismegistos/escalate": {"record_outcome", "claude_task", "claude_status",
-                                             "claude_stop", "claude_card", "kanban_await"},
+                                             "claude_stop", "claude_card", "kanban_await", "heavy_card"},
                     "web/defuddle": {"web_research"}}
 # Hooks-only plugins: they register no tools, so the loop above would report them as fine
 # while they sat broken. The gate is the one that decides whether an orchestrator asks
@@ -528,13 +528,13 @@ def check_claude() -> None:
     """The escalation rung: the binary, the subscription login, and the lockout.
 
     Offline-safe on purpose -- none of this touches the network, and all of it is the
-    difference between `escalate` working and `escalate` failing at the moment someone
+    difference between a hand-off working and failing at the moment someone
     is waiting on it.
     """
     print("claude code (the escalation rung)")
     claude = shutil.which("claude")
     if not claude:
-        fail("claude not on PATH: escalate cannot run (and nothing else will tell you)")
+        fail("claude not on PATH: hand-offs cannot run (and nothing else will tell you)")
         return
     out = subprocess.run([claude, "--version"], capture_output=True, text=True, timeout=30)
     version = out.stdout.strip()
@@ -558,7 +558,7 @@ def check_claude() -> None:
         creds = config_dir / ".credentials.json"
         ok(f"claude config dir: {config_dir}" + ("" if creds.exists() else " (no .credentials.json: run `claude` once to log in)"))
     else:
-        fail(f"{config_dir} does not exist: escalate would run with no subscription login")
+        fail(f"{config_dir} does not exist: hand-offs would run with no subscription login")
 
     # make check sources the profile .env, so it sees exactly what the agent sees. Any of
     # these outranks the subscription credential; escalate strips them, but anything else
@@ -568,7 +568,7 @@ def check_claude() -> None:
                           "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK")
               if os.environ.get(v)]
     if leaked:
-        warn(f"{leaked} set in the environment: escalate strips them, so the Max plan still pays "
+        warn(f"{leaked} set in the environment: the hand-off strips them, so the Max plan still pays "
              "for its runs -- but running claude by hand here would be metered API billing")
 
     sys.path.insert(0, str(Path(os.environ["HERMES_HOME"]) / "plugins" / "trismegistos"))
@@ -592,8 +592,8 @@ def check_claude() -> None:
            f"{latest.elapsed():.0f}s)")
     lock = lockout.read()
     if lock:
-        warn(f"Claude Code is locked out until {lock.until} ({lock.source}): escalate refuses "
-             "until then. The first thing to check when escalation refuses.")
+        warn(f"Claude Code is locked out until {lock.until} ({lock.source}): hand-offs are refused "
+             "until then. The first thing to check when one is refused.")
     else:
         ok("no limit lockout in force")
 
@@ -998,7 +998,7 @@ PROFILE_TOOLS = {
 #: and it is the half that matters here: `read_only` withholding `diurnus_note` from the robot
 #: is the entire reason the three plugins could come back into a no-think profile at all. A
 #: regression would be invisible -- the robot would simply start committing.
-PROFILE_TOOLS_FORBIDDEN = {"buddy": ("diurnus_note",)}
+PROFILE_TOOLS_FORBIDDEN = {"buddy": ("diurnus_note", "diurnus_edit", "diurnus_drop")}
 # Tools that can put data somewhere the operator did not choose. Having no remote
 # credential keeps a remote MODEL out; these keep the AGENT from carrying the data out
 # itself, which is a different hole and was a real one: the calendar profile went looking
@@ -1556,11 +1556,12 @@ def _check_journal_mount(profile_id: str, config: dict) -> None:
 DEFAULT_PROFILE_TOOLS = ("claude_task", "claude_status", "claude_stop",
                          "record_outcome", "graft_wire",
                          # The card door and the wait that makes a board usable from one turn.
-                         "claude_card", "kanban_await",
+                         "claude_card", "heavy_card", "kanban_await",
                          # Paweł's own data, read here and written in the one place it may be:
                          # this is the profile that thinks before it commits.
                          "mail_search", "mail_show", "calendar_agenda",
-                         "diurnus_today", "diurnus_backlog", "diurnus_note")
+                         "diurnus_today", "diurnus_backlog", "diurnus_note", "diurnus_edit",
+                         "diurnus_drop")
 
 
 def check_default_session() -> None:

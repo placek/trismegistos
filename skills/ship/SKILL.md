@@ -15,7 +15,7 @@ vision  →  plan  →  acceptance  →  implement  →  verify  →  document  
  (gate)     (gate)     (gate)
 ```
 
-Three gates stop for the user: after **vision** (shared understanding), after **plan** (tickets approved), and after **acceptance** (the acceptance tests that frame the work are written and red). From there ship runs to the end without check-ins. Only four things stop it: an irreversible or destructive operation; a security-sensitive action; a side effect outside the repo (a merge, a push, a publish); or a plan so broken that every path forward is a guess. Everything else is a **ruling**: decide, record it in the ship log as `Ruling: <what> - <why> - <cost if wrong>`, keep going.
+Three gates stop for the user: after **vision** (shared understanding), after **plan** (tickets approved), and after **acceptance** (the acceptance tests that frame the work are written and red). From there ship runs to the end without check-ins. Only four things stop it: an irreversible or destructive operation; a security-sensitive action; a side effect outside the repo (a merge, a push, a publish) or a hand-off to `claudius` or `heavy` (each card asks the user once, on purpose: it spends a subscription or money); or a plan so broken that every path forward is a guess. Everything else is a **ruling**: decide, record it in the ship log as `Ruling: <what> - <why> - <cost if wrong>`, keep going.
 
 **Between gates, unattended means ruled, not asked.** Every skill ship loads runs without a user at hand. Where one says to ask or confirm (`tdd` confirming seams, `diagnose` showing its hypotheses), take its recommended option, log a ruling, and continue. The four stops stay stops.
 

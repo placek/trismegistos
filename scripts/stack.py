@@ -24,9 +24,6 @@ PLACEMENT = {
     "override-tensor", "ot",
     "tensor-split", "ts", "LLAMA_ARG_TENSOR_SPLIT",
 }
-# agent/tool_executor.py's _DEFAULT_CONCURRENT_TOOL_TIMEOUT_S. A plugin tool cannot join
-# the deadline-exempt frozenset, so anything it launches must die before this.
-HERMES_TOOL_DEADLINE_S = 420
 # Local plugins that must be enabled for the stack to work as documented.
 REQUIRED_PLUGINS = ("trismegistos/graft", "trismegistos/escalate", "trismegistos/gate",
                     "trismegistos/announce")
@@ -119,8 +116,8 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
 
     *escalate* is the escalation plugin's merged settings, when the caller has them. It
     lives in its own file ($HERMES_HOME/escalate.yaml), so the rules that involve it are
-    cross-file ones: a port that has drifted from the shim Hermes actually talks to, or a
-    blast radius that has been emptied.
+    cross-file ones: a blast radius that has been emptied, or a turn cap clamped below
+    itself.
 
     *local* is `local_plugins()` over the plugins tree the caller can see, when it can see
     one. The rules that need it compare the config against what is actually on disk; given
@@ -277,38 +274,12 @@ def problems(presets: Presets, config: dict, effort_port: Optional[int] = None,
                      "the `coding` toolset on the assumption that focus collapses the list to it")
 
     if escalate is not None:
-        # An empty roots list makes check_dir refuse every workdir, so escalation simply
-        # never works -- and the failure surfaces as a confusing refusal rather than a
+        # An empty roots list makes check_dir refuse every workdir, so hand-offs simply
+        # never work -- and the failure surfaces as a confusing refusal rather than a
         # misconfiguration.
         if not (escalate.get("workdir_roots") or []):
             found.append("escalate.workdir_roots is empty, so every workdir is refused and "
-                         "escalation can never run")
-        turns, ceiling = _int(escalate.get("max_turns")), _int(escalate.get("max_turns_ceiling"))
-        if turns is not None and ceiling is not None and turns > ceiling:
-            found.append(f"escalate.max_turns is {turns} but max_turns_ceiling is {ceiling}: the "
-                         "default would be clamped below itself on every run")
-        # The plugin must ask the same shim Hermes talks to. Drifted, it would be judging
-        # with one Laya while the effort dial uses another -- or asking a dead port.
-        judge_url = str(escalate.get("judge_url") or "")
-        if effort_port is not None and judge_url and f":{effort_port}" not in judge_url:
-            found.append(f"escalate.judge_url is {judge_url}, which is not the effort shim on port "
-                         f"{effort_port}: the escalation judge must be the Laya the shim has loaded")
-        # A run that outlives Hermes' tool deadline is abandoned, not killed: it keeps
-        # editing the checkout while the model is told it timed out and told to retry.
-        timeout = _int(escalate.get("timeout_s"))
-        if timeout is not None and timeout >= HERMES_TOOL_DEADLINE_S:
-            found.append(f"escalate.timeout_s is {timeout}, at or past Hermes' {HERMES_TOOL_DEADLINE_S}s "
-                         "tool deadline: past it the claude subprocess is abandoned rather than "
-                         "killed, so it keeps editing the checkout as an orphan")
-        # The backgrounded door is not under that deadline -- nothing waits on it -- so the
-        # rule here is the opposite one: it must be longer than the blocking door, or
-        # `claude_task` buys nothing over `escalate` and the hand-off is capped at six
-        # minutes by a setting nobody would think to look at.
-        background = _int(escalate.get("background_timeout_s"))
-        if background is not None and timeout is not None and background <= timeout:
-            found.append(f"escalate.background_timeout_s is {background}, not longer than "
-                         f"timeout_s ({timeout}): a backgrounded hand-off exists to outlive the "
-                         "blocking call's ceiling, so this makes claude_task pointless")
+                         "no hand-off can run")
         bg_turns = _int(escalate.get("background_max_turns"))
         bg_ceiling = _int(escalate.get("background_max_turns_ceiling"))
         if bg_turns is not None and bg_ceiling is not None and bg_turns > bg_ceiling:

@@ -16,9 +16,9 @@ description: >-
   handed out plus the text it was read as, because that identifier is a position
   for every item the app has not touched. Every write is re-parsed and rolled
   back if it would leave the file unparseable, then committed and pushed; for a
-  removal that commit is the only undo. Linked into the
-  `diurnus` profile and no other home, and the checkout is mounted into no
-  container, so these three tools are the only way to the journal.
+  removal that commit is the only undo. Registered in the
+  default profile (all five tools) and the robot (the two readers only); the checkout
+  is mounted into no container, so these tools are the only way to the journal.
 author: Paweł Płaczyński
 license: MIT
 kind: standalone

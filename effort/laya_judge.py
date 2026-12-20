@@ -1,35 +1,25 @@
-"""Laya answers yes/no questions about the work in front of the orchestrator.
+"""Laya answers the yes/no question the effort shim asks per turn.
 
 Only imported when the shim needs it, so the fixed effort modes stay stdlib-only.
 
-Two questions, one Router. They are asked at different scopes and that is the whole
-reason this file is shared rather than duplicated:
+One question, asked per HTTP request:
 
-    hard          per HTTP request. "Does this turn need extended reasoning?" The
-                  effort shim injects medium or xhigh from the answer.
-    beyond_local  per task, over loopback via POST /judge. "The local model already
-                  failed this; is the task beyond it, or was the brief loose?" The
-                  escalation plugin asks before proposing Claude Code.
+    hard          "Does this turn need extended reasoning?" The effort shim injects
+                  medium or xhigh from the answer.
 
-Both are `noul` -- the one question type Laya ships a dedicated calibration bucket for
+It is `noul` -- the one question type Laya ships a dedicated calibration bucket for
 ("noul:2" in its config) -- on the `typed-decisions` checkpoint, which reads 1,024
-tokens against the repository root's 512. A brief plus its instructions overruns 512
+tokens against the repository root's 512. A turn plus its instructions overruns 512
 easily, and the root checkpoint scores 0.362 on typed decisions against this one's 0.766.
 
 About the thresholds: Laya's absolute probabilities are calibrated in distribution and
-neither of these questions is in it. Upstream says as much in laya/confidence.py -- the
-checkpoints are over-confident as shipped and the calibration does not transfer. So both
-thresholds are knobs, not constants, every decision logs the probability it came from,
-and the way to set one is to read those logs and put it where the split actually falls on
+this question is not in it. Upstream says as much in laya/confidence.py -- the
+checkpoints are over-confident as shipped and the calibration does not transfer. So the
+threshold is a knob, not a constant, every decision logs the probability it came from,
+and the way to set it is to read those logs and put it where the split actually falls on
 your own work. Do not trust 0.5 because it looks like the middle.
 
-`beyond_local` is asked *after* a real local failure on purpose. Predicting failure from
-a brief is what the judge we deleted tried to do and never calibrated; judging an
-observed failure is a much easier question, and its answer only ever reaches the user as
-a proposal.
-
     HARD_THRESHOLD     P(hard) at or above which a turn gets xhigh      (default 0.5)
-    BEYOND_THRESHOLD   P(beyond) at or above which escalation is advised (default 0.5)
     LAYA_CHECKPOINT    the checkpoint to ask                            (default typed-decisions)
 """
 from __future__ import annotations
@@ -53,24 +43,9 @@ QUESTIONS = {
             "true": "demanding: design judgement, several files, an unfamiliar API, or a debugging trace to follow",
         },
     },
-    "beyond_local": {
-        "type": "noul",
-        "instructions": (
-            "The text is a coding task that a 27B local model, with a 128k context and no "
-            "human help, has already attempted and failed its acceptance check on.\n"
-            "Is the task itself beyond that model, rather than a brief that needed tightening?"
-        ),
-        "criteria": {
-            "false": "within reach: a tighter brief, a smaller slice, or a corrected acceptance "
-                     "command would land it locally on a second attempt",
-            "true": "beyond it: a wide refactor, a long debugging trace, or more design judgement "
-                    "and code than one context can hold at once",
-        },
-    },
 }
 THRESHOLDS = {
     "hard": float(os.environ.get("HARD_THRESHOLD", "0.5")),
-    "beyond_local": float(os.environ.get("BEYOND_THRESHOLD", "0.5")),
 }
 CHECKPOINT = os.environ.get("LAYA_CHECKPOINT", "typed-decisions")
 # Laya reads 1,024 tokens on this checkpoint. Trimming to the tail keeps the ask inside
@@ -89,12 +64,10 @@ class LayaJudge:
         # preload: a cold build is seconds, and with max_loaded=1 a switch costs a 7.4s
         # median reload on CPU. The orchestrator is waiting on every one of these.
         self.router = Router(preload=True, device="cpu")
-        # One forward pass at a time. The shim serves /judge and the effort path from
-        # different threads, so without this a task-scoped question and a per-turn one can
-        # enter predict() together on the same Router -- and nothing documents it as
-        # thread-safe. A judge call is 200-460 ms; serialising them costs less than finding
-        # out the hard way. (The deleted Julia-1 server took the same lock, for the same
-        # reason, in julia/server.py.)
+        # One forward pass at a time. The shim handles requests on separate threads, so
+        # without this two turns can enter predict() together on the same Router -- and
+        # nothing documents it as thread-safe. A call is 200-460 ms; serialising them costs
+        # less than finding out the hard way.
         self._lock = threading.Lock()
 
     def ask(self, name: str, state: str) -> float:

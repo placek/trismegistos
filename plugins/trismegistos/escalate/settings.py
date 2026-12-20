@@ -1,4 +1,4 @@
-"""Escalation settings: ``$HERMES_HOME/escalate.yaml`` merged over the defaults below.
+"""Hand-off settings: ``$HERMES_HOME/escalate.yaml`` merged over the defaults below.
 
 Kept outside Hermes' ``config.yaml`` on purpose: Hermes migrates and validates its own
 file, and this plugin should never depend on how it treats a key it does not know.
@@ -17,19 +17,6 @@ from typing import Any, Dict
 DEFAULTS: Dict[str, Any] = {
     "enabled": True,
     "bin": "claude",
-    # 380, not the 1800 the deleted stack used, because 1800 was never achievable.
-    # Hermes abandons a sequential tool call at 420 s
-    # (agent/tool_executor.py: _DEFAULT_CONCURRENT_TOOL_TIMEOUT_S), and the exemption list
-    # is a hardcoded frozenset of {delegate_task, manage_connections} that a plugin cannot
-    # join. Past the deadline the model is told the tool timed out while the claude
-    # subprocess is NOT killed -- it keeps editing the checkout as an orphan, and the
-    # orchestrator is instructed to retry, which asks for approval again and starts a
-    # second claude in the same tree.
-    #
-    # So the subprocess must always die before Hermes gives up on it. Raising this means
-    # raising timeouts.tools.sequential_call in profile/config.yaml too, which raises the
-    # deadline for every other tool as well.
-    "timeout_s": 380,
     # The backgrounded door (`claude_task`) is not subject to any of that: nothing waits on
     # it, so Hermes' deadline never applies and the process is the plugin's to kill. An
     # hour is a normal length for work handed over whole, and the ceiling is only there so
@@ -40,10 +27,6 @@ DEFAULTS: Dict[str, Any] = {
     # The brief is the user's own words, passed through to argv. Capped because a model
     # that pastes a whole conversation in here would hand it to the receiver whole.
     "brief_chars": 8000,
-    "max_turns": 15,
-    # An agent-supplied max_turns is clamped to this. The stack this replaces passed
-    # int(args["max_turns"]) straight through with no ceiling.
-    "max_turns_ceiling": 40,
     # Bash is SCOPED, not bare. This run is not sandboxed: the orchestrator's own
     # terminal() goes to trismegistos-sandbox, but `claude` is a subprocess of Hermes on
     # the host with your user's privileges -- a strictly larger blast radius than the
@@ -62,6 +45,8 @@ DEFAULTS: Dict[str, Any] = {
         "Bash(ls *)", "Bash(cat *)", "Bash(rg *)", "Bash(grep *)",
         "Bash(git status)", "Bash(git diff *)", "Bash(git log *)",
         "Bash(git add *)", "Bash(git commit *)", "Bash(git stash *)",
+        # The receiver cuts its own feature branch from the base (the `branching` skill).
+        "Bash(git checkout *)", "Bash(git switch *)", "Bash(git branch *)",
     ],
     # escalate refuses any workdir outside these roots. It commits nothing itself, but it
     # hands a strong model a shell there, so this is the blast radius.
@@ -87,14 +72,6 @@ DEFAULTS: Dict[str, Any] = {
     # Optional per-run cost ceiling (--max-budget-usd). Subagent spend counts toward it.
     # A cheaper and more legible control than any lockout machinery; empty leaves it off.
     "max_budget_usd": "",
-    # The effort shim's judge endpoint. Must name the shim's port: see scripts/stack.py.
-    "judge_url": "http://127.0.0.1:8090/judge",
-    "judge_timeout_s": 20,
-    # The judge state is ticket + failure, and laya_judge.ask keeps the TAIL of whatever
-    # it is handed (TAIL_CHARS = 3000). Budget both halves here so that slice is a no-op;
-    # left to ask(), the ticket is what would silently disappear.
-    "ticket_chars": 2000,
-    "failure_chars": 900,
 }
 
 

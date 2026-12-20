@@ -1,13 +1,12 @@
 """Host-side driver for `make report`.
 
-Gathers the three sides of the join and prints escalate/report.build_report's table:
+Gathers both sides of the join and prints escalate/report.build_report's table:
   - the outcome ledger      $HERMES_HOME/escalation/outcomes.jsonl
-  - the escalation decisions $HERMES_HOME/escalation/decisions.jsonl
-  - the effort decisions     the shim's journal (one line per turn: effort= turn= ... P(hard)=)
+  - the effort decisions    the shim's journal (one line per turn: effort= turn= ... P(hard)=)
 
-Pure stdlib and read-only; it does not touch Hermes. The thresholds are read from
-HARD_THRESHOLD / BEYOND_THRESHOLD, the same env vars effort/laya_judge.py reads, so the
-report buckets on the live numbers. On an empty or absent ledger it says so and exits 0.
+Pure stdlib and read-only; it does not touch Hermes. The threshold is read from
+HARD_THRESHOLD, the same env var effort/laya_judge.py reads, so the report buckets on the
+live number. On an empty or absent ledger it says so and exits 0.
 """
 from __future__ import annotations
 
@@ -87,13 +86,9 @@ def main() -> int:
         print(f"  ledger: {out_path} (absent or empty)")
         return 0
 
-    # Only escalation decisions with a numeric p_beyond can be bucketed.
-    decisions = [d for d in _read_jsonl(ESCALATION / "decisions.jsonl")
-                 if isinstance(d.get("p_beyond"), (int, float))]
     effort, unavailable = _effort_decisions()
 
-    print(report.build_report(ledger, effort, decisions,
-                              _threshold("HARD_THRESHOLD"), _threshold("BEYOND_THRESHOLD")))
+    print(report.build_report(ledger, effort, _threshold("HARD_THRESHOLD")))
     if unavailable:
         print("(effort decisions unavailable: journalctl did not answer; effort buckets are empty)")
     return 0

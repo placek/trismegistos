@@ -14,14 +14,13 @@ from the score. The knobs are environment variables on the shim unit
 |---|---|
 | `EFFORT=auto` | score every turn (the default) |
 | `HARD_THRESHOLD` | `P(hard)` above this → xhigh (default 0.5, uncalibrated) |
-| `BEYOND_THRESHOLD` | how far past a child the work is, for the escalation advice |
 | `LAYA_CHECKPOINT` | the classifier checkpoint (default `typed-decisions`) |
 | `LAYA_VERSION` | pinned in the Makefile; the venv stamps it |
 
 ## What is and is not tunable
 
-- **Laya is static.** It does not learn from outcomes; the thresholds are
-  the only thing that moves, and they are calibrated by hand from the
+- **Laya is static.** It does not learn from outcomes; the threshold is
+  the only thing that moves, and it is calibrated by hand from the
   journal.
 - **`P(hard)` goes to the journal, not a file.** Read it with the journal
   tooling for the shim unit; there is no log file to tail.

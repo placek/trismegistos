@@ -43,6 +43,11 @@ today. Changing or removing an entry that is already there is `diurnus_edit` / `
 and belongs to a different request — this skill is the dictated append, and a dictated
 „zapisz" is not an instruction to rearrange anything else.
 
+**A project's task is a ticket, not a journal line.** When a dictated item is real work on a
+repository, it belongs in that repo's `docs/issues/` (the `issues` and `tickets` skills),
+written out in full. The journal gets one general line that points at it ("projekt X: zadanie
+o Y"), so it is not forgotten — never the ticket's contents.
+
 ## Composing the list
 
 From what he said you make a list of short items — the way he would have written them
@@ -77,8 +82,8 @@ holds what the writer accepts.
 The tool pulls before writing, checks that the entry parses in the app's format, and rolls
 the write back if it would leave the file unparseable: the app rejects a whole file over one
 bad line, and that same file feeds the calendar import. Do not go around it with
-`terminal()` — the journal is mounted in no container, and these three tools are the only
-way in.
+`terminal()` — the journal is mounted in no container, and these tools (`diurnus_today`,
+`diurnus_backlog`, `diurnus_note`, `diurnus_edit`, `diurnus_drop`) are the only way in.
 
 ## What you tell him
 

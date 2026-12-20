@@ -6,15 +6,9 @@ that were expensive to get right, and none of them were wrong. What changed:
 
 - One rung, so no ``rung`` argument, no OpenRouter branch, no child-process preamble, and
   no temporary usage file that only the other rung ever read.
-- **Synchronous.** The old ``run`` was ``asyncio.create_subprocess_exec`` under an
-  ``is_async=True`` handler. Hermes bridges those through ``model_tools._run_async``, which
-  waits on ``future.result(timeout=300)`` — a hardcoded cap below this plugin's own 380 s
-  timeout, so an async handler would be abandoned before the subprocess it started. (The
-  thread-local approval callback, which an earlier draft blamed, turned out not to matter:
-  the gate prompts from a worker thread too.)
 - ``max_turns`` is clamped. The old code passed an agent-supplied value straight through.
-- A timeout is a failed ``RunResult``, not an exception, exactly as before: a timed-out run
-  is an attempt that happened and has to be recorded like any other.
+- The blocking ``run`` is gone: the only way to start ``claude -p`` is the backgrounded one
+  (``background.py``), which uses ``command``, ``environment`` and ``parse`` from here.
 """
 from __future__ import annotations
 
@@ -23,7 +17,6 @@ import os
 import re
 import shutil
 import subprocess
-import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -266,34 +259,26 @@ def git_state(workdir: Path) -> tuple:
         return None, None
 
 
-def command(cfg: dict, brief: str, max_turns: Optional[int] = None, *,
-            stream: bool = False) -> List[str]:
-    """``claude -p``, with the turn cap clamped.
+def command(cfg: dict, brief: str, max_turns: Optional[int] = None) -> List[str]:
+    """``claude -p`` as the backgrounded door runs it, with the turn cap clamped.
 
     No ``--add-dir``: its help is "additional directories to allow tool access to", so it
     widens access and cannot narrow it — with cwd already the workdir it would be a no-op
     at best. No ``--permission-mode`` unless configured; see settings.DEFAULTS for why.
 
-    *stream* is the backgrounded door (``background.py``). It swaps the single envelope for
-    ``stream-json``, which prints an event per turn as it happens, so a run nobody is
-    waiting on still has progress to report; ``parse`` reads the final ``result`` event out
-    of that JSONL with the same reverse scan. It also takes its turn cap from the
-    ``background_*`` keys, because a run given an hour is given more turns than one given
-    six minutes.
+    ``stream-json`` prints an event per turn as it happens, so a run nobody is waiting on
+    still has progress to report; ``parse`` reads the final ``result`` event out of that
+    JSONL with a reverse scan. The turn cap comes from the ``background_*`` keys.
     """
-    if stream:
-        turns = min(int(max_turns or cfg["background_max_turns"]),
-                    int(cfg["background_max_turns_ceiling"]))
-    else:
-        turns = min(int(max_turns or cfg["max_turns"]), int(cfg["max_turns_ceiling"]))
+    turns = min(int(max_turns or cfg["background_max_turns"]),
+                int(cfg["background_max_turns_ceiling"]))
     cmd = [resolve_bin(cfg["bin"]), "-p", brief,
-           "--output-format", "stream-json" if stream else "json",
+           "--output-format", "stream-json",
            "--max-turns", str(turns),
            "--allowedTools", ",".join(cfg["allowed_tools"])]
-    if stream:
-        # `-p --output-format stream-json` has historically refused to run without it, and
-        # it is what makes the per-turn events appear rather than only the final envelope.
-        cmd.append("--verbose")
+    # `-p --output-format stream-json` has historically refused to run without it, and
+    # it is what makes the per-turn events appear rather than only the final envelope.
+    cmd.append("--verbose")
     if cfg.get("permission_mode"):
         cmd += ["--permission-mode", str(cfg["permission_mode"])]
     if cfg.get("max_budget_usd"):
@@ -350,29 +335,3 @@ def parse(stdout: str, stderr: str, exit_code: int, duration_s: float) -> RunRes
         # this next: the first says raise the cap, the second says the ticket is wrong.
         subtype=str(data.get("subtype") or "") or None,
     )
-
-
-def run(cfg: dict, brief: str, workdir: Path, max_turns: Optional[int] = None,
-        base_env: Optional[Dict[str, str]] = None) -> RunResult:
-    """Run it and read the result. Raises EscalateError only when it could not start."""
-    cmd = command(cfg, brief, max_turns)
-    timeout = float(cfg["timeout_s"])
-    started = time.monotonic()
-    try:
-        proc = subprocess.run(
-            cmd, cwd=str(workdir), env=environment(base_env, cfg.get("deny_env_extra") or ()),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True,
-            timeout=timeout, check=False,
-        )
-    except FileNotFoundError as exc:
-        # resolve_bin ran before this, so reaching here means the path it returned went
-        # away between resolution and exec.
-        raise EscalateError(f"{cmd[0]} disappeared between resolving it and running it") from exc
-    except subprocess.TimeoutExpired:
-        # Keyword-constructed on purpose: the recovered code built this positionally with
-        # nine arguments, so dropping or reordering a field silently shifted every value.
-        return RunResult(ok=False, limit_hit=False, cost=0.0, turns=None,
-                         duration_s=round(time.monotonic() - started, 1), session_id=None,
-                         result=f"timed out after {timeout:.0f}s", exit_code=-9,
-                         subtype="timeout")
-    return parse(proc.stdout or "", proc.stderr or "", proc.returncode, time.monotonic() - started)

@@ -105,8 +105,8 @@ every session can see. The `profiles` target links them in one at a time instead
 
 `PROFILE_SOUL_buddy`
 
-Which kanban board each profile works. `default` is the code board the orchestrator and
-heavy share; `personal` is mail + calendar and is a separate SQLite file.
+Which kanban board each profile works: the one, `default`, shared by the orchestrator,
+`claudius` and `heavy`. `buddy` has none.
 buddy's personality is buddy's, not a fork of it. One file, in the project it belongs to:
 a copy here would be a second Polish voice to keep in step, and the two would drift on the
 first correction. `make check` fails if the path stops resolving, so a moved repo is loud

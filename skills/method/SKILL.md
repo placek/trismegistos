@@ -26,6 +26,7 @@ decides who starts it.
 | a secret, personal data, a leak, a spec's risks | `security` |
 | mail or calendar content, and what may leave with it | `private-data` |
 | reading from or writing to the journal | `diurnus` |
+| a dictated task list, material to mine for tasks, dating the undated | `journal`, `intake`, `schedule` |
 | tooling, env vars, secrets files, the Makefile | `setup` |
 | planning tasks | `issues` |
 | documenting processes, work, state | `docs` |

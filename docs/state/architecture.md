@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 # Architecture
@@ -16,34 +16,40 @@ you: a loose idea
   v
 the agent (27B, local) -- grills the idea into a spec, cuts tickets
   |
-  +--> small, surgical edits ----------------------------+
-  |                                                      |
-  +--> anything bigger: one delegate_task child at a     |
-       time, a ticket, a clean context, this same model  |
-  |                                                      |
-  +--> the child fails its check: the Laya classifier    |
-       (421M, typed-decisions) reads the failure, asks   |
-       how far past a child the work is, and the answer  |
-       reaches the user as a gate. A yes spends Claude   |
-       Code on the user's subscription. Never decided    |
-       by the agent, never by a prediction.              |
-  |                                                      |
-  +--> you ask for Claude Code yourself: claude_card    |
-       hands it a brief as a card for the `claudius`     |
-       profile, still your yes at the gate -- carried to |
-       the worker as a one-time token, because a         |
-       dispatched session has nobody to ask. kanban_await|
-       blocks the turn on it, 380s at a time, and a card |
-       you stop waiting for is read out loud when it     |
-       closes. claude_task is the same run with no card. |
-  |                                                      |
-  v                                                      v
+  +--> small, surgical edits: done inline, then verified ------+
+  |                                                            |
+  +--> anything bigger: a card, never a child process          |
+  |      claudius first   claude_card  -> Claude Code on the   |
+  |                       subscription, in the checkout        |
+  |      heavy second     heavy_card   -> Claude on the        |
+  |                       metered API, when claudius failed,   |
+  |                       is locked out, or the work is        |
+  |                       thinking over text                   |
+  |    each card asks YOU first (one yes, one card);           |
+  |    claude_card's yes travels to the worker as a            |
+  |    one-time token, because a dispatched session has        |
+  |    nobody to ask. kanban_await blocks the turn on it,      |
+  |    380 s at a time; a card you stop waiting for is         |
+  |    read out loud when it closes. claude_task is the        |
+  |    same Claude Code run with no card, in the background.   |
+  |                                                            |
+  v                                                            v
 verified work --> a docs/ entry (log, finding, spec) --> a commit
 ```
 
-Every rung is the same model except the Claude Code runs, and every rung's
-"done" is a claim until the acceptance command has been run and read -- by the
-agent itself, whichever door the work went out of.
+The receiver cuts the feature branch the brief names and commits its own work there; the
+orchestrator re-runs the acceptance command and reads the diff, because a receiver's "done"
+is a claim whichever door the work went out of. Nothing is judged by a classifier any more:
+whether work leaves is the orchestrator's call and the user's yes. Why a card and not a
+child: [../decisions/0006-a-profile-per-role-and-two-boards.md](../decisions/0006-a-profile-per-role-and-two-boards.md),
+seventh amendment.
+
+## Surfaces
+
+The Desktop app is primary, Telegram secondary, the TUI occasional, the robot a read-only
+voice. Every plugin tool registers into the `coding` toolset, which every surface keeps;
+that is why `claude_card`, `heavy_card` and `kanban_await` are plugin tools, not Hermes'
+own `kanban_*` tools, which sit in a toolset only the TUI's wrapper pin adds back.
 
 ## What comes back out loud
 
@@ -60,8 +66,10 @@ on the robot's side. Spec:
 ## Two entrypoints
 
 You reach this stack through two profiles. **`trismegistos`** is the work: code,
-the kanban, and Paweł's own data — mail and the calendar (neither of which can
-write), plus the journal, which it both reads and writes. **`buddy`** is the robot
+the cards, and Paweł's own data — mail and the calendar (neither of which can
+write), plus the journal, which it reads and writes (`diurnus_note` appends,
+`diurnus_edit` and `diurnus_drop` change or remove an entry already there; ticking a task
+off and putting one into today stay in the app). **`buddy`** is the robot
 at the desk: the same three capabilities, read-only, answering out loud in about
 two seconds.
 
@@ -89,12 +97,21 @@ not learn. Tuning: [../runbooks/effort-shim.md](../runbooks/effort-shim.md).
 
 ## Graft
 
-`graft` builds a code graph over the checkout the agent works in and exposes
-`graft map`, `ask`, `callers` and `skeleton` as tools. A new project gets
-wired by calling `graft_wire` before exploring the repo; the wiring commits
-only its own files and refuses to mix with uncommitted work. Committed
-2026-12-11 as `8851885` (MTP enabled for the router; see the Make targets
-runbook for the pinning procedure).
+`graft` builds a code graph over the checkout the agent works in. The plugin provides
+one tool, `graft_wire`; `graft map`, `ask`, `callers` and `skeleton` are the CLI inside the
+sandbox. A new project gets wired by calling `graft_wire` before exploring the repo, on a
+feature branch: the wiring commits only its own files, refuses to mix with uncommitted work,
+and refuses outright on the base branch.
+
+## Repositories
+
+Repos live in `/srv/data/projects/<org>/<repo>`; a session works in one at a time, and its
+folder is the session's cwd. `repo_select` (`/repo <words>`) scans that tree and moves the
+session (and its Desktop Project) into a repo; the move lands when the turn ends. A session
+that never selects one stands in the projects root, which is fine for questions, planning
+and the journal and is not a place to edit. Repos elsewhere, nested deeper or symlinked are
+not scanned. Spec: [../issues/repo/spec.md](../issues/repo/spec.md) (not yet run in a live
+Desktop).
 
 ## Layout
 
@@ -106,7 +123,7 @@ runbook for the pinning procedure).
 | `profile/` | the agent's profile: `config.yaml`, `SOUL.md`, `skills/`, `plugins/` |
 | `profiles/` | the named roles: `heavy`, `buddy`, `claudius` |
 | `skills/` | hand-authored skills (the agent's own live under `.curated/`) |
-| `plugins/` | `announce`, `escalate`, `gate` and `graft`, plus the private ones each named profile carries |
+| `plugins/` | `announce`, `escalate`, `gate`, `graft` and `repo`, plus the private ones each named profile carries |
 | `systemd/` | unit templates (`.in` files) for router and shim |
 | `docs/` | decisions, log, findings, state, runbooks, issues |
 | `tests/` | stack-consistency rules and plugin tests |
@@ -114,9 +131,11 @@ runbook for the pinning procedure).
 
 ## The sandbox
 
-The agent's terminal runs in a docker container, not on the host. Three named
-exceptions are mounted in (a writable `/tmp`, the per-user runtime dir, and
-the systemd private dir); everything else the agent needs goes through the
-host. The decisions behind each exception:
+The agent's terminal runs in a docker container, not on the host. Mounted in: the projects
+tree, the private extract root, read-only Downloads and Documents, the git config, and the
+gpg-agent and ssh-agent sockets (so a commit is the operator's and signing works), with the
+journal's path masked by an empty directory. The authoritative list is `docker_volumes` in
+`profile/config.yaml`; the older three-exception wording lives on in decision 0005, whose
+amendments carry the rest. Everything else the agent needs goes through the host. The decisions behind each exception:
 [../decisions/0005-the-sandbox-with-named-exceptions.md](../decisions/0005-the-sandbox-with-named-exceptions.md);
 operational notes: [../runbooks/sandbox.md](../runbooks/sandbox.md).

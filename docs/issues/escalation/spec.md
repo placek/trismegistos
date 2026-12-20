@@ -1,6 +1,8 @@
 # Claude Code as the rung above the local model
 
-Status: implemented (verify on alpha: the four steps under Verification)
+Status: done (2026-12-20: the `escalate` door described here was removed; the hand-off doors live on, see [../handoff/spec.md](../handoff/spec.md))
+
+> **Superseded in part.** What was built here -- the failure-driven `escalate` tool with a Laya judge, `escalation_mode`, `escalation_status` -- is gone. Delegation is now a card for `claudius` first and `heavy` second (`claude_card`, `heavy_card`), always behind the user's yes. The run machinery, the gate, the lockout and the ledger from this spec are still in use.
 
 ## Problem Statement
 

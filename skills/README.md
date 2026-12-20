@@ -51,7 +51,7 @@ something to hold to — which is what separates them from a procedure.
 | `verify` | The evidence gate: no "done", "fixed" or "passing" without a command run in this session and its output read |
 | `branching` | How work moves through git: pin the base, cut a feature branch, atomic commits, `--no-ff` merge carrying the work summary |
 | `security` | Secret and data classes, where a secret lives, redaction, rotation after exposure, and security at the spec gate |
-| `private-data` | What may leave the mail and calendar profiles: the reference-not-content rule, the private extract root, and why `default` is not a safe place to put a body either. Cites `security` for the classes rather than restating them |
+| `private-data` | What may leave a profile that reads mail, the calendar or the journal: the reference-not-content rule, the private extract root. `default` reads bodies itself, so the rule governs what goes out as a card, never what comes in. Cites `security` for the classes rather than restating them |
 | `setup` | How a project runs: the Nix file for tools, `.envrc` to enter, `.env` for secrets, a Makefile target for every action, one `check` gate |
 | `issues` | The layout of `docs/issues/`: fields, `Status:` values, claiming, and how the frontier is found |
 | `docs` | The layout of `docs/`: one home per fact, state overwritten, history appended, decisions superseded, front matter on every file. The one rule skill carrying its own workflows (init, close a task, audit, migrate), because they act on nothing but `docs/` |
@@ -122,7 +122,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | Secrets, personal data, redaction | `security` | `threats`, `setup`, `diagnose`, `handover`, `docs` |
 | Mail and calendar content leaving a local-only profile | `private-data` | `security`, `scratch`, `verify` |
 | The journal's model: items, categories, projects, the inbox, what the app refuses | `diurnus` | `journal`, `intake`, `schedule` — everything that reads or writes the journal |
-| A dictated entry, and the yes before it is written | `journal` | whoever is asked to write something down; `diurnus_note` is the only writer and the robot does not have it |
+| A dictated entry, and the yes before it is written | `journal` | whoever is asked to write something down; `diurnus_note`, `diurnus_edit` and `diurnus_drop` are the writers and the robot has none of them |
 | Material turned into candidate items, and the inbox they land in | `intake` | `journal`, which refuses that path, and `schedule`, which skips the inbox |
 | Proposing when an item should fall, against the calendar | `schedule` | `intake`, which never proposes a date of its own |
 | The code-smell baseline | `audit` | `refactor` |
