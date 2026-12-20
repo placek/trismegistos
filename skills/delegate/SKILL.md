@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: "Hand work past a surgical edit to heavy or Claude Code as a kanban card, wait for it, verify what comes back; escalate a failed check through the judged door."
+description: "Hand work past a surgical edit to claudius (first) or heavy as a kanban card, wait for it, and verify what comes back."
 metadata:
   hermes:
     tags: [procedure]
@@ -13,13 +13,13 @@ a card**, and there are exactly two receivers:
 
 | receiver | what it is | when |
 |---|---|---|
-| `heavy` | Hermes on `claude-sonnet-5`, through the Anthropic API | thinking over text: a design, a review, a long piece of reasoning where tools are not the point |
-| `claudius` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | work in a repository: it reads the tree, edits, runs the checks, commits |
+| `claudius` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | **first**, for work in a repository: it reads the tree, edits, runs the checks, commits |
+| `heavy` | Hermes on `claude-sonnet-5` through the Anthropic API, with the `coding` tools and the operator's signing key | when `claudius` failed or is locked out of the subscription; and for thinking over text (a design, a review) |
 
-Both are Claude; the difference is tools and money. `claudius` works in the repo and costs
-subscription hours. `heavy` costs metered tokens and cannot touch a file. When the task is
-"make this pass", it is `claudius`. When it is "tell me which of these three designs survives
-contact", it is `heavy`.
+Both are Claude and both can work in the repo; the difference is money. `claudius` spends
+subscription hours, `heavy` spends metered tokens, so **claudius goes first and heavy is the
+fallback**. A task that is pure reasoning over text, with nothing to run, can go straight to
+`heavy`.
 
 `delegate_task` is **off** in this profile (`agent.disabled_toolsets`), and there is no child
 to spawn. Where older notes in this tree mention a child, read "a card".
@@ -60,8 +60,9 @@ It asks the user first — that approval is carried to the run as a one-time tok
 cannot give it yourself and a card you write by hand with `kanban_create` will be refused by
 the worker. The call returns a card id.
 
-For thinking over text, `kanban_create(assignee="heavy", title=…, body=<the brief>)` on the
-`default` board. Those two assignees are the only ones the board has.
+For `heavy`, `kanban_create(assignee="heavy", title=…, body=<the brief>)` on the `default`
+board. Name the checkout in the brief's `Where:` when the work is in a repository. Those two
+assignees are the only ones the board has.
 
 ## 3. Wait for it, and say that you are waiting
 
@@ -89,35 +90,25 @@ The answer comes back in one of two shapes:
    `/verify` applies in full, and a stronger model's claim is still a claim.
 2. Read `git status` and `git diff --stat` in the checkout. Changes outside the brief's scope
    are a failure **even when the acceptance command passes**.
-3. `claudius` commits its own work; `heavy` touches nothing. Reconcile what the summary says
-   against what the tree shows, item by item, and finish the remainder inline.
-4. Record the attempt's outcome (receiver, verdict, what you had to finish). An unrecorded
-   attempt is itself a finding.
+3. Both receivers commit their own work. Reconcile what the summary says against what the
+   tree shows, item by item, and finish the remainder inline.
+4. Record the attempt's outcome with `record_outcome` (`receiver='claude'` for claudius,
+   `'heavy'` for heavy). An unrecorded attempt is itself a finding.
 
 ## 5. On a failed check
 
 1. **Park it rather than building on it:** `git stash push -m "card <id>"`.
 2. Decide between three moves, and say which one you took:
    - retry with a tighter brief or a smaller slice;
-   - do the work inline;
-   - **propose escalating** (below). Proposing is free; the run is not.
+   - if it was `claudius`, hand the same brief to `heavy`;
+   - do the work inline.
 
 Do not loop, and do not hand-patch a result into passing.
 
-## 6. The judged door
+## The bare handle
 
-`escalate` is the other way to Claude Code and it answers a different question: *is this
-beyond the local model?* It takes a ticket whose check actually failed, asks Laya how far past
-a local attempt the work is, and puts the number to the **user**. It carries the outcome ledger
-and the limit lockout, and it shares the run-lock with the cards — two Claude runs never start
-at once. A failed check is what makes it available, deliberately: judging a failure you watched
-is a far easier question than predicting one from a brief.
-
-The call, the three outcomes and the move each one calls for: [`ESCALATION.md`](ESCALATION.md).
-
-`claude_task(brief, workdir)` is the same run without a card — the bare handle, for when
-nobody is going to wait and a row on the board would be noise. Prefer `claude_card` when you
-want to continue the conversation with the result: [`HANDOFF.md`](HANDOFF.md).
+`claude_task(brief, workdir)` is the same Claude Code run without a card, for when the user
+asks for it directly and nobody is going to wait on a board: [`HANDOFF.md`](HANDOFF.md).
 
 ## Rules
 

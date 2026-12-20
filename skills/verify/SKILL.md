@@ -22,9 +22,9 @@ Before claiming any status:
 Only then make the claim.
 
 5. **Record it**, when the task had a ticket and an acceptance command:
-   `record_outcome(ticket, receiver=<inline|child|claude>, verdict, acceptance, effort,
-   turn)`. The verdict you just read is the only evidence the effort and escalation
-   thresholds will ever get, and it exists for one turn — the gate is where it lives, so
+   `record_outcome(ticket, receiver=<inline|claude|heavy|child>, verdict, acceptance, effort,
+   turn)` — `claude` for a claudius card, `heavy` for a heavy card, `child` only for legacy
+   rows. The verdict you just read is the only evidence the effort threshold will ever get, and it exists for one turn — the gate is where it lives, so
    recording belongs here rather than in a habit kept separately. Inline work counts:
    recording only what was delegated labels the hardest tail and calibrates nothing. A
    turn with no acceptance command records nothing; a made-up row is worse than a gap,

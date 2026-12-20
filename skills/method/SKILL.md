@@ -60,13 +60,13 @@ once, with where it stands.
 ## The gate takes yes or no; the conversation takes the rest
 
 Through the gate: starting an orchestrator, an irreversible or destructive operation, a
-side effect outside the repo, an escalation. Anything needing an answer rather than
+side effect outside the repo, a hand-off to Claude Code. Anything needing an answer rather than
 permission is a question. Prose first, always: what, why, the cost of being wrong.
 
 ## Not this
 
 - An orchestrator started because the task looked big: the gate decides, not the size.
 - The gate asked an open question: three denials in a session trip a hard stop.
-- An orchestrator handed to a delegate child: a child runs one bounded slice.
+- An orchestrator handed over on a card: a receiver runs one bounded slice.
 - Starting `audit` to *show* a diff: showing is `git diff`; `audit` judges a finished diff.
 - "Done" without `verify`.

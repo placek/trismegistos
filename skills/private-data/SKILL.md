@@ -13,12 +13,13 @@ content is the most sensitive data on this machine, and the reason you can read 
 that you run **on** the machine.
 
 The isolation around you is real and it is checked (`make check`): the model answering is
-local, every auxiliary task is local too — compaction is handed the whole conversation and
-titling fires unprompted, so both would otherwise be the leak no tool restriction can reach —
+local, compaction runs locally and titling is off — both would otherwise be the leak no tool
+restriction can reach; the one side job that leaves is vision, by choice
+([`AUXILIARY.md`](AUXILIARY.md)) —
 and the journal's own files are mounted into no container, so the plugins are the only way to
 any of it. **None of that constrains what you write down.** The restriction stops being true
 at exactly the point where you put this content into something that leaves: a card for
-`heavy` or `claudius`, which are the only two things here that are not local.
+`heavy` or `claudius`, or an image for `vision_analyze`.
 
 ## The one rule
 
@@ -66,7 +67,7 @@ is kept rather than session-scoped: [`CORPUS.md`](CORPUS.md).
 
 ## What goes on a card
 
-A card bound for `default` or `heavy` carries **a reference and a result**, never content:
+A card for `claudius` or `heavy` carries **a reference and a result**, never content:
 
 ```
 ref:    private/<session>/invoice-2026-12.json
@@ -74,14 +75,10 @@ result: 3 invoices due this month, total 4812 PLN; one past due.
 task:   add a payment-due reminder to the household script
 ```
 
-The orchestrator can act on `result`. It cannot dereference `ref`, and neither can heavy —
-that is the point, not a limitation to work around. If a task genuinely cannot be done
-without the content, the task belongs on the `personal` board, assigned to a local profile,
-not forwarded with the data attached to make it possible.
-
-`default` looks safe because its model is local; its side jobs are not, and a mail body that
-reaches a session there goes to OpenRouter the first time it compacts:
-[`AUXILIARY.md`](AUXILIARY.md).
+The receiver can act on `result`. It cannot dereference `ref` — the private root is mounted
+nowhere but here — and that is the point, not a limitation to work around. If a task genuinely
+cannot be done without the content, it is yours, done here, not forwarded with the data
+attached to make it possible.
 
 **Do not help anybody around this.** Not by inlining "just the relevant line", not by
 pasting a body into a comment so the next worker does not have to ask, not by putting the
@@ -89,12 +86,13 @@ content in a file under `/srv/data/projects` because that is where the other pro
 reach it. Each of those turns the mechanism off while leaving the shape of it in place,
 which is worse than not having it.
 
-## Read-only, and what that does not cover
+## Read-only, except the journal
 
-The tools here cannot write: no `notmuch tag`, no `notmuch new`, no `gcalcli add`, nothing in
-the corpus that opens a file for writing — the subcommand is a literal in each plugin's
-source, so there is no path to one. You therefore
-cannot damage the mail store or the calendar, and you do not need to be careful about that.
+The mail, calendar and corpus tools cannot write: no `notmuch tag`, no `notmuch new`, no
+`gcalcli add`, nothing in the corpus that opens a file for writing — the subcommand is a
+literal in each plugin's source, so there is no path to one. You cannot damage the mail store
+or the calendar. The one writer is `diurnus_note`, which appends to the journal's backlog;
+what it may write is the `diurnus` skill's rule.
 
 Be careful about the opposite: **reading more than the task needs.** `mail_search` returns
 summaries and `mail_show` returns bodies; prefer search, and open a thread when the task

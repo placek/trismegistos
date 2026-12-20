@@ -1,11 +1,18 @@
-# Why `default` is not a safe place to put content either
+# The side jobs, and the one that leaves
 
-`default` runs the local model, so it looks safe, and for the model itself it is. Its
-**side jobs** are not: `title_generation` is pinned to `openrouter/ibm-granite-4.0-h-micro`
-and `compression` to `openrouter/deepseek-v4.1-flash`, because running them on the local
-model would evict the orchestrator's KV cache from llama.cpp's single slot.
+Every auxiliary task the orchestrator runs is a way for a conversation to reach a model
+without a tool call. Where each one goes:
 
-So mail content that reaches a `default` session goes to OpenRouter the first time that
-conversation compacts. No tool call, no delegation, nothing in the transcript to notice.
-Those pins have a real reason and are not being removed; the answer is that content does
-not go there in the first place.
+| task | where | why |
+|---|---|---|
+| `compression` | the local model (`provider: auto`) | it is handed the whole conversation, mail bodies included. Local costs a pause on the single llama.cpp slot; remote would ship everything |
+| `title_generation` | off | it fires unprompted, once per session, for a string nobody reads twice |
+| `vision` | Claude Haiku, through the Anthropic API | the local model has no vision, and reading an image well matters more than keeping it local. Chosen, not overlooked |
+
+So `vision_analyze` is the one side job that leaves the machine, and it carries exactly the
+image it is given. Send an image because the task needs it read; never as a way to move
+content that would not be allowed on a card.
+
+The OpenRouter pins for titles and compression stay in `config.yaml` as comments: what they
+measured still holds, the premise (a profile that never holds private content) does not.
+See the sixth amendment to `docs/decisions/0006`.

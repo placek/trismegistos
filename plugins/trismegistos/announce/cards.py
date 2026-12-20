@@ -12,8 +12,8 @@ plugin exists to avoid.
 
 Three decisions worth keeping:
 
-* **The CLI, not the database.** `hermes kanban --board personal list --json` is a contract
-  Hermes maintains; `<root>/kanban/boards/personal/kanban.db` is a schema that can change
+* **The CLI, not the database.** `hermes kanban --board <board> list --json` is a contract
+  Hermes maintains; `<root>/kanban/boards/<board>/kanban.db` is a schema that can change
   under a plugin with no warning at all. Two subprocesses per finished card, at a 20-second
   tick, against a board that holds a handful of rows.
 * **The title carries the mark.** A card has no field for "nobody is waiting on this", and
@@ -57,7 +57,7 @@ class Cards:
         section = dict(cfg.get("cards") or {})
         self._enabled = bool(section.get("enabled", True))
         self._poll_s = float(section.get("poll_s", 20))
-        self._board = str(section.get("board", "personal"))
+        self._board = str(section.get("board", "default"))
         self._prefix = str(section.get("title_prefix", "buddy:"))
         self._max_chars = int(section.get("max_chars", 220))
         self._read_board = read_board or self._list_done

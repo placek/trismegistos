@@ -82,6 +82,16 @@ def test_record_accepts_an_inline_task(world):
     assert row["turn_key"] == outcomes.turn_key("Fix the failing test")
 
 
+def test_record_accepts_a_heavy_card_as_a_delegated_attempt(world):
+    """The heavy profile is the second receiver of a card (claudius first, heavy when claudius
+    fails). Before it was a value, a heavy outcome could not be recorded at all."""
+    res = rec(tool.Escalator(), receiver="heavy")
+    assert res["status"] == "recorded"
+    [row] = ledger_rows(world)
+    assert row["receiver"] == "heavy"
+    assert "heavy" in outcomes.DELEGATED_RECEIVERS
+
+
 def test_record_is_append_only_and_distinguishable(world):
     esc = tool.Escalator()
     rec(esc, verdict="pass", receiver="child", turn="First turn")

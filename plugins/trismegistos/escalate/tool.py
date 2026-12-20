@@ -1,7 +1,7 @@
 """``escalate``, ``escalation_mode``, ``escalation_status``.
 
-The shape of the thing: a local `delegate_task` child always goes first. When its
-acceptance check fails, the orchestrator parks the work and calls ``escalate`` with the
+The shape of the thing: a local attempt always goes first (a `delegate_task` child when
+this was written; delegation is a kanban card now). When its acceptance check fails, the orchestrator parks the work and calls ``escalate`` with the
 failure output. Laya is asked one question about that observed failure, the answer is put
 to the **user** through Hermes' human-approval gate, and only a human yes runs
 ``claude -p``. Every path writes one line to the decision log.
@@ -57,7 +57,7 @@ ESCALATE_SCHEMA = {
                                    "failed, trimmed to the lines that show the failure. Required: "
                                    "this is judged on an observed failure, not a prediction."},
         "attempt": {"type": "string",
-                    "description": "One line on what the local child did and why you think it failed."},
+                    "description": "One line on what the failed attempt did and why you think it failed."},
         "max_turns": {"type": "integer",
                       "description": "Override the turn cap; clamped to escalate.max_turns_ceiling."},
     },
@@ -88,9 +88,10 @@ RECORD_SCHEMA = {
         "ticket": {"type": "string",
                    "description": "The docs/issues/ ticket path the attempt was working."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
-                     "description": "Who did the work: 'inline' (you, directly), 'child' (a "
-                                    "delegate_task child) or 'claude' (an escalated Claude "
-                                    "Code run)."},
+                     "description": "Who did the work: 'inline' (you, directly), 'claude' (Claude "
+                                    "Code: a claudius card or an escalated run), 'heavy' (a "
+                                    "heavy card), or 'child' (legacy: a delegate_task child, "
+                                    "no longer used)."},
         "verdict": {"type": "string", "enum": list(outcomes.VERDICTS),
                     "description": "The verdict YOUR OWN run of the acceptance check gave: "
                                    "'pass' or 'fail'. The receiver's report is not evidence."},

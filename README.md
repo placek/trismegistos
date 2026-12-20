@@ -33,7 +33,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `branching` | git discipline: pin the base, cut a feature branch, atomic commits, `--no-ff` merge |
 | `conflicts` | resolve an in-progress merge or rebase |
 | `deepen` | scan a codebase for deepening opportunities and present them |
-| `delegate` | hand a bounded slice to `heavy` or `claudius` as a card; wait; verify; propose escalation |
+| `delegate` | hand a bounded slice to `claudius` (first) or `heavy` as a card; wait; verify |
 | `design` | deep-module vocabulary: module, interface, depth, seam, leverage |
 | `diagnose` | diagnosis loop for hard bugs and performance regressions |
 | `diurnus` | the journal's model: items, categories, what the app refuses, what the writer may add |

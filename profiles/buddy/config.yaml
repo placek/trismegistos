@@ -147,8 +147,8 @@ terminal:
   docker_image: trismegistos-sandbox:local
   docker_volumes:
     - /srv/data/projects:/srv/data/projects
-    # The journal, masked out. The robot asks for it with a card now, and a live microphone
-    # with a real shell is exactly the thing that must not be able to read the file itself.
+    # The journal, masked out. The robot reads it through diurnus_today/diurnus_backlog
+    # (read-only), and a live microphone with a real shell must not read the file itself.
     - /home/placek/.local/state/trismegistos/empty:/srv/data/projects/placek/diurnus-data:ro
   docker_env:
     HOME: /home/pn

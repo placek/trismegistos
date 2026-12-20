@@ -4,8 +4,8 @@ This directory is the house method: one folder per skill, each a `SKILL.md` with
 YAML frontmatter (`name` matching the folder, plus a `description`) and its
 reference files beside it. The running agent loads this directory live, lists
 every `description` in its index, and exposes every skill as a `/<name>`
-command; skills reach each other with `skill_view`. Two of them (`verify`,
-`delegate`) are pinned into every session, and everything else stays
+command; skills reach each other with `skill_view`. Three of them (`method`,
+`verify`, `delegate`) are pinned into every session (`skills.auto_load`), and everything else stays
 description-only until something loads it.
 
 Each skill's own `description` is the authoritative trigger — when it fires.
@@ -71,7 +71,7 @@ its work to another procedure, but it starts and finishes inside one run.
 
 | Skill | What it does |
 |---|---|
-| `delegate` | Hands work bigger than a surgical edit to `heavy` or `claudius` as a kanban card, waits for it with `kanban_await`, verifies what comes back, and proposes the judged door when a check fails |
+| `delegate` | Hands work bigger than a surgical edit to `claudius` first, or `heavy` when claudius fails, as a kanban card; waits for it with `kanban_await` and verifies what comes back |
 | `diagnose` | The diagnosis loop: build a tight red loop first, reproduce, minimise, rank falsifiable hypotheses, instrument, fix behind a regression test |
 | `repo` | Chooses the repository a session works in: `repo_select` scans `/srv/data/projects/<org>/<repo>`, moves the session's working directory there, and the turn ends so the move lands |
 | `refactor` | Changes shape without changing behaviour: one named technique per step, tests green before and after, red means revert |
@@ -127,7 +127,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | Proposing when an item should fall, against the calendar | `schedule` | `intake`, which never proposes a date of its own |
 | The code-smell baseline | `audit` | `refactor` |
 | Design vocabulary | `design` | `tdd`, `refactor`, `deepen` |
-| Delegation and escalation | `delegate` | `implement`, `ship` |
+| Delegation to claudius and heavy | `delegate` | `implement`, `ship` |
 | Anything temporary: where it lives, when it dies | `scratch` | `deepen`, `handover`, `prototype`, `diagnose`, `sources`, `branching` |
 | Which skill to reach for, and what needs a yes | `method` | pinned in every session; the gate hook enforces it |
 | Test seams and the red-green loop | `tdd` | `implement`, `delegate`, `ship`, `diagnose` |
