@@ -13,9 +13,9 @@ checked from the checkout are marked `TODO(verify)`.
 ## Memory
 
 - The model is a Qwen3.8 27B at IQ3_S with an MTP head, 128k context, q4_0 KV cache, on a
-  16 GB GPU (`llama/presets.ini`, which also records the VRAM arithmetic). TODO(verify): the
-  operator will confirm the hardware; earlier text here described a 24 GB, GPU-less box and
-  MTP off, which the preset contradicts.
+  16 GB RTX 5080 (`llama/presets.ini` records the VRAM arithmetic: about 2.4 GiB free at 128k
+  with q4_0). The host's other parts are in [overview.md](overview.md). Earlier text here
+  described a 24 GB, GPU-less box and MTP off; that was wrong.
 
 ## Concurrency
 

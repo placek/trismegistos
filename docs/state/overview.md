@@ -40,9 +40,22 @@ answers out loud, read-only.
 
 ## The box
 
-`llama/presets.ini` names the host `alpha` (an RTX 5080 with 16 GB and 123 GiB of RAM).
-TODO(verify): the operator will confirm the hardware; the older figures in this file (a
-Ryzen 5600G, no GPU, 24 GB) did not match the router's own preset and were removed.
+The host is `alpha`, built from parts (per the operator's invoice, 2026-12-20):
+
+| part | what |
+|---|---|
+| CPU | AMD Ryzen 9 9950X3D (16 cores, 128 MB cache) |
+| GPU | MSI GeForce RTX 5080 Suprim Liquid SOC, 16 GB GDDR7 |
+| RAM | 192 GB DDR5-5200 (Corsair Vengeance, 4 x 48 GB) |
+| Disk | Patriot VP4300 Lite 4 TB, M.2 NVMe, PCIe Gen4 |
+| Board | ASRock B650M PRO RS |
+| Network | Intel X550 (10 GbE) |
+| Power | Gigabyte UD1300GM PG5, 1300 W, ATX 3.0 |
+
+The model sits entirely on the GPU (a dense 27B at IQ3_S with a 128k q4_0 KV cache; the VRAM
+arithmetic is in `llama/presets.ini`); Laya and the rest run on the CPU. Note that
+`presets.ini` still says "123 GiB RAM", which does not match 192 GB installed; the comment
+predates this and is left for the operator to confirm which figure the OS reports.
 
 ## How it runs locally
 
