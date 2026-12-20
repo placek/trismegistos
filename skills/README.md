@@ -47,7 +47,7 @@ something to hold to — which is what separates them from a procedure.
 
 | Skill | What it owns |
 |---|---|
-| `method` | How a skill is chosen: the three shapes, the act-to-rule index, what starts itself, what reaches the approval gate. Pinned in every session |
+| `method` | How a skill is chosen: the three shapes, the act-to-rule index, what starts itself, what reaches the approval gate, and the definition of done. Pinned in every session |
 | `verify` | The evidence gate: no "done", "fixed" or "passing" without a command run in this session and its output read |
 | `branching` | How work moves through git: pin the base, cut a feature branch, atomic commits, `--no-ff` merge carrying the work summary |
 | `security` | Secret and data classes, where a secret lives, redaction, rotation after exposure, and security at the spec gate |
