@@ -85,9 +85,9 @@ def lines(world):
     return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
 
 
-def door(world, *, approve=True, mode="auto"):
+def door(world, *, approve=True):
     gate = {"allowed": approve, "reason": "test"}
-    return handoff.Handoff(approver=lambda *a, **k: gate, mode_of=lambda kwargs: mode)
+    return handoff.Handoff(approver=lambda *a, **k: gate)
 
 
 def hand_over(door_, world, **over):
@@ -141,7 +141,7 @@ def test_a_refusal_launches_nothing_and_logs_one_line(world):
 def test_a_broken_gate_is_a_refusal_not_a_hand_off(world):
     def explode(*a, **k):
         raise RuntimeError("gate is down")
-    out = json.loads(handoff.Handoff(approver=explode, mode_of=lambda k: "auto").task(
+    out = json.loads(handoff.Handoff(approver=explode).task(
         {"brief": "do it", "workdir": str(world["repo"])}, session_id="s1"))
     assert out["status"] == "refused" and runs(world) == []
     assert "gate is down" in out["gate"]["reason"]
@@ -149,8 +149,7 @@ def test_a_broken_gate_is_a_refusal_not_a_hand_off(world):
 
 def test_no_interactive_user_is_recorded_as_blocked(world):
     gate = {"allowed": False, "reason": "no interactive user/gateway present; BLOCKED (fail-closed)"}
-    out = json.loads(handoff.Handoff(approver=lambda *a, **k: gate,
-                                     mode_of=lambda k: "auto").task(
+    out = json.loads(handoff.Handoff(approver=lambda *a, **k: gate).task(
         {"brief": "do it", "workdir": str(world["repo"])}, session_id="s1"))
     assert out["status"] == "refused"
     assert [l["decision"] for l in lines(world)] == ["blocked_no_human"]
@@ -162,7 +161,7 @@ def test_the_prompt_shows_where_and_what_is_handed_over(world):
     def approve(tool_name, reason, rule_key):
         seen.update(tool=tool_name, reason=reason, key=rule_key)
         return {"allowed": False}
-    hand_over(handoff.Handoff(approver=approve, mode_of=lambda k: "auto"), world,
+    hand_over(handoff.Handoff(approver=approve), world,
               brief="Rewrite the parser so it keeps comments")
     assert str(world["repo"]) in seen["reason"]
     assert "Rewrite the parser so it keeps comments" in seen["reason"], \
@@ -292,13 +291,6 @@ def test_a_ticket_outside_the_workdir_is_refused(world, tmp_path):
     stray.write_text("# elsewhere\n")
     out = hand_over(door(world), world, ticket=str(stray))
     assert "outside the workdir" in out["error"] and runs(world) == []
-
-
-def test_mode_local_refuses_without_launching(world):
-    out = hand_over(door(world, mode="local"), world)
-    assert out["status"] == "refused" and runs(world) == []
-    assert [l["decision"] for l in lines(world)] == ["disabled_mode"]
-    assert "escalation_mode" in out["next"], "the refusal has to name the switch that undoes it"
 
 
 def test_disabled_in_settings_refuses(world, monkeypatch):

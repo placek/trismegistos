@@ -24,7 +24,7 @@ from . import settings
 # gate answered yes, then "ran" (or "stopped") when the outcome is known. Both carry the
 # same `run` id, which is what joins them -- and every row carries `door`, so a reader can
 # tell which entry point it came through without inferring it from which fields are null.
-DECISIONS = ("off", "disabled_mode", "bad_input", "locked_out", "in_flight", "refused",
+DECISIONS = ("off", "bad_input", "locked_out", "in_flight", "refused",
              "blocked_no_human", "failed_to_start", "launched", "ran", "stopped")
 
 

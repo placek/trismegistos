@@ -591,11 +591,11 @@ plugins:
   # trismegistos/repo — local: repo_select, the typed /repo. Scans /srv/data/projects/<org>/<repo>
   #   and moves THIS session's working directory (and its Desktop Project) into one repo.
   #   Settings in repo.yaml beside this file. The cwd is otherwise fixed at launch.
-  # trismegistos/escalate — local: escalate, escalation_mode, escalation_status,
-  #   record_outcome, claude_task, claude_status, claude_stop. Claude Code on the Max
-  #   subscription, headless, through two doors: `escalate` for a ticket a local attempt
-  #   failed, after Laya advises and you confirm; `claude_task` for work you asked to hand
-  #   over, with no judge, running in the background and polled with `claude_status`.
+  # trismegistos/escalate — local: claude_card, claude_task, claude_status, claude_stop,
+  #   kanban_await, record_outcome. Claude Code on the Max subscription, headless, through
+  #   two doors, both confirmed by the user: `claude_card` puts the brief on the board for
+  #   `claudius`; `claude_task` runs it in the background, polled with `claude_status`.
+  #   `record_outcome` is the ledger.
   #   Settings in escalate.yaml beside this file. Safe to enable before that gate is proven
   #   to reach a human: both doors fail closed, so an unreachable gate means they refuse
   #   rather than run.

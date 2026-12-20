@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from . import approval_token, runner, settings
-from .tool import request_approval
+from .approval import request_approval
 
 logger = logging.getLogger(__name__)
 

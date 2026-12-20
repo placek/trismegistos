@@ -10,8 +10,7 @@
   `heavy`, not for retrying `claudius` before the reset.
 - A hand-off is the user's to start: `claude_card` and `claude_task` ask them first, and
   that is not a step you skip or answer for them.
-- `escalation_mode` set to `local` turns Claude Code off for the session, and `claude_task`
-  refuses. Check `escalation_status()` if you are unsure where the session stands.
+- `claude_status()` says where a run stands, and whether the subscription is locked out.
 - When the work mixes mechanical changes (renames, index entries, placeholder masking) with
   meaning-level ones (rewriting a claim, choosing between alternatives), scope the brief to
   the mechanical half and put the meaning-level findings in Out of scope as *report, not
