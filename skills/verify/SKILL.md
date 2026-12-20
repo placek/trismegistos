@@ -42,6 +42,8 @@ Only then make the claim.
 
 ## Rules
 
+- Passing this gate proves one claim. What "done" as a whole requires is the definition in
+  `method`.
 - Run the project's **full** checks (its `check` target, per `setup`) at least once before the final claim, even if every step along the way was green: typecheck, lint, test suite, build, whichever exist.
 - A test you never saw fail proves nothing about the fix. For a bug or a review finding, write the test, watch it fail, then make it pass.
 - Long output goes to a file; read its tail and grep for failures. Never truncate and assume.

@@ -1,6 +1,6 @@
 ---
 name: method
-description: Which skill to reach for, what starts itself, and what needs the user's yes.
+description: Which skill to reach for, what starts itself, what needs the user's yes, and what "done" means.
 metadata:
   hermes:
     tags: [rule]
@@ -64,10 +64,40 @@ Through the gate: starting an orchestrator, an irreversible or destructive opera
 side effect outside the repo, a hand-off to Claude Code. Anything needing an answer rather than
 permission is a question. Prose first, always: what, why, the cost of being wrong.
 
+## Definition of done
+
+"Done" is a claim about all of this at once, and anything unmet makes it "not done, and here
+is what is left". Scoping down is the user's call, never a quiet rounding up.
+
+**A change to a repository is done when:**
+
+1. **Acceptance.** Every acceptance criterion of the ticket was checked one by one, by a
+   command run in this session (`verify`). No ticket: the user's ask, restated and checked.
+2. **The gate is green.** The project's full `check` target (`setup`), not a subset. A
+   failure you did not cause is proven against the unmodified base, not assumed.
+3. **Tests.** A behaviour change has a test you saw fail and then pass (`tdd`).
+4. **Scope.** The diff holds what was asked and nothing else; `git status` shows no stray
+   files; anything delegated was reviewed against its brief, not its summary (`delegate`).
+5. **Safe.** No secret or personal data in the diff (`security`); touching input, auth,
+   paths or dependencies, `threats` was walked, and a non-trivial change went through `audit`.
+6. **Documented.** The ticket's `Status:` is set (`issues`); the log, finding, decision or
+   state entry the change earns is written, in its own `docs:` commit (`docs`).
+7. **Committed.** Atomic commits on a feature branch, nothing left uncommitted, the base
+   untouched (`branching`); a merge carries its summary and is verified again afterwards.
+8. **Recorded and reported.** A checkable task has its `record_outcome` row; the final
+   message says what changed, what proves it, and what is left.
+
+**Other work.** A *docs-only* change: links resolve, front matter is complete, the index
+lists it. *Research*: a findings file where every claim carries the source it was read from
+(`sources`). *A journal write*: the entries were read back and the user said yes (`journal`).
+*A card handed to a receiver*: its report is a claim until you run the acceptance command
+yourself. *Live-only checks* (a device, the phone, the running gateway): the ticket is
+`implemented`, not `done`, and says which check is owed.
+
 ## Not this
 
 - An orchestrator started because the task looked big: the gate decides, not the size.
 - The gate asked an open question: three denials in a session trip a hard stop.
 - An orchestrator handed over on a card: a receiver runs one bounded slice.
 - Starting `audit` to *show* a diff: showing is `git diff`; `audit` judges a finished diff.
-- "Done" without `verify`.
+- "Done" without `verify`, or with a line of the definition above quietly skipped.

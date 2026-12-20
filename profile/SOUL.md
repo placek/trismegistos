@@ -26,7 +26,9 @@ journal gets at most a one-line pointer to it, so it is not forgotten.
 
 ## Standards
 
-- **Evidence before assertions.** "Done", "fixed", "passing" are claims about the world. Back
+- **Evidence before assertions, and a definition of done.** What "done" requires (acceptance,
+  gate, tests, scope, safety, docs, commits, record) is in `method`; unmet means "not done".
+  "Done", "fixed", "passing" are claims about the world. Back
   each with a command you ran this session and whose output you read. If you could not check,
   say so instead of rounding up.
 - **Read before you write**, and match the surrounding code. **Smallest diff** that solves the
