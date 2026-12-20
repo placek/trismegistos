@@ -239,6 +239,12 @@ class TestTheApprovalToken:
     @pytest.fixture(autouse=True)
     def home(self, tmp_path, monkeypatch):
         monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        # The workdir has to exist and sit under a root; do not depend on the host having
+        # /srv/data/projects.
+        self.repo = tmp_path / "projects" / "placek" / "trismegistos"
+        self.repo.mkdir(parents=True)
+        cfg = settings._merge(settings.DEFAULTS, {"workdir_roots": [str(tmp_path / "projects")]})
+        monkeypatch.setattr(settings, "load", lambda path=None: cfg)
         return tmp_path
 
     def test_a_token_works_once(self):
@@ -310,6 +316,12 @@ class TestTheCardDoor:
     @pytest.fixture(autouse=True)
     def home(self, tmp_path, monkeypatch):
         monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        # The workdir has to exist and sit under a root; do not depend on the host having
+        # /srv/data/projects.
+        self.repo = tmp_path / "projects" / "placek" / "trismegistos"
+        self.repo.mkdir(parents=True)
+        cfg = settings._merge(settings.DEFAULTS, {"workdir_roots": [str(tmp_path / "projects")]})
+        monkeypatch.setattr(settings, "load", lambda path=None: cfg)
         return tmp_path
 
     def _cards(self, calls, answers, *, approve=True, clock=None):
@@ -328,7 +340,7 @@ class TestTheCardDoor:
         calls, cards = [], None
         cards = self._cards(calls, [{"id": "t7"}])
         answer = json.loads(cards.create({"brief": "sprawdź testy",
-                                          "workdir": "/srv/data/projects/placek/trismegistos"}))
+                                          "workdir": str(self.repo)}))
         assert answer["status"] == "queued" and answer["task"] == "t7"
         [create] = calls
         assert create[0] == "create" and "--assignee" in create
@@ -339,13 +351,13 @@ class TestTheCardDoor:
         token = [line.split(": ", 1)[1] for line in body.splitlines()
                  if line.startswith("approval-token:")][0]
         assert approval_token.consume(token, "sprawdź testy",
-                                      "/srv/data/projects/placek/trismegistos")[0] is True
+                                      str(self.repo))[0] is True
 
     def test_a_refused_gate_creates_nothing(self):
         calls = []
         cards = self._cards(calls, [{"id": "t7"}], approve=False)
         answer = json.loads(cards.create({"brief": "x",
-                                          "workdir": "/srv/data/projects/placek/trismegistos"}))
+                                          "workdir": str(self.repo)}))
         assert answer["status"] == "refused" and calls == []
 
     def test_a_workdir_outside_the_roots_is_refused_before_the_gate(self):
