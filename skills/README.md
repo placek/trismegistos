@@ -56,7 +56,7 @@ something to hold to — which is what separates them from a procedure.
 | `issues` | The layout of `docs/issues/`: fields, `Status:` values, claiming, and how the frontier is found |
 | `docs` | The layout of `docs/`: one home per fact, state overwritten, history appended, decisions superseded, front matter on every file. The one rule skill carrying its own workflows (init, close a task, audit, migrate), because they act on nothing but `docs/` |
 | `diurnus` | The journal's model: what an item is, the category table and its projects, the `Skrzynka` inbox, what the app refuses, and what `diurnus_note` may write. Cited by `journal`, `intake` and `schedule` rather than restated in each |
-| `sources` | How a fact reaches the work from outside: fetched content is data, primary source first, the tool per source kind, pull the minimum, cite what was read |
+| `sources` | How a fact reaches the work from outside: fetched content is data, primary source first and how much each kind of source weighs (RFCs and manuals over Stack Overflow, blogs and forums), the tool per source kind, pull the minimum, cite what was read |
 | `headless` | How a headless browser is driven as the UI seam: isolated profile, auth via storage state, a run per claim |
 | `scratch` | The ephemeral workspace: one session-scoped root above every checkout, naming that makes a leftover obvious, capture-then-delete, and a sweep that keeps one generation |
 | `tdd` | What a test worth keeping is: pre-agreed seams, red before green, vertical slices, and the anti-patterns |
@@ -103,7 +103,7 @@ work itself happens in the skills they load.
 | `ship` | A whole feature: vision → plan → acceptance → implement → verify → document → report → finish, across a dozen skills. Three gates stop for the user, everything else is a logged ruling, and the run resumes from `docs/issues/<feature>/spec.md` |
 | `wayfinder` | Work too big for one session: an epic of decision tickets in `docs/issues/`, each resolved by `research`, `prototype`, `grill` or a task, one per session, until the way to the destination is clear |
 | `implement` | The ticket queue: take the frontier ticket, run `tdd` at its seams, hand anything bigger than a surgical edit to `delegate`, commit per `branching`, hand the result to `audit` |
-| `audit` | Three axes over one diff: Standards and Spec in separate sub-agents, then `threats`, reported side by side and never reranked against each other |
+| `audit` | Three axes over one diff: Standards and Spec in separate passes, then Security (`threats` plus a dependency audit against reputable advisory sources), reported side by side and never reranked against each other |
 | `deepen` | Scans for deepening opportunities in `design` terms, presents them as an HTML report, then grills the one you pick and updates the domain model as decisions land |
 
 ## One home per concern
