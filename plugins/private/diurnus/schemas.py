@@ -1,6 +1,7 @@
 """Tool schemas — what the model is told it can do with the journal.
 
-Two read, one write, and the write is wider than it used to be: entries now go into the
+Two read, three write (`diurnus_note` appends; `diurnus_edit` and `diurnus_drop` act on an
+entry already there), and the write is wider than it used to be: entries now go into the
 BACKLOG, as tasks or notes, because that is what Paweł asked for. Everything it still cannot
 do has to be said out loud in the description, clearly enough to beat the reflex -- a small
 model holding one write tool and hearing "odhacz Cardio" will otherwise answer "odhaczyłem".

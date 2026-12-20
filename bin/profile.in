@@ -19,11 +19,10 @@ export DO_NOT_TRACK=1
 # profile's HERMES_HOME would fork the board per profile and break the dispatcher/worker
 # handoff" (hermes_cli/kanban_db.py, kanban_home).
 #
-# So the board is the boundary mail does not cross. `personal` carries the mail and
-# calendar cards; `default` carries the code work the heavy profile picks up. A dispatched
-# worker resolves its board through the pin the dispatcher injects and "physically cannot
-# see other boards" -- which makes this export the default for anything launched by hand,
-# not the enforcement. The enforcement is that the two files are different files.
+# There is one board now, `default`, which carries the cards for `claudius` and `heavy`
+# (the mail and calendar cards of the old `personal` board went away with their profiles).
+# This export is the default for anything launched by hand; a dispatched worker resolves its
+# board through the pin the dispatcher injects.
 export HERMES_KANBAN_BOARD="@KANBAN_BOARD@"
 
 # @LOCAL_ONLY_BEGIN@

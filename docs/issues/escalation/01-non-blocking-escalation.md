@@ -1,6 +1,8 @@
 # 01: Make escalation non-blocking, so a run can take longer than six minutes
 
-Status: ready-for-agent
+Status: wontfix
+
+> Closed 2026-12-20: the failure-driven `escalate` tool this ticket is about was removed (delegation is a card for `claudius`, then `heavy`; decision 0003 amendment), so there is nothing left to build.
 Blocked by: none
 
 ## What already exists (2026-12-16)

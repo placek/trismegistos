@@ -1,6 +1,6 @@
 """One escalated run at a time, across processes.
 
-Two `escalate` calls in one assistant message already cannot overlap: a plugin tool is not
+Two hand-off calls in one assistant message already cannot overlap: a plugin tool is not
 in Hermes' parallel-safe sets, so the dispatcher serialises them. Two Hermes *sessions* can,
 and nothing else stops two `claude` processes editing one checkout at once -- which is the
 failure that turns a half-applied change into an unreadable one.
@@ -79,7 +79,7 @@ def acquire(ticket: str) -> Optional[Holder]:
         if holder is not None and holder.alive:
             return holder
         # Stale, or unreadable: take it over. An unparseable lock left by a crash must not
-        # disable escalation permanently.
+        # disable hand-offs permanently.
         try:
             target.unlink()
             fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -93,8 +93,7 @@ def acquire(ticket: str) -> Optional[Holder]:
 def adopt(pid: int) -> None:
     """Hand the lock we hold to the process it is really about.
 
-    A blocking `escalate` call is itself the run, so Hermes' pid is the right holder. A
-    backgrounded one is not: the call returns in a second and the run keeps going for an
+    Hermes' pid is the wrong holder for a backgrounded run: the call returns in a second and the run keeps going for an
     hour, so a lock holding Hermes' pid would read as held for as long as Hermes lives and
     be freed the moment it dies -- both backwards. With the claude pid in the file, the
     lock expires exactly when the run it names does, and the stale-takeover path above is

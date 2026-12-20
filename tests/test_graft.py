@@ -57,6 +57,7 @@ def world(tmp_path, monkeypatch):
     (repo / "lib.py").write_text("x = 1\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "init")
+    git(repo, "checkout", "-q", "-b", "feature/wire")     # wiring never commits on the base
     cfg = settings._merge(settings.DEFAULTS, {"bin": str(fake), "workdir_roots": [str(projects)]})
     return {"repo": repo, "cfg": cfg, "log": log, "projects": projects}
 
@@ -83,6 +84,16 @@ def test_wires_and_commits_only_graft_files(world):
     assert log_lines(world)[0]["argv"] == ["init", "--no-global", "--no-statusline", "--no-build",
                                            "--agents", "agents", "claude"]
     assert all(l["dnt"] == "1" for l in log_lines(world))
+
+
+@pytest.mark.parametrize("trunk", ["main", "master"])
+def test_the_base_branch_is_never_wired(world, trunk):
+    repo = world["repo"]
+    git(repo, "checkout", "-q", "-B", trunk)
+    head = git(repo, "rev-parse", "HEAD")
+    r = wiring.ensure(str(repo), world["cfg"], set())
+    assert r["status"] == "skipped" and "base branch" in r["reason"] and "branching" in r["reason"]
+    assert git(repo, "rev-parse", "HEAD") == head and log_lines(world) == []
 
 
 def test_already_wired_repo_is_left_alone(world):

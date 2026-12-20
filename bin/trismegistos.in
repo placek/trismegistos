@@ -12,15 +12,16 @@ export PATH="@PREFIX@/tools/graft/node_modules/.bin:$PATH"
 export DO_NOT_TRACK=1
 # The handoff tools. `agent.coding_context: focus` collapses the toolset to `coding` plus
 # MCP servers (agent/coding_context.py, _posture_toolsets), and the kanban tools are in
-# neither -- so with delegate_task off and no pin here the orchestrator would have no way
-# to hand work to the heavy profile at all. An explicit pin is also what stops the
+# neither -- so a TUI session without this pin could not use kanban_create. The cards the
+# orchestrator is told to write do not depend on it: `claude_card`, `heavy_card` and
+# `kanban_await` are plugin tools in `coding`, present on every surface. An explicit pin is also what stops the
 # collapse (coding_context.py: "apply it only when the user hasn't pinned a selection"),
 # which is why `coding` has to be named again rather than added to.
 #
-# TUI-only on purpose, and TUI-only as a fact: tui_gateway/agent_factory.py is the single
+# TUI-only as a fact: tui_gateway/agent_factory.py is the single
 # reader. The dispatched workers get their own toolsets from their own profile.
 export HERMES_TUI_TOOLSETS=coding,kanban
-# Child processes (delegate_task, the sandbox, graft) read keys from their
+# Child processes (the sandbox, graft, claude -p) read keys from their
 # environment rather than from Hermes' own config, so the profile's .env has to be
 # exported here and not merely read by Hermes.
 if [ -f "$HERMES_HOME/.env" ]; then

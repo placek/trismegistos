@@ -1,20 +1,20 @@
 """The third door onto Claude Code, and the only one shaped like a card.
 
-`escalate` hands over a ticket a local attempt already failed. `claude_task` hands over work
-the user asked for, in the background, polled by hand. This one hands the same work over as a
-**kanban card**, which buys four things the background handle does not:
+`claude_task` hands over work the user asked for, in the background, polled by hand. This one
+hands the same work over as a **kanban card**, which buys four things the background handle
+does not:
 
 * a row you can look at, with a status, instead of a pid nobody remembers;
 * a workspace to put a report in;
 * a summary the announce watcher can read out loud when the run ends;
 * `kanban_await`, so the asking session can actually wait for the answer.
 
-The run itself is identical -- the `claude` profile's worker calls `claude_task`, which is the
+The run itself is identical -- the `claudius` profile's worker calls `claude_task`, which is the
 same launcher, the same run-lock, the same lockout. What is new is who holds the leash.
 
 **Waiting has a ceiling and it is not ours.** Hermes abandons a sequential tool call at 420 s
 (`agent/tool_executor.py: _DEFAULT_CONCURRENT_TOOL_TIMEOUT_S`) and a plugin tool cannot join the
-exempt frozenset. So `kanban_await` caps at 380 s like `escalate` does, and a longer run is
+exempt frozenset. So `kanban_await` caps at 380 s, and a longer run is
 waited for in several calls rather than one. On the last one it marks the card, and the
 announce watcher reads it out when it finally closes -- which is the only thing that still works
 when the asking session is long gone.
@@ -45,6 +45,10 @@ BOARD = "default"
 #: Claude Code binary itself -- `shutil.which("claude")` in `runner.resolve_bin` then returns
 #: the wrapper and this rung launches Hermes.
 ASSIGNEE = "claudius"
+#: The fallback receiver: Hermes on Claude through the metered API. `heavy_card` is how the
+#: orchestrator reaches it from every surface -- `kanban_create` lives in a toolset that the
+#: `focus` posture drops on the Desktop and Telegram, while a plugin tool in `coding` stays.
+HEAVY = "heavy"
 #: What a card's title gets when `kanban_await` gives up waiting, so the announce watcher
 #: knows this is one somebody stopped listening for.
 AWAIT_PREFIX = "await:"
@@ -86,6 +90,32 @@ CARD_SCHEMA = {
             },
         },
         "required": ["brief", "workdir"],
+    },
+}
+
+HEAVY_SCHEMA = {
+    "description": (
+        "Hand a piece of work to the `heavy` profile (Hermes on Claude, metered API billing) "
+        "as a kanban card. Use it when `claudius` failed or is locked out of the subscription, "
+        "or when the work is thinking over text with no checkout. It asks the user first: it "
+        "spends real money. Say what claudius tried, if it did, in the brief.\n"
+        "\n"
+        "Wait for it with kanban_await, like any other card."),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "brief": {
+                "type": "string",
+                "description": ("What must be true afterwards, where, and the exact command "
+                                "that proves it. The receiver has none of this conversation."),
+            },
+            "workdir": {
+                "type": "string",
+                "description": ("Absolute path to the checkout it works in. Omit for work over "
+                                "text that needs no checkout."),
+            },
+        },
+        "required": ["brief"],
     },
 }
 
@@ -184,6 +214,45 @@ class Cards:
                     "kanban_await(task) and tell the user you are waiting; do not launch "
                     "claude_task for the same work.",
         })
+
+    def create_heavy(self, args: Dict[str, Any], **kwargs: Any) -> str:
+        """A card for `heavy`. No token: it is a Hermes worker on the API, not `claude -p`,
+        so the user's yes is the gate here and nothing needs to travel with the card."""
+        cfg = settings.load()
+        if not cfg["enabled"]:
+            return _json({"status": "off", "next": "Hand-offs are switched off in escalate.yaml."})
+        brief = " ".join(str(args.get("brief") or "").split())
+        if not brief:
+            return _error("brief is required: the receiver has none of this conversation.")
+        brief = brief[: int(cfg["brief_chars"])]
+        workdir: Optional[Path] = None
+        if args.get("workdir"):
+            try:
+                workdir = runner.check_dir(str(args["workdir"]), cfg["workdir_roots"])
+            except runner.EscalateError as exc:
+                return _error(str(exc))
+        where = f"in {workdir}" if workdir else "over text, with no checkout"
+        reason = (f"Hand work to the heavy profile as a card, {where}. It runs on the metered "
+                  f"Anthropic API and bills per turn. The brief: {brief[:220]}")
+        try:
+            gate = self._approve("heavy_card", reason, f"heavy_card:{workdir or '-'}")
+        except Exception as exc:                            # noqa: BLE001 - a broken gate
+            return _error(f"the approval gate could not be reached: {type(exc).__name__}: {exc}")
+        if not bool(gate.get("allowed", gate.get("approved", False))):
+            return _json({"status": "refused", "reason": gate.get("reason") or "user declined",
+                          "next": "The user said no. Do not ask again in this turn."})
+        body = brief + (f"\n\nworkdir: {workdir}" if workdir else "")
+        argv = ["create", f"heavy: {brief[:TITLE_CHARS]}", "--assignee", HEAVY, "--body", body]
+        if workdir:
+            argv += ["--workspace", str(workdir)]
+        card = _card_id(self._kanban(argv))
+        if not card:
+            return _error("the card could not be created.")
+        logger.info("escalate: card %s for heavy %s", card, where)
+        return _json({"status": "queued", "task": card,
+                      "workdir": str(workdir) if workdir else None,
+                      "next": "The dispatcher picks it up on its next tick (10 s). Wait for it "
+                              "with kanban_await(task) and tell the user you are waiting."})
 
     # -- the wait ----------------------------------------------------------------
 
@@ -314,6 +383,10 @@ def register(ctx, cards: Optional[Cards] = None) -> Cards:
                       handler=cards.create,
                       description="Hand work to Claude Code as a card you can wait on.",
                       emoji="🗂️")
+    ctx.register_tool(name="heavy_card", toolset="coding", schema=HEAVY_SCHEMA,
+                      handler=cards.create_heavy,
+                      description="Hand work to the heavy profile as a card you can wait on.",
+                      emoji="🏋️")
     ctx.register_tool(name="kanban_await", toolset="coding", schema=AWAIT_SCHEMA,
                       handler=cards.wait,
                       description="Wait for a card and return its result.", emoji="⏳")

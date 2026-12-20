@@ -1,10 +1,9 @@
 """Claude Code runs that outlive the tool call that started them.
 
-``escalate`` waits for its subprocess, which is why it is capped at 380 s: past Hermes'
-420 s tool deadline the call is abandoned while the process keeps editing the checkout.
-A hand-off the user asked for is the opposite shape -- the work is handed over whole, and
-an hour is a normal length for it -- so here the subprocess is *not* waited on. The call
-launches it, writes a record, and returns a handle; ``collect`` reads the outcome later,
+A subprocess a tool call waited on would be capped by Hermes' 420 s tool deadline: past
+it the call is abandoned while the process keeps editing the checkout. A hand-off the user
+asked for is the opposite shape -- the work is handed over whole, and an hour is a normal
+length for it -- so the subprocess is *not* waited on. The call launches it, writes a record, and returns a handle; ``collect`` reads the outcome later,
 possibly in a different Hermes session.
 
 Three consequences of not waiting, each deliberate:
@@ -15,9 +14,9 @@ Three consequences of not waiting, each deliberate:
   ``result`` envelope ``--output-format json`` would have printed, and ``runner.parse``'s
   reverse line scan already finds the last JSON object in the output -- so the parser,
   the limit detection and the reset reading are reused unchanged.
-- **The run-lock names the claude pid, not Hermes'.** ``escalate`` holds the lock for the
-  duration of its own call, so its pid is the right holder; here the holder has to be the
-  thing whose death frees the rung.
+- **The run-lock names the claude pid, not Hermes'.** Hermes' pid would read as
+  held for as long as Hermes lives; the holder has to be the thing whose death frees the
+  rung.
 - **The exit code is lost.** A detached process cannot be reaped by a later session, so
   ``collect`` passes 0 and lets the envelope's own ``is_error`` decide. A run killed
   before it printed one has no envelope at all, which ``parse`` already reports as an
@@ -208,7 +207,7 @@ def launch(cfg: dict, brief: str, workdir: Path, *, ticket: Optional[Path] = Non
     """
     started = time.time()
     run_id = datetime.fromtimestamp(started).strftime("%Y%m%d-%H%M%S")
-    cmd = runner.command(cfg, brief, max_turns, stream=True)
+    cmd = runner.command(cfg, brief, max_turns)
     runs_dir().mkdir(parents=True, exist_ok=True)
     try:
         out = transcript_path(run_id).open("wb")

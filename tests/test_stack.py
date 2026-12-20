@@ -45,10 +45,8 @@ CONFIG = {
 }
 
 
-ESCALATE = {"workdir_roots": ["/srv/data/projects"], "max_turns": 15, "max_turns_ceiling": 40,
-            "judge_url": "http://127.0.0.1:8090/judge", "timeout_s": 380,
-            "background_timeout_s": 7200, "background_max_turns": 60,
-            "background_max_turns_ceiling": 200}
+ESCALATE = {"workdir_roots": ["/srv/data/projects"], "background_timeout_s": 7200,
+            "background_max_turns": 60, "background_max_turns_ceiling": 200}
 
 
 def check(presets=PRESETS, config=CONFIG, port=8090, escalate=None, local=None):
@@ -306,28 +304,12 @@ def test_coding_context_must_be_focus():
     assert "not 'focus'" in msg
 
 
-def test_the_escalation_settings_must_agree_with_the_shim():
+def test_the_escalation_settings_must_be_consistent():
     # Absent settings are not an error: the caller may not have them.
     assert stack.problems(stack.parse(PRESETS), CONFIG, 8090, None) == []
 
     [msg] = check(escalate={**ESCALATE, "workdir_roots": []})
     assert "every workdir is refused" in msg
-
-    [msg] = check(escalate={**ESCALATE, "max_turns": 99})
-    assert "clamped below itself" in msg
-
-    # Drifted off the shim's port: it would judge with a different Laya, or a dead port.
-    [msg] = check(escalate={**ESCALATE, "judge_url": "http://127.0.0.1:8088/judge"})
-    assert "not the effort shim on port 8090" in msg
-
-    # Past Hermes' deadline the subprocess is abandoned, not killed.
-    [msg] = check(escalate={**ESCALATE, "timeout_s": 1800})
-    assert "abandoned rather than" in msg and "420" in msg
-
-    # The backgrounded door has the opposite rule: nothing waits on it, so its ceiling must
-    # be LONGER than the blocking call's or claude_task buys nothing over escalate.
-    [msg] = check(escalate={**ESCALATE, "background_timeout_s": 300})
-    assert "makes claude_task pointless" in msg
 
     [msg] = check(escalate={**ESCALATE, "background_max_turns": 999})
     assert "clamped below itself on every hand-off" in msg

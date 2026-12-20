@@ -1,33 +1,25 @@
-"""Join the outcome ledger to the two prediction logs and bucket by threshold.
+"""Join the outcome ledger to the effort prediction log and bucket by threshold.
 
 Pure functions over lists of rows: no Hermes, no files, no network. ``make report``
 (scripts/report.py) gathers the real files and the shim's journal and calls
 ``build_report``. The join and the bucketing are what ``make test`` covers, with fixture
 rows, so the instrument is verifiable before a single real row has accumulated.
 
-The join. Each prediction lives in one of two logs, and each carries a key the ledger
-row also carries:
-  - effort     effort/server.py logs one line per turn with a ``turn_key`` and P(hard).
-               A ledger row joins to it by ``turn_key``.
-  - escalation ``decisions.jsonl`` carries the conversation id and p_beyond.
-               A ledger row joins to it by ``session_id``.
+The join. Effort/server.py logs one line per turn with a ``turn_key`` and P(hard); a ledger
+row joins to it by ``turn_key``.
 
 Reading the table. Per threshold it prints the decisions above and below it, and the
 pass rate of the outcomes that joined into each bucket. A prediction with no matching
-ledger row is a MISS — a delegated attempt whose outcome was never recorded — and the
+ledger row is a MISS — a turn whose outcome was never recorded — and the
 total of the misses is the ledger's own coverage gap, measurable rather than assumed.
 
-The thresholds are read by the caller (scripts/report.py) from HARD_THRESHOLD /
-BEYOND_THRESHOLD, the same env vars effort/laya_judge.py reads, so the report buckets on
-the live numbers and never a stale copy.
+The threshold is read by the caller (scripts/report.py) from HARD_THRESHOLD, the same env
+var effort/laya_judge.py reads, so the report buckets on the live number and never a
+stale copy.
 """
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
-
-# Aliased: `outcomes` is the name of analyze's own row-list parameter, and the
-# receiver sets have to stay readable from inside it.
-from . import outcomes as outcomes_mod
 
 
 def _side(value: Optional[float], threshold: float) -> Optional[str]:
@@ -46,26 +38,12 @@ def _rate(rows: List[Dict[str, Any]]) -> Optional[float]:
     return passed / len(rows)
 
 
-def _first_by_key(rows: List[Dict[str, Any]], key: str, field: str) -> Dict[Any, float]:
-    """A map key -> probability, keeping the FIRST numeric one per key.
-
-    A key identifies one turn / one conversation, so the decision that preceded it is the
-    first one logged; a later retry of the same turn is not the probability this joins to.
-    """
-    out: Dict[Any, float] = {}
-    for r in rows:
-        k = r.get(key)
-        v = r.get(field)
-        if k is None or not isinstance(v, (int, float)):
-            continue
-        out.setdefault(k, float(v))
-    return out
-
-
 def _first_row_by_key(rows: List[Dict[str, Any]], key: str,
                       field: str) -> Dict[Any, Dict[str, Any]]:
-    """`_first_by_key`, keeping the row rather than the probability -- same selection, so
-    the two cannot disagree about which decision a turn joins to."""
+    """A map key -> the FIRST row per key with a numeric *field*.
+
+    A key identifies one turn, so the decision that preceded it is the first one logged; a
+    later retry of the same turn is not the probability this joins to."""
     out: Dict[Any, Dict[str, Any]] = {}
     for r in rows:
         k, v = r.get(key), r.get(field)
@@ -76,17 +54,15 @@ def _first_row_by_key(rows: List[Dict[str, Any]], key: str,
 
 
 def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
-            escalation: List[Dict[str, Any]], hard_threshold: float,
-            beyond_threshold: float) -> Dict[str, Any]:
+            hard_threshold: float) -> Dict[str, Any]:
     """The join and the bucketing, as a dict. build_report renders it; tests assert on it.
 
-    ``effort`` rows: {turn_key, p}. ``escalation`` rows: {session_id, p_beyond}.
+    ``effort`` rows: {turn_key, p}.
     """
     # The effort side needs the whole row, not just the probability: `explored` rides on it
     # and decides which column a turn's outcome belongs to.
     effort_rows = _first_row_by_key(effort, "turn_key", "p")
     effort_by_turn = {k: r["p"] for k, r in effort_rows.items()}
-    esc_by_session = _first_by_key(escalation, "session_id", "p_beyond")
     explored_turns = {k for k, r in effort_rows.items() if r.get("explored")}
 
     # Bucket the DECISIONS (how many the report had to work with, per side of the cut).
@@ -95,19 +71,6 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
         return {"above": above, "below": len(probs) - above}
 
     effort_dec = _decision_buckets(effort_by_turn, hard_threshold)
-    esc_dec = _decision_buckets(esc_by_session, beyond_threshold)
-
-    # One ledger, two readings. Every checkable task speaks to HARD_THRESHOLD, which is
-    # about how hard a turn was; only work that was actually handed off speaks to
-    # BEYOND_THRESHOLD, which is about whether it should have been. An inline row in the
-    # escalation buckets would be evidence for a decision nobody faced.
-    #
-    # A row with no `receiver` reads as delegated: every row written before ticket 02 was,
-    # by construction -- `inline` was not a value the recorder accepted -- so defaulting the
-    # other way would delete the escalation side's whole history on upgrade.
-    delegated = [o for o in outcomes
-                 if str(o.get("receiver") or outcomes_mod.DELEGATED_RECEIVERS[0])
-                 in outcomes_mod.DELEGATED_RECEIVERS]
 
     # Bucket the OUTCOMES by the decision they join to. A row with no match is unjoined.
     def _outcome_buckets(rows: List[Dict[str, Any]], key: str, lookup: Dict[Any, float],
@@ -131,12 +94,8 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
     off_policy = [o for o in outcomes if o.get("turn_key") in explored_turns]
     eff_out = _outcome_buckets(on_policy, "turn_key", effort_by_turn, hard_threshold)
     exp_out = _outcome_buckets(off_policy, "turn_key", effort_by_turn, hard_threshold)
-    esc_out = _outcome_buckets(delegated, "session_id", esc_by_session, beyond_threshold)
 
-    # A decision with no matching ledger row is a miss — the ledger's coverage gap. The
-    # escalation side counts only delegated rows here too: an inline row sharing a session
-    # would otherwise mask a handoff nobody ever labelled, and the gap this number exists
-    # to show is exactly that.
+    # A decision with no matching ledger row is a miss — the ledger's coverage gap.
     def _uncovered(rows: List[Dict[str, Any]], lookup: Dict[Any, float], key: str) -> int:
         matched = {o.get(key) for o in rows}
         return sum(1 for k in lookup if k not in matched)
@@ -158,15 +117,6 @@ def analyze(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
                 "above": {"joined": len(exp_out["above"]), "rate": _rate(exp_out["above"])},
                 "below": {"joined": len(exp_out["below"]), "rate": _rate(exp_out["below"])},
             },
-        },
-        "escalation": {
-            "decisions": len(esc_by_session),
-            "decisions_above": esc_dec["above"],
-            "decisions_below": esc_dec["below"],
-            "above": {"joined": len(esc_out["above"]), "rate": _rate(esc_out["above"])},
-            "below": {"joined": len(esc_out["below"]), "rate": _rate(esc_out["below"])},
-            "unjoined_outcomes": esc_out["unjoined"],
-            "uncovered": _uncovered(delegated, esc_by_session, "session_id"),
         },
     }
 
@@ -200,19 +150,18 @@ def _fmt_bucket(b: Dict[str, Any], decisions: int) -> str:
 
 
 def build_report(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
-                 escalation: List[Dict[str, Any]], hard_threshold: float,
-                 beyond_threshold: float) -> str:
+                 hard_threshold: float) -> str:
     """The whole point of the ledger, as text a person can read off.
 
     Says plainly how many decisions it had to work with, the pass rate in each bucket,
     and how many predictions went unrecorded (the coverage gap).
     """
-    a = analyze(outcomes, effort, escalation, hard_threshold, beyond_threshold)
-    eff, esc = a["effort"], a["escalation"]
+    a = analyze(outcomes, effort, hard_threshold)
+    eff = a["effort"]
 
     lines = [
         f"Ledger: {a['outcomes']} outcome row(s); "
-        f"{eff['decisions']} effort decision(s); {esc['decisions']} escalation decision(s).",
+        f"{eff['decisions']} effort decision(s).",
         "",
         f"Effort threshold (HARD_THRESHOLD = {hard_threshold:g}):",
         f"  above  P(hard) >= {hard_threshold:g}: "
@@ -223,16 +172,7 @@ def build_report(outcomes: List[Dict[str, Any]], effort: List[Dict[str, Any]],
         f"  effort decisions with no recorded outcome: {eff['uncovered']}",
         *_explored_lines(eff["explored"], hard_threshold),
         "",
-        f"Escalation threshold (BEYOND_THRESHOLD = {beyond_threshold:g}):",
-        f"  above  p_beyond >= {beyond_threshold:g}: "
-        f"{_fmt_bucket(esc['above'], esc['decisions_above'])}",
-        f"  below  p_beyond <  {beyond_threshold:g}: "
-        f"{_fmt_bucket(esc['below'], esc['decisions_below'])}",
-        f"  unjoined outcome rows: {esc['unjoined_outcomes']}",
-        f"  escalation decisions with no recorded outcome: {esc['uncovered']}",
-        "",
-        f"Coverage: {eff['decisions'] + esc['decisions']} prediction(s), "
-        f"{eff['uncovered'] + esc['uncovered']} with no recorded outcome "
-        f"(a delegated attempt whose outcome was never logged).",
+        f"Coverage: {eff['decisions']} prediction(s), {eff['uncovered']} with no recorded "
+        f"outcome (a turn whose outcome was never logged).",
     ]
     return "\n".join(lines)

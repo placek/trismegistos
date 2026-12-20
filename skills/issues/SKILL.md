@@ -68,6 +68,7 @@ Blocked by: none
 | `ready-for-agent` | fully specified, an agent can take it | `triage`, `tickets`, `wayfinder` |
 | `ready-for-human` | needs a person to implement | `triage` |
 | `in-progress` | claimed, work has started | whoever starts it |
+| `implemented` | built and proven offline; one live check (a device, the phone, a running gateway) is still owed. Say which in the line | whoever built it |
 | `done` | acceptance criteria met | whoever finishes it, after `verify` |
 | `wontfix` | will not be actioned | `triage`, `wayfinder` |
 

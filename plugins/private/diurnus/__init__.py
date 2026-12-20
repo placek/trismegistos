@@ -5,7 +5,7 @@
 - `journal.py` — the `[x]it` format: reading it, and composing a line that will parse,
 - `git.py`     — pull, commit, push, and the ssh key this host reaches them with,
 - `schemas.py` — what the model is told it can look up and write,
-- `tools.py`   — the handlers: two read, one write,
+- `tools.py`   — the handlers: two read, three write (note, edit, drop),
 - `check.py`   — what the profile can actually see, run by `make diurnus-check`.
 
 **This replaced the `agenda` plugin, which replaced `ical`, which replaced `gcal`** — and it

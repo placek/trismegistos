@@ -1,9 +1,7 @@
-"""One line per escalation decision, append-only.
+"""One line per hand-off decision, append-only.
 
-Not a ledger: no tables, no schema migration, no reporting path, never read by this
-plugin. It exists so the thresholds in effort/laya_judge.py can eventually be earned
-rather than guessed — a refusal at a high P and a confirmation at a low one are both
-calibration evidence, and collecting them costs nothing.
+Not a ledger: no tables, no schema migration, never read by this plugin. It records what
+the hand-off doors launched, refused and finished, and collecting it costs nothing.
 
 Read it with jq. Prune it by deleting lines.
 """
@@ -35,7 +33,7 @@ def path() -> Path:
 def append(decision: str, **fields: Any) -> None:
     """One JSON object, one line. Opened "a" so the single write is atomic enough for one
     process; a failure to log is swallowed, because losing a log line must never be the
-    reason an escalation fails."""
+    reason a hand-off fails."""
     row: Dict[str, Optional[Any]] = {"ts": time.time(), "decision": decision}
     row.update(fields)
     try:

@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-18
+updated: 2026-12-20
 ---
 
 # Status
@@ -11,7 +11,7 @@ text lives in `docs/issues/`; this is the frontier.
 
 ## In progress
 
-Nothing in flight.
+The four intake tickets carry `in-progress` while their live checks are owed (below); nothing else is being built.
 
 ## Implemented, verification pending
 
@@ -28,9 +28,11 @@ Nothing in flight.
   `intake` procedure and `journal`'s two gates. Everything is in a session after the restart;
   what is left is one real run in a local profile, on `corpus:20261218-1001`.
 
-- [escalation/spec.md](../issues/escalation/spec.md) — the escalation
-  instrument is built and live; the four verification steps still run on
-  alpha.
+- [escalation/spec.md](../issues/escalation/spec.md) — the failure-driven `escalate` door
+  was removed on 2026-12-20; the run machinery, gate and ledger it built are in use through
+  `claude_card` / `claude_task` / `heavy_card`.
+- [repo/spec.md](../issues/repo/spec.md) — `repo_select` and the `/repo` skill: built and
+  tested offline; needs one run in a live Desktop.
 - [handoff/spec.md](../issues/handoff/spec.md) — `claude_task` /
   `claude_status` / `claude_stop`: the user-asked hand-off, backgrounded.
   Built and tested; the live walk-through on alpha is pending.
@@ -59,13 +61,13 @@ Nothing in flight.
   All seven tickets are built. What is left is live verification: one `intake` run, one
   `schedule` run, and the app-side half of the write surface on the phone.
 
-- [escalation/01-non-blocking-escalation.md](../issues/escalation/01-non-blocking-escalation.md)
-- [escalation/02-prove-the-tui-gate.md](../issues/escalation/02-prove-the-tui-gate.md)
 - [retire-custom-providers.md](../issues/retire-custom-providers.md)
 
 ## Open
 
 - [kanban/01-rejoin-the-ledger-to-cards.md](../issues/kanban/01-rejoin-the-ledger-to-cards.md)
+- [assistant/spec.md](../issues/assistant/spec.md) — reminders and a morning brief: wanted,
+  not yet specified (four open questions).
 
 ## Done
 
@@ -85,6 +87,8 @@ Nothing in flight.
 - [telegram-sethome-channel.md](../issues/telegram-sethome-channel.md) — the
   Telegram home channel is set (the DM), through the repo's own config rather
   than `/sethome`, which would have detached `config.yaml`.
-- [skill-harness/](../issues/skill-harness/) — all ten tickets done.
-- The escalation instrument, the graft wiring and the ledger rows under
+- [skill-harness/](../issues/skill-harness/) — all eight tickets done.
+- [escalation/01](../issues/escalation/01-non-blocking-escalation.md) and
+  [02](../issues/escalation/02-prove-the-tui-gate.md) — `wontfix`, with the `escalate` tool.
+- The graft wiring and the ledger rows under
   [escalation/](../issues/escalation/) and [ledger/](../issues/ledger/).

@@ -399,8 +399,6 @@ def test_the_default_turn_cap_is_the_background_one(world):
     assert until(lambda: runs(world))
     argv = runs(world)[0]["argv"]
     assert argv[argv.index("--max-turns") + 1] == str(settings.DEFAULTS["background_max_turns"])
-    assert int(argv[argv.index("--max-turns") + 1]) > settings.DEFAULTS["max_turns"], \
-        "a run given an hour gets more turns than one given six minutes"
 
 
 def test_the_brief_is_capped(world, monkeypatch):

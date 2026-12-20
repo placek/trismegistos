@@ -1,7 +1,7 @@
 ---
 type: state
 status: current
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 # Known limits
@@ -12,23 +12,19 @@ checked from the checkout are marked `TODO(verify)`.
 
 ## Memory
 
-- The 27B model (Q4, ~8.4 GB) fits in 24 GB of RAM with room for the KV cache
-  and Laya.
-- MTP (speculative decoding) is off: TODO(verify) — a runtime state of the
-  router, not checkable from this checkout.
-- MTP on 24 GB: the extra draft-head weights plus a second KV cache do not
-  fit comfortably; enabling MTP is expected to OOM this box. TODO(verify) —
-  last measured 2026-12.
+- The model is a Qwen3.8 27B at IQ3_S with an MTP head, 128k context, q4_0 KV cache, on a
+  16 GB GPU (`llama/presets.ini`, which also records the VRAM arithmetic). TODO(verify): the
+  operator will confirm the hardware; earlier text here described a 24 GB, GPU-less box and
+  MTP off, which the preset contradicts.
 
 ## Concurrency
 
-- One active agent session at a time. The model is a single 8.4 GB resident
-  load; a second concurrent session doubles KV-cache pressure and the box
-  starts swapping.
-- `delegate_task` children run one at a time by design (the slot is held
-  while the parent waits), so delegation does not add model pressure. In the
-  default profile the toolset is disabled outright (`agent.disabled_toolsets`),
-  so there are no children at all today.
+- One active agent session at a time on the local model: llama.cpp has one slot, and a
+  second concurrent session evicts the first one's KV cache.
+- `delegate_task` is off in the default profile (`agent.disabled_toolsets`): there are no
+  children. Big work goes to a card for `claudius` or `heavy`, which run elsewhere and add
+  no pressure on the slot. Skills that once spoke of sub-agents run their passes inline when
+  small and as one card when big.
 
 ## The sandbox
 
@@ -79,8 +75,8 @@ checked from the checkout are marked `TODO(verify)`.
 
 ## The journal, and the key that reaches it
 
-- The `diurnus` profile is the only one with the journal's tools, and the journal's
-  checkout is masked out of every other container — but **`make check` proves the
+- The default profile (all five journal tools) and the robot (the two readers) are the only
+  ones with the journal's tools, and the journal's checkout is masked out of every container — but **`make check` proves the
   mask, not the filesystem**. Anything running as the operator outside a container
   (this repo's own tooling, a shell, Claude Code on the host) reads
   `/srv/data/projects/placek/diurnus-data` as a normal directory.
@@ -133,12 +129,13 @@ checked from the checkout are marked `TODO(verify)`.
   in silence, so a gateway that was down all afternoon does not recite
   history on the way back up.
 
-## Claude Code, the one rung off this machine
+## Claude Code and the API, the rungs off this machine
 
-- Claude Code on the user's subscription is the only rung that leaves this
-  machine's models, and both doors onto it are gated by a human: `escalate`
-  after an observed failure (proposed, never taken), `claude_task` on the
-  user's own ask. Neither spends anything without a yes.
+- Three things leave this machine's models, each gated or chosen on purpose: Claude Code on
+  the subscription (`claude_card`, `claude_task`), `heavy` on the metered API
+  (`heavy_card`), and image reading by Claude Haiku (`vision_analyze`). The first two ask
+  the user before every card; vision is the one that does not, and it needs
+  `ANTHROPIC_API_KEY`.
 - A run is **not sandboxed**: `claude` is a subprocess on the host with the
   user's privileges, bounded by `escalate.allowed_tools` and
   `workdir_roots` — a larger blast radius than the orchestrator's own
@@ -147,7 +144,7 @@ checked from the checkout are marked `TODO(verify)`.
   the turns counted off the transcript while a backgrounded run is still
   going. There is no live inner view
   ([../decisions/0003-claude-code-as-a-worker.md](../decisions/0003-claude-code-as-a-worker.md)).
-- Both doors are only reachable from a session that was given the `coding`
+- The hand-off tools are only reachable from a session that was given the `coding`
   toolset. Every surface is declared in `platform_toolsets` since 2026-12-16;
   before that a Telegram session had neither door and said so
   ([../findings/toolsets-reach-a-session.md](../findings/toolsets-reach-a-session.md)).

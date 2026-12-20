@@ -19,12 +19,11 @@ Environment=EFFORT=auto
 # can fail because of the experiment. Raise it deliberately, keep it small, and read
 # the off-policy column in `make report` -- never the on-policy rate -- to judge it.
 Environment=EFFORT_EXPLORE=@EFFORT_EXPLORE@
-# The two Laya thresholds, written out rather than left to laya_judge.py's defaults: both
-# are guesses until the logs say otherwise, and a guess you cannot see is one you will not
-# revisit. HARD_THRESHOLD picks medium or xhigh per turn; BEYOND_THRESHOLD advises on
-# escalation. Read effort/README.md and the decision log before moving either.
+# The Laya threshold, written out rather than left to laya_judge.py's default: it is a
+# guess until the logs say otherwise, and a guess you cannot see is one you will not
+# revisit. HARD_THRESHOLD picks medium or xhigh per turn. Read effort/README.md and the
+# decision log before moving it.
 Environment=HARD_THRESHOLD=0.5
-Environment=BEYOND_THRESHOLD=0.5
 Environment=EFFORT_PORT=@EFFORT_PORT@
 Environment=LLAMA_URL=http://127.0.0.1:@PORT@
 Environment=HF_HOME=@HF_HOME@

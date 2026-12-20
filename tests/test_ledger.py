@@ -89,7 +89,6 @@ def test_record_accepts_a_heavy_card_as_a_delegated_attempt(world):
     assert res["status"] == "recorded"
     [row] = ledger_rows(world)
     assert row["receiver"] == "heavy"
-    assert "heavy" in outcomes.DELEGATED_RECEIVERS
 
 
 def test_record_is_append_only_and_distinguishable(world):
@@ -257,13 +256,7 @@ def test_analyze_buckets_and_joins():
         {"turn_key": "t3", "p": 0.90},
         {"turn_key": "t5", "p": 0.10},          # a decision with no outcome (uncovered)
     ]
-    escalation = [
-        {"session_id": "s1", "p_beyond": 0.70},
-        {"session_id": "s2", "p_beyond": 0.20},
-        {"session_id": "s3", "p_beyond": 0.80},  # no outcome (uncovered)
-        {"session_id": "s9", "p_beyond": None},  # no numeric p -> not a decision
-    ]
-    a = report.analyze(rows, effort, escalation, 0.5, 0.5)
+    a = report.analyze(rows, effort, 0.5)
 
     # effort side
     assert a["effort"]["decisions"] == 4
@@ -273,59 +266,6 @@ def test_analyze_buckets_and_joins():
     assert a["effort"]["below"]["joined"] == 1 and a["effort"]["below"]["rate"] == 0.0
     assert a["effort"]["unjoined_outcomes"] == 1     # t4
     assert a["effort"]["uncovered"] == 1            # t5
-
-    # escalation side: s1 carries two outcomes (one pass, one fail)
-    assert a["escalation"]["decisions"] == 3         # s1, s2, s3 (s9 has no numeric p)
-    assert a["escalation"]["decisions_above"] == 2   # s1, s3
-    assert a["escalation"]["decisions_below"] == 1   # s2
-    assert a["escalation"]["above"]["joined"] == 2 and a["escalation"]["above"]["rate"] == 0.5
-    assert a["escalation"]["below"]["joined"] == 1 and a["escalation"]["below"]["rate"] == 1.0
-    assert a["escalation"]["unjoined_outcomes"] == 1  # t4/s9
-    assert a["escalation"]["uncovered"] == 1          # s3
-
-
-def test_inline_rows_count_for_effort_and_not_for_escalation():
-    """Ticket 02: one ledger, two readings.
-
-    HARD_THRESHOLD is about how hard a turn was, so every checkable task informs it.
-    BEYOND_THRESHOLD is about whether work should have been handed off, so only rows where
-    it WAS handed off can speak to it -- an inline row in those buckets would be evidence
-    for a decision that was never faced.
-
-    A row with no `receiver` still counts on both sides: every row written before this
-    ticket was delegated by construction, since `inline` was not a value the recorder would
-    accept, so dropping them would delete the escalation side's entire history.
-    """
-    rows = [
-        {"turn_key": "t1", "session_id": "s1", "verdict": "pass", "receiver": "inline"},
-        {"turn_key": "t2", "session_id": "s1", "verdict": "fail", "receiver": "child"},
-        {"turn_key": "t3", "session_id": "s2", "verdict": "pass"},   # pre-02 row, no receiver
-    ]
-    effort = [{"turn_key": "t1", "p": 0.9}, {"turn_key": "t2", "p": 0.9}, {"turn_key": "t3", "p": 0.9}]
-    escalation = [{"session_id": "s1", "p_beyond": 0.9}, {"session_id": "s2", "p_beyond": 0.9}]
-    a = report.analyze(rows, effort, escalation, 0.5, 0.5)
-
-    # Effort side counts all three: two passes and a fail above the cut.
-    assert a["effort"]["above"]["joined"] == 3
-    assert a["effort"]["above"]["rate"] == pytest.approx(2 / 3)
-
-    # Escalation side drops the inline row only: the child's fail and the pre-02 pass stay.
-    assert a["escalation"]["above"]["joined"] == 2
-    assert a["escalation"]["above"]["rate"] == 0.5
-
-    # ...and the inline row must not count as coverage of s1 either, or the ledger would
-    # report an escalation decision as labelled when nothing labelled it.
-    assert a["escalation"]["uncovered"] == 0   # s1 via the child row, s2 via the pre-02 row
-
-
-def test_an_inline_only_session_leaves_its_escalation_decision_uncovered():
-    """The coverage gap the narrowing exists to keep visible."""
-    rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass", "receiver": "inline"}]
-    escalation = [{"session_id": "s1", "p_beyond": 0.9}]
-    a = report.analyze(rows, [{"turn_key": "t1", "p": 0.9}], escalation, 0.5, 0.5)
-    assert a["effort"]["above"]["joined"] == 1        # the task was checked
-    assert a["escalation"]["above"]["joined"] == 0    # but nothing was handed off
-    assert a["escalation"]["uncovered"] == 1
 
 
 def test_an_explored_turn_does_not_move_the_on_policy_rate():
@@ -344,7 +284,7 @@ def test_an_explored_turn_does_not_move_the_on_policy_rate():
         {"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False},
         {"turn_key": "t2", "p": 0.9, "greedy": "xhigh", "explored": True},
     ]
-    a = report.analyze(rows, effort, [], 0.5, 0.5)
+    a = report.analyze(rows, effort, 0.5)
 
     # On-policy: the policy's own rate above the cut, with the experiment taken out.
     assert a["effort"]["above"]["joined"] == 1
@@ -365,28 +305,24 @@ def test_with_no_exploration_the_off_policy_side_is_empty():
     """The default has to read as absent, not as a zero that looks like a measurement."""
     rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
     effort = [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False}]
-    a = report.analyze(rows, effort, [], 0.5, 0.5)
+    a = report.analyze(rows, effort, 0.5)
     assert a["effort"]["explored"]["rows"] == 0
     assert a["effort"]["explored"]["above"]["rate"] is None
     assert a["effort"]["above"]["rate"] == 1.0
 
 
 def test_analyze_is_empty_when_there_is_nothing():
-    a = report.analyze([], [], [], 0.5, 0.5)
+    a = report.analyze([], [], 0.5)
     assert a["effort"]["decisions"] == 0
-    assert a["escalation"]["decisions"] == 0
     assert a["effort"]["above"]["rate"] is None      # no fabricated zeros
 
 
 def test_build_report_states_counts_and_coverage():
     rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
-    effort = [{"turn_key": "t1", "p": 0.65}]
-    escalation = [{"session_id": "s1", "p_beyond": 0.70},
-                  {"session_id": "s2", "p_beyond": 0.90}]   # s2 has no outcome -> a miss
-    text = report.build_report(rows, effort, escalation, 0.5, 0.5)
+    effort = [{"turn_key": "t1", "p": 0.65}, {"turn_key": "t2", "p": 0.90}]  # t2: a miss
+    text = report.build_report(rows, effort, 0.5)
     assert "1 outcome row(s)" in text
     assert "effort decision(s)" in text
-    assert "escalation decision(s)" in text
     assert "Coverage:" in text
     assert "with no recorded outcome" in text
     assert "100.0%" in text                          # the pass rate in the above bucket
@@ -398,14 +334,14 @@ def test_the_report_shows_the_off_policy_column_only_when_it_exists():
     """Zero explored rows must read as an experiment never run, not one that came back empty."""
     rows = [{"turn_key": "t1", "session_id": "s1", "verdict": "pass"}]
     on_policy_only = report.build_report(
-        rows, [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False}], [], 0.5, 0.5)
+        rows, [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False}], 0.5)
     assert "off-policy" not in on_policy_only
 
     with_exploration = report.build_report(
         rows + [{"turn_key": "t2", "session_id": "s1", "verdict": "fail"}],
         [{"turn_key": "t1", "p": 0.9, "greedy": "xhigh", "explored": False},
          {"turn_key": "t2", "p": 0.9, "greedy": "xhigh", "explored": True}],
-        [], 0.5, 0.5)
+        0.5)
     assert "off-policy (explored, 1 row(s))" in with_exploration
     assert "None" not in with_exploration, "a rendered None is a formatting bug, not a datum"
     # The experiment's failure must not appear in the policy's own rate.
@@ -424,14 +360,12 @@ def test_report_driver_on_empty_ledger(tmp_path, monkeypatch, capsys):
 
 
 def _ledger_home(tmp_path):
-    """A HERMES_HOME holding one outcome row joined to one escalation decision."""
+    """A HERMES_HOME holding one outcome row."""
     home = tmp_path / "home"
     esc = home / "escalation"
     esc.mkdir(parents=True)
     (esc / "outcomes.jsonl").write_text(
         '{"turn_key":"t1","session_id":"s1","verdict":"pass","ts":1}\n')
-    (esc / "decisions.jsonl").write_text(
-        '{"session_id":"s1","p_beyond":0.7,"ts":1}\n')
     return home
 
 

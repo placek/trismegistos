@@ -1,16 +1,13 @@
 """``claude_task``, ``claude_status``, ``claude_stop``: the door the user opens.
 
-``escalate`` is for work the local model *tried and failed*: Laya weighs the observed
-failure, the user confirms, and the run is waited on. This door is for work the user asked
-to hand over in the first place. Three things follow from that, and they are the whole
-difference:
+This door is for work the user asked to hand over in the first place, not work the local
+model tried and failed. Three things follow from that:
 
-- **No failure, no judge.** There is nothing to observe and nothing to predict. Asking Laya
-  "is this beyond the local model" when the user has already said "give it to Claude Code"
-  is a question with no consumer.
+- **No failure, no judge.** There is nothing to observe and nothing to predict: the user
+  has already said "give it to Claude Code".
 - **A brief, not necessarily a ticket.** What the user dictated is the brief, passed
   through to the receiver. A ticket path still works and is still read by Claude Code from
-  its own cwd, as in ``escalate`` -- but requiring one would mean no hand-off can start
+  its own cwd -- but requiring one would mean no hand-off can start
   until a file has been written for it.
 - **Backgrounded.** Work handed over whole takes longer than Hermes' tool deadline, so the
   run is launched and polled rather than waited on. ``background.py`` owns that mechanics.

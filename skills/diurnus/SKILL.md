@@ -13,8 +13,10 @@ himself. This skill is the one home for its model — the shape of an item, the 
 what the app refuses, and what the write surface can and cannot do. `journal`, `intake` and
 `schedule` cite it; none of them restates it.
 
-The journal is a git repository in the `[x]it` format, read and written through three tools
-and no other path: `diurnus_today`, `diurnus_backlog`, `diurnus_note`. The checkout is
+The journal is a git repository in the `[x]it` format, read and written through five tools
+and no other path: `diurnus_today` and `diurnus_backlog` read; `diurnus_note` appends,
+`diurnus_edit` changes and `diurnus_drop` removes an entry already there. Marking a task done
+and putting one into today are the app's, by design. The checkout is
 mounted into no container.
 
 ## What an item is

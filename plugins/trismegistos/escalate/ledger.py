@@ -35,7 +35,7 @@ RECORD_SCHEMA = {
                    "description": "The docs/issues/ ticket path the attempt was working."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
                      "description": "Who did the work: 'inline' (you, directly), 'claude' (Claude "
-                                    "Code: a claudius card or an escalated run), 'heavy' (a "
+                                    "Code: a claudius card or a claude_task run), 'heavy' (a "
                                     "heavy card), or 'child' (legacy: a delegate_task child, "
                                     "no longer used)."},
         "verdict": {"type": "string", "enum": list(outcomes.VERDICTS),
@@ -99,8 +99,6 @@ class Ledger:
                         session_id=kwargs.get("session_id"))
         return _json({"status": "recorded", "verdict": verdict, "receiver": receiver,
                       "turn_key": key})
-
-    # -- escalation -----------------------------------------------------------------
 
 
 def register(ctx, ledger: Optional[Ledger] = None) -> Ledger:

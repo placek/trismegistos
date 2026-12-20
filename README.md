@@ -1,19 +1,35 @@
 # trismegistos
 
-A coding agent that lives entirely on one machine.
+A coding agent that lives on one machine, and a supporting assistant for its owner's own
+tasks.
 
-It runs on a local model — nothing in the cloud, no API key, no one
-watching the screen. You give it a loose idea; it grills the idea into a
-spec, cuts the work into small tickets, makes the changes, and only calls
-something "done" after it has run the check that proves it works.
+It runs on a local model and works with no one watching the screen. You give it a loose idea;
+it grills the idea into a spec, cuts the work into small tickets, makes the changes, and only
+calls something "done" after it has run the check that proves it works. Every change lands as
+a commit you can read the diff of, and every decision, discovery and piece of work gets a
+written entry in the repository's documentation.
 
-When a piece of work is too big for the local model, the stack measures how
-far past it the work is and asks **you** before spending anything on a
-bigger, external model. The local model proposes; you decide.
+**Local-first, not local-only.** Everything the agent reads, plans and edits stays on this
+machine, and Paweł's mail, calendar and journal never go out. Three things deliberately leave,
+because the operator currently holds the subscriptions that pay for them:
 
-Every change lands as a commit you can read the diff of, and every
-decision, discovery and piece of work gets a written entry in the
-repository's documentation.
+- **`claudius`**: Claude Code on a Claude subscription, for work too big for the local model;
+- **`heavy`**: Claude through the metered Anthropic API, when `claudius` failed or is locked
+  out (needs `ANTHROPIC_API_KEY`);
+- **vision**: an image is read by Claude Haiku through the same API, because reading one well
+  matters more than keeping it local.
+
+Both Claude hand-offs go through a card, and every card asks **you** first; the local model
+proposes and you decide. If those subscriptions change, so does this arrangement.
+
+**The second job.** Beside the code, the agent helps keep hold of the owner's own tasks: it
+reads the day (journal, calendar, mail), writes dictated tasks into the journal's backlog,
+proposes dates against the calendar, and points a journal line at a project ticket. It is a
+supporting role: project work is written out as tickets in `docs/issues/`, the journal keeps
+only a pointer, and ticking a task off stays in the journal's own app.
+
+**Surfaces.** The Desktop app is the primary one; Telegram is secondary; the TUI is used
+now and then; a robot on the desk (`buddy`) answers out loud, read-only.
 
 ## Skills
 
@@ -38,7 +54,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `diagnose` | diagnosis loop for hard bugs and performance regressions |
 | `diurnus` | the journal's model: items, categories, what the app refuses, what the writer may add |
 | `docs` | keep `docs/` navigable: state, decisions, log, findings, runbooks |
-| `domain` | build and sharpen the project's domain model; the glossary lives at `docs/domain.md` |
+| `domain` | build and sharpen the project's domain model; the glossary lives at `CONTEXT.md` |
 | `grill` | grill an idea relentlessly into a spec (the `ship` stage) |
 | `handover` | compact the current conversation into a handoff document |
 | `headless` | drive a headless browser as the project's rendered-page seam |

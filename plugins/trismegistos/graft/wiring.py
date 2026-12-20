@@ -61,6 +61,22 @@ def _operation_in_progress(root: Path) -> Optional[str]:
     return None
 
 
+def _on_base_branch(root: Path) -> Optional[str]:
+    """The branch name if HEAD is on the repo's trunk, else None. The base is never edited
+    directly (the `branching` skill), and wiring is a commit; so it waits for a feature branch."""
+    try:
+        head = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD").strip()
+    except (OSError, subprocess.SubprocessError):
+        return None                                         # detached HEAD: not a branch name
+    bases = {"main", "master"}
+    try:
+        origin = _git(root, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD").strip()
+        bases.add(origin.split("/", 1)[-1])
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return head if head in bases else None
+
+
 def ensure(workdir: Optional[str], cfg: dict, failed: Set[str],
            base_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """Make sure the repo holding *workdir* is wired; returns what happened, for the tool's output."""
@@ -81,6 +97,11 @@ def ensure(workdir: Optional[str], cfg: dict, failed: Set[str],
     if str(root) in failed:
         return {"status": "skipped", "reason": "wiring failed earlier in this Hermes process"}
     try:
+        base = _on_base_branch(root)
+        if base:
+            return {"status": "skipped",
+                    "reason": f"on the base branch `{base}`, which is never edited directly: "
+                              "cut a feature branch (the `branching` skill), then call graft_wire again"}
         operation = _operation_in_progress(root)
         if operation:
             return {"status": "skipped", "reason": f"{operation} is in progress"}

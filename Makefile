@@ -22,7 +22,7 @@
 #|   make update        the one entrypoint: `install`, then restarts the gateway so the new
 #|                      code is in the session, then `doctor`. Refuses while a session is
 #|                      mid-turn; FORCE=1 interrupts it. Moving a pin is NOT part of it
-#|   make profiles      writes EVERY profile -- default, heavy, mail, calendar, buddy:
+#|   make profiles      writes EVERY profile -- default, heavy, claudius, buddy:
 #|                      links each config, SOUL.md, avatar and plugins, strips remote
 #|                      keys from the local-only ones, rewrites ~/.local/bin/<name>
 #|   make reload-hermes `profiles`, then restarts the gateway so it rereads them. Refuses

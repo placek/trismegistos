@@ -60,5 +60,6 @@ A run past `background_timeout_s` (two hours by default) is killed by the next
 ## Afterwards
 
 Exactly as for any other receiver: run the acceptance command yourself, read
-`git diff --stat`, make the commits by name, and record the row with `receiver='claude'`.
+`git diff --stat`, and record the row with `receiver='claude'`. The run commits its own work
+on the branch the brief named; anything it left uncommitted you commit by name.
 A stronger model does not make its "done" evidence.

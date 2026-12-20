@@ -91,8 +91,9 @@ which is worse than not having it.
 The mail, calendar and corpus tools cannot write: no `notmuch tag`, no `notmuch new`, no
 `gcalcli add`, nothing in the corpus that opens a file for writing — the subcommand is a
 literal in each plugin's source, so there is no path to one. You cannot damage the mail store
-or the calendar. The one writer is `diurnus_note`, which appends to the journal's backlog;
-what it may write is the `diurnus` skill's rule.
+or the calendar. The journal's writers are `diurnus_note` (appends to the backlog),
+`diurnus_edit` and `diurnus_drop` (change or remove an entry already there); what they may
+write is the `diurnus` skill's rule. The robot has none of the three.
 
 Be careful about the opposite: **reading more than the task needs.** `mail_search` returns
 summaries and `mail_show` returns bodies; prefer search, and open a thread when the task

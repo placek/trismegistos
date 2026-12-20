@@ -1,16 +1,18 @@
 # The `heavy` profile: Claude, for the work the local 27B should not be spending a turn on.
 #
-# This is the receiver half of the kanban handoff. The orchestrator writes a card with
+# This is the receiver half of the kanban handoff, and the SECOND receiver: the orchestrator
+# tries `claudius` first and writes a card for this profile (`heavy_card`, which asks the
+# user first because it bills per turn) when claudius failed or is locked out. The card has
 # `assignee: heavy`, the dispatcher inside the gateway claims it and spawns a worker with
 # THIS profile's HERMES_HOME (hermes_cli/kanban_db_dispatch.py -- `_worker_argv`, and the
 # comment at the HERMES_HOME injection: "so the worker reads the profile-scoped
 # config.yaml"). Nothing here is reached by a `delegate_task` call: that path is off in the
 # default profile now, and the card is what replaced it.
 #
-# It works the `default` board and only that board. The mail and calendar profiles work
-# `personal`, and a dispatched worker resolves its board through the pin the dispatcher
-# injects -- "a worker on one board never sees another" (hermes_cli/kanban_db.py). That is
-# the line keeping mail out of Claude's context, and it is enforced rather than advised.
+# It works the `default` board, the only board there is. Mail, calendar and the journal never
+# reach it: this profile registers none of those plugins (`plugins.enabled: []`), and the
+# journal's path is masked in its container. What the orchestrator puts in a brief is the
+# remaining path, and `private-data` is the rule for that.
 model:
   default: claude-sonnet-5
   provider: anthropic
@@ -27,7 +29,7 @@ agent:
   # cannot call kanban_comment/kanban_complete cannot report, and the card hangs in
   # progress until the heartbeat gives up on it.
   coding_context: auto
-  # Delegation stays ON here, unlike the three local profiles. This is the profile that is
+  # Delegation stays ON here, unlike the orchestrator and claudius. This is the profile that is
   # meant to cost money: a card worth sending to Claude is usually worth Claude spreading
   # it across children. The blast radius is bounded by max_concurrent_children below and
   # by the board pin above, not by denying it the tool.
@@ -42,10 +44,9 @@ delegation:
   max_iterations: 60
   subagent_auto_approve: false
 
-# No pins. In the default profile title_generation and compression go to OpenRouter to
-# keep side jobs off the GPU's single slot; here the main model is already a remote API
-# call with no slot to protect, so "auto" (inherit) is both cheaper to reason about and
-# one less provider in the path.
+# No pins. The default profile keeps titles off and compression local, for the sake of what
+# those calls may carry; here the main model is already a remote API call with no slot to
+# protect and no private data to keep off it, so "auto" (inherit) is the simplest thing.
 auxiliary:
   compression:
     provider: auto

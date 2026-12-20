@@ -22,7 +22,9 @@ fallback**. A task that is pure reasoning over text, with nothing to run, can go
 `heavy`.
 
 `delegate_task` is **off** in this profile (`agent.disabled_toolsets`), and there is no child
-to spawn. Where older notes in this tree mention a child, read "a card".
+to spawn. Where older notes in this tree mention a child or a sub-agent, read "a card" if the
+work is big and "a pass of your own, inline" if it is small: big work is delegated, small
+work is not, and nothing runs in parallel on the one model slot.
 
 Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate it.
 Spawning a card for a typo is as much a failure as grinding a task that does not fit and
@@ -36,6 +38,7 @@ ticket, and for work that already has a `docs/issues/` ticket, name it rather th
 ```
 Goal: <one sentence, the behaviour that must exist afterwards>
 Where: <files / module / seam; what to read first>
+Branch: <the feature branch the receiver cuts from the base and commits on, e.g. feature/<slug>>
 Acceptance: <the exact command that must pass, e.g. `pytest tests/test_x.py -q`>
 Constraints: touch nothing outside <paths>; no refactors; no new dependencies unless named here.
 Context: <only what the receiver cannot find by reading the code>
@@ -60,9 +63,10 @@ It asks the user first — that approval is carried to the run as a one-time tok
 cannot give it yourself and a card you write by hand with `kanban_create` will be refused by
 the worker. The call returns a card id.
 
-For `heavy`, `kanban_create(assignee="heavy", title=…, body=<the brief>)` on the `default`
-board. Name the checkout in the brief's `Where:` when the work is in a repository. Those two
-assignees are the only ones the board has.
+For `heavy`, `heavy_card(brief=<the brief>, workdir=<the checkout>)` (omit `workdir` for work
+over text). It asks the user first as well: it spends metered money. It is a plugin tool, not
+`kanban_create`, because that tool is not in the toolsets every surface keeps. Say in the
+brief what `claudius` tried, if it did. Those two assignees are the only ones the board has.
 
 ## 3. Wait for it, and say that you are waiting
 
@@ -90,14 +94,17 @@ The answer comes back in one of two shapes:
    `/verify` applies in full, and a stronger model's claim is still a claim.
 2. Read `git status` and `git diff --stat` in the checkout. Changes outside the brief's scope
    are a failure **even when the acceptance command passes**.
-3. Both receivers commit their own work. Reconcile what the summary says against what the
-   tree shows, item by item, and finish the remainder inline.
+3. Both receivers cut the branch the brief names and commit their own work there, in atomic
+   commits (`branching`). Reconcile what the summary says against the branch's log and the
+   tree, item by item, and finish the remainder inline, on that same branch.
 4. Record the attempt's outcome with `record_outcome` (`receiver='claude'` for claudius,
    `'heavy'` for heavy). An unrecorded attempt is itself a finding.
 
 ## 5. On a failed check
 
-1. **Park it rather than building on it:** `git stash push -m "card <id>"`.
+1. **Park it rather than building on it.** Work the receiver left uncommitted:
+   `git stash push -m "card <id>"`. Work it committed: leave its branch unmerged and switch
+   back to where you were; the branch is the record of the attempt.
 2. Decide between three moves, and say which one you took:
    - retry with a tighter brief or a smaller slice;
    - if it was `claudius`, hand the same brief to `heavy`;

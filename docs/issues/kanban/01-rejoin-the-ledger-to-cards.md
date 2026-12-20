@@ -1,6 +1,6 @@
 # 01: Rejoin the ledger to cards, so the thresholds keep accumulating evidence
 
-Status: open
+Status: needs-triage
 Type: enhancement
 Blocked by: none (decision 0006 created it)
 
@@ -11,7 +11,7 @@ joined to the Laya probability that preceded it through `turn_key`, with off-pol
 exploration to make the effort→outcome function observable. All three closed on 2026-12-14.
 
 Decision 0006 then turned `delegate_task` off. Heavy work now leaves the orchestrator as a
-kanban card with `assignee: heavy`, which a worker runs in its own session under its own
+kanban card (`claudius` first, `heavy` when that fails), which a worker runs in its own session under its own
 profile. **A card has no `turn_key`.** The join the whole instrument rests on has no left
 side any more.
 
@@ -28,8 +28,7 @@ Worth being precise about what survives, because it is more than half:
   the orchestrator checked itself. Ticket `ledger/02` widened the ledger to inline tasks
   precisely so it would not depend on delegation, which turns out to have been the useful
   half to build first.
-- **What has no path:** `receiver=child` and `receiver=claude`. Both named a delegated
-  attempt inside a turn. Neither can happen now.
+- **What has no path:** `receiver=child` (a `delegate_task` child, which no longer exists) and, until the join is built, the cards' `claude` and `heavy` rows: `record_outcome` writes them by hand from the orchestrator's own verdict, which works but is reported rather than observed.
 
 ## What to build
 

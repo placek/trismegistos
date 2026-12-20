@@ -156,9 +156,11 @@ display:
     enabled: true
 
 agent:
-  # No `delegate_task`. Heavy work leaves this profile as a kanban card with
-  # `assignee: heavy`, which the dispatcher inside the gateway claims and runs under the
-  # heavy profile's own HERMES_HOME -- so the handoff is a card, not a child.
+  # No `delegate_task`. Big work leaves this profile as a kanban card: `claude_card` for
+  # `claudius` first, `heavy_card` for `heavy` when claudius fails. The dispatcher inside the
+  # gateway claims the card and runs it under that profile's own HERMES_HOME -- so the
+  # handoff is a card, not a child. Both are plugin tools in `coding`, which is why they
+  # reach every surface; `kanban_create` lives in the `kanban` toolset, which `focus` drops.
   #
   # This is a toolset decision and not a `delegation.*` one, which is worth saying because
   # the obvious-looking key does something else: `delegation.orchestrator_enabled: false`
@@ -188,10 +190,10 @@ agent:
     - "Interactive: ask when a skill says to ask. Unattended (/ship between gates, a loop): decide, log 'Ruling: <what> - <why> - <cost if wrong>', and continue. Stop only for an irreversible or destructive operation, a security-sensitive action, a side effect outside the repo, or a plan so broken every path is a guess."
     - "Issues live as markdown in docs/issues/ at the project root, committed with the code. Update a ticket's Status: line as you work; never delete or move issue files."
     - "Find work with: grep -rl '^Status: ready-for-agent' docs/issues"
-    - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: graft_wire(workdir) builds it and commits only graft's own files."
+    - "Finding code: query the graph before grepping. `graft ask \"<task>\" --source` locates and explains at exact file:line, `graft callers <sym> --depth all` is the blast radius to read BEFORE a rename or any multi-file change, `graft skeleton <file>` is a file's whole API for a fraction of reading it. The pinned CLI is in the sandbox. An unwired project (no .mcp.json) has no graph yet: cut the feature branch, then graft_wire(workdir) builds it and commits only graft's own files; it refuses on the base branch."
     - "Read before you patch. Match the surrounding code's idiom, naming, and comment density rather than importing your own style."
     - "Minimal diffs. Solve the stated problem; no speculative abstractions or drive-by refactors unless asked."
-    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a brief (or a docs/issues/ ticket to /tickets' standard) and hand it over as a kanban card -- claudius first (claude_card), heavy when claudius fails or is locked out (kanban_create assignee=heavy). The receiver reads it cold: nothing from this conversation goes with it."
+    - "IMPLEMENTATION GOES THROUGH /delegate for anything past a surgical edit: write a brief (or a docs/issues/ ticket to /tickets' standard) and hand it over as a kanban card -- claudius first (claude_card), heavy when claudius fails or is locked out (heavy_card). Both ask the user first. Name the feature branch in the brief: the receiver cuts it from the base and commits its own work there. The receiver reads it cold: nothing from this conversation goes with it."
     - "A card that fails its acceptance check leaves three moves, and you say which you took: a tighter brief, the same brief to heavy if it was claudius, or the work inline. Park the failure first (git stash push)."
     - "When the USER asks for the work to go to Claude Code without a card, that is claude_task(brief, workdir), and the user still answers the gate. It runs in the BACKGROUND -- the call returns an id while the work goes on, so tell them it started and in which directory, then get on with something else. claude_status(run) reports turns taken and the tool it is in, and collects the outcome; poll it when they next write, not in a loop, and never edit that checkout while it runs."
     - "Never run claude from the terminal. claude_card and claude_task are the only paths: they strip the variables that would put the run on metered billing instead of the subscription, scope the shell they hand over, record a limit lockout, log the decision, and allow one run at a time. A hand-rolled call does none of that and spends the user's quota invisibly."
@@ -278,15 +280,17 @@ delegation:
 # ─────────────────────────────────────────────────────────────────────────────
 # Auxiliary models. Every auxiliary.<task> left unset is provider "auto", and
 # "auto" means the side job runs on the orchestrator: the 27B, through the
-# effort shim, in llama.cpp's ONE slot. A title or a compaction therefore
-# evicts the conversation's KV cache, and the next turn re-reads its whole
-# context. These two tasks are the ones that fire unprompted — nobody asks for
-# a title — so they go off the GPU entirely. Everything else stays "auto".
+# effort shim, in llama.cpp's ONE slot -- a side job there evicts the conversation's KV
+# cache, and the next turn re-reads its whole context.
 #
-# Both pins need OPENROUTER_API_KEY in the profile .env (already set there).
-# Swap either one from the TUI without a restart or an edit here:
-#   `hermes model` → Configure auxiliary models… → Title Gen / Compression
-#   POST /api/model/set {"scope":"auxiliary","task":"title_generation",...}
+# Where each side job stands today (the pins below keep the measurements):
+#   title_generation  OFF. The instant derived title (the first line) stands.
+#   compression       LOCAL ("auto" = the 27B): it is handed the whole conversation, which
+#                     may hold a mail body or somebody's day, and that stays on this machine.
+#   vision            Claude Haiku through the Anthropic API (needs ANTHROPIC_API_KEY in the
+#                     profile .env): the one side job that leaves on purpose.
+# The OpenRouter pins below are a record of what was measured, not live settings.
+
 # The kanban dispatcher's tick. Hermes' default is 60 s, which was fine while a card meant
 # "a piece of work somebody will come back for"; now `kanban_await` blocks the asking turn on
 # it, so a minute of that minute is spent waiting for the loop to come round. 10 s costs eight
@@ -526,10 +530,10 @@ memory:
 # (`get_fallback_chain`) and activated from agent/turn_recovery.py, so it lives here
 # rather than as `hermes fallback` CLI state that this repo could not track.
 #
-# The chain points back at the local model: a child that hits Anthropic's limit
-# resolves to the orchestrator instead of dying. The `delegate` skill carries the
-# same rule in prose, because a fallback that silently did not fire would otherwise
-# look exactly like a child that failed.
+# The chain points back at the local model, so a turn whose provider fails resolves to the
+# orchestrator instead of dying. It was written for Anthropic-backed children (see the inert
+# `delegation:` block above); with no children it only matters if this profile's own model
+# is ever switched to a remote one.
 fallback_providers:
   - model: orchestrator
     provider: llama-router
@@ -856,7 +860,7 @@ desktop:
 # bridge tools (tool_search / tool_describe / tool_call) and activates that bridge whenever
 # a single deferrable tool exists (tools/deferral.py: is_deferrable_tool_name treats any
 # toolset outside the client surfaces as deferrable; should_activate returns True on the
-# first one). So every tool this repo ships -- claude_task, escalate, graft_wire,
+# first one). So every tool this repo ships -- claude_task, claude_card, graft_wire,
 # record_outcome -- was reachable only through a two-step protocol.
 #
 # Measured on the live model, not assumed: given the schema it needed, the 27B spent an
@@ -875,8 +879,8 @@ tools:
 # with this key absent, `cli` and `telegram` fall back to the `hermes-cli` composite --
 # sixteen toolsets that do NOT include `coding` -- and `local`/`desktop` fall back to
 # composites that expand to ZERO tools. Every plugin tool this repo ships registers into
-# `coding`, so until this block existed the only way the agent ever saw escalate,
-# claude_task, graft_wire or record_outcome was the `focus` posture, which needs BOTH an
+# `coding`, so until this block existed the only way the agent ever saw
+# claude_card, claude_task, graft_wire or record_outcome was the `focus` posture, which needs BOTH an
 # interactive surface (agent/coding_context.py: INTERACTIVE_CODING_PLATFORMS = cli, tui,
 # acp, desktop -- telegram is NOT in it) AND a cwd that looks like a code workspace. A TUI
 # started from $HOME had them; the same agent on Telegram did not, and nothing said so.

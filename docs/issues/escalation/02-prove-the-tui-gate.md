@@ -1,6 +1,8 @@
 # 02: Prove both gates reach a human, in the TUI and in the desktop
 
-Status: ready-for-agent
+Status: wontfix
+
+> Closed 2026-12-20, with the `escalate` tool it names. The question it asked -- does the approval gate reach a human on every surface -- still applies to `claude_card`, `claude_task` and `heavy_card`; it is checked by the live walk-through in [../handoff/spec.md](../handoff/spec.md), not by a ticket of its own.
 Type: enhancement
 Blocked by: none
 
