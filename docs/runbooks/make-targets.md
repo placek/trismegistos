@@ -1,7 +1,7 @@
 ---
 type: runbook
 status: current
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 
 # Make targets and pinning
@@ -44,7 +44,14 @@ in the second half leaves the agent with no gateway at all. That is how the
   `plugins/trismegistos/graft/`.
 - **llama.cpp / model image** — the router unit and `llama/presets.ini`
   move together; a new image changes startup env, so `make install` after.
+- **Defuddle** — `DEFUDDLE_VERSION` in the Makefile, stamped the same way
+  (`$(DEFUDDLE_DIR)/.trismegistos-<version>`). The stamp is what makes the bump
+  happen at all: the target used to be the binary's own path, which carries no
+  version, so a moved pin was a no-op and `check` — which only asks whether the
+  binary runs — never said so.
 - **Laya** — `LAYA_VERSION` in the Makefile; the venv stamps it
-  (`$(EFFORT_VENV)/.laya-<version>`), so a version bump rebuilds the venv.
+  (`$(EFFORT_VENV)/.laya-<version>`), so a version bump reinstalls laya. Check a
+  bump in a throwaway venv first: the effort shim calls `Router.predict` per
+  turn, and a renamed argument there takes the effort dial down with it.
 - **MTP** — speculative decoding is a router flag; on this 24 GB box it is
   expected to OOM (see [../state/known-limits.md](../state/known-limits.md)).

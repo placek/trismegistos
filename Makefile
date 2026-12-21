@@ -109,7 +109,7 @@ EFFORT_LOW_PORT ?= 8091
 EFFORT_NONE_PORT ?= 8092
 # see docs/makefile-notes.md#effort-explore
 EFFORT_EXPLORE ?= 0
-LAYA_VERSION ?= 0.4.12
+LAYA_VERSION ?= 0.6.0
 # The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs, so
 # a failed install would leave a target make considers up to date and silently skip
 # the install next time -- which is how a venv with torch but no typing-extensions
@@ -122,9 +122,9 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 PM_EXTRAS        ?= anthropic piper telegram trace-upload voice
 # see docs/makefile-notes.md#hermes-extras
 HERMES_EXTRAS    ?= ddgs anthropic
-DEFUDDLE_VERSION ?= 0.19.4
+DEFUDDLE_VERSION ?= 0.19.13
 # One pin for the host install and the sandbox image; pin-hermes both by changing it here.
-GRAFT_VERSION    ?= 0.30.1
+GRAFT_VERSION    ?= 0.31.0
 # Where `claude` is, discovered rather than assumed: the escalation rung runs it as a
 # subprocess of Hermes, and the gateway unit's PATH is not a login shell's. On this box it
 # lives in the user's nix profile, which no service PATH carries -- so `claude_task` failed
@@ -145,7 +145,13 @@ HERMES_PY     := $(PREFIX)/hermes/.venv/bin/python
 HERMES_BIN    := $(PREFIX)/hermes/.venv/bin/hermes
 MNEMOSYNE     := $(HERMES_HOME)/plugins/mnemosyne/plugin.yaml
 DESKTOP_APP   := $(PREFIX)/hermes/apps/desktop/release/linux-unpacked/Hermes
-DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
+DEFUDDLE_DIR  := $(PREFIX)/tools/defuddle
+DEFUDDLE_BIN  := $(DEFUDDLE_DIR)/node_modules/.bin/defuddle
+# A stamp carrying the version, like graft's: the binary's path does not, so a
+# bumped DEFUDDLE_VERSION left `make defuddle` with nothing to do and the old
+# version in place -- and `check` only tests that the binary runs, never which
+# version it is, so the drift was silent.
+DEFUDDLE_STAMP := $(DEFUDDLE_DIR)/.trismegistos-$(DEFUDDLE_VERSION)
 GRAFT_DIR     := $(PREFIX)/tools/graft
 # see docs/makefile-notes.md#system-bins
 SYSTEM_BINS   ?= $(shell dirname $$(command -v docker 2>/dev/null) 2>/dev/null)
@@ -491,7 +497,7 @@ voices:
 	if [ -f "$$dir/$$voice.onnx" ]; then echo "piper voice $$voice: already there"; else \
 	    echo "fetching piper voice $$voice into $$dir"; \
 	    mkdir -p "$$dir"; \
-	    uv run --no-project --quiet --with piper-tts==1.8.0 \
+	    uv run --no-project --quiet --with piper-tts==1.9.2 \
 	        python -m piper.download_voices "$$voice" --download-dir "$$dir"; \
 	fi
 
@@ -685,11 +691,12 @@ profile-env: $(HERMES_HOME)/.env
 	[ -z "$$added" ] || echo "added to $< (fill them in):$$added"
 
 # Tools the host-side plugins call.
-defuddle: $(DEFUDDLE_BIN)
+defuddle: $(DEFUDDLE_STAMP)
 
-$(DEFUDDLE_BIN):
-	npm install --silent --no-audit --no-fund --prefix $(PREFIX)/tools/defuddle defuddle@$(DEFUDDLE_VERSION)
-	test -x $@
+$(DEFUDDLE_STAMP):
+	npm install --silent --no-audit --no-fund --prefix $(DEFUDDLE_DIR) defuddle@$(DEFUDDLE_VERSION)
+	test -x $(DEFUDDLE_BIN)
+	rm -f $(DEFUDDLE_DIR)/.trismegistos-* && touch $@
 
 # see docs/makefile-notes.md#runtime
 runtime: hermes
@@ -808,7 +815,7 @@ $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/l
 $(EFFORT_STAMP):
 	env -u PYTHONPATH python3 -m venv $(EFFORT_VENV)
 	env -u PYTHONPATH $(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
-	touch $@
+	rm -f $(EFFORT_VENV)/.laya-* && touch $@
 
 # The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
 # @HERMES_HOME@, @PREFIX@ and @PROJECTS@ are substituted here and the result is made

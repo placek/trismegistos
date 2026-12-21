@@ -1,7 +1,7 @@
 ---
 type: index
 status: current
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Docs index
@@ -30,6 +30,7 @@ updated: 2026-12-20
 | [log/2026-12-17-the-robot-stops-answering-the-door.md](log/2026-12-17-the-robot-stops-answering-the-door.md) | log | done |
 | [log/2026-12-17-the-profiles-that-were-answering-a-different-question.md](log/2026-12-17-the-profiles-that-were-answering-a-different-question.md) | log | done |
 | [log/2026-12-17-the-profile-that-was-hiding-the-binary.md](log/2026-12-17-the-profile-that-was-hiding-the-binary.md) | log | done |
+| [log/2026-12-21-the-pin-that-moved-and-the-tool-that-did-not.md](log/2026-12-21-the-pin-that-moved-and-the-tool-that-did-not.md) | log | done |
 | [findings/a-skill-name-hermes-already-owns.md](findings/a-skill-name-hermes-already-owns.md) | finding | confirmed |
 | [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |

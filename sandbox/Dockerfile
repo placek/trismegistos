@@ -63,7 +63,7 @@ RUN set -eu; \
 
 # graft: the code graph every project's AGENTS.md tells the agent to query. Pinned by
 # GRAFT_VERSION in the Makefile, the same version as the host install; no telemetry.
-ARG GRAFT_VERSION=0.30.1
+ARG GRAFT_VERSION=0.31.0
 RUN npm install -g --no-audit --no-fund @nanonets/graft@${GRAFT_VERSION}
 ENV DO_NOT_TRACK=1
 
