@@ -567,3 +567,12 @@ link was gone. Pruning leaves the gateway nothing to reconcile.
 Where this host keeps docker, discovered rather than hardcoded: `/run/current-system/sw/bin`
 on NixOS, `/usr/bin` nearly everywhere else. It exists because the gateway unit's PATH is
 written by Hermes and cannot be assumed to contain it.
+
+## cjk-bias
+
+`biases/<gguf stem>.json` is derived from the GGUF, so it is generated on the box that has
+the model (`make cjk-bias`, reading `$(MODELS)`), committed, and read by every effort shim at
+start. One table per model file: a different GGUF has different token ids, and a stale table
+bans the wrong tokens. After swapping `MODEL` in `presets.ini`, run it again. `FRAGMENTS=1`
+also bans incomplete UTF-8 tokens led by 0xE3-0xE9; only when `make cjk-check` still finds
+CJK with the whole-character table. `make check` fails if the shim sends no ban.

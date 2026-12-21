@@ -36,6 +36,8 @@
 #|   make voices        fetches the piper voice the profiles name, if it is missing
 #|   make pin-hermes    moves Hermes to another revision (REV=…), kept only if `check` passes
 #|   make pin-llama     rewrites llama/image.lock with a new llama.cpp digest
+#|   make cjk-bias      writes biases/<model>.json from each GGUF in presets.ini: the
+#|                      CJK tokens the shims ban. FRAGMENTS=1 adds byte fragments
 #|   make uninstall     deletes what `install` wrote outside the repo. PURGE=1 also deletes
 #|                      $(STATE): every session, memory and board
 #|
@@ -49,6 +51,7 @@
 #|   make logs          follow the router and the shims (Ctrl-C to stop)
 #|   make effort-logs   context, KV size, MTP acceptance, effort decisions
 #|   make effort-verify measure what effort/README.md claims
+#|   make cjk-check     20 code + 20 Polish prompts at temperature 1.0: any CJK? (minutes)
 #|
 #| ── These start something interactive ─────────────────────────────────────────────────
 #|   make tui           open the agent (same as: trismegistos)
@@ -265,7 +268,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
-.PHONY: help tui desktop status logs check check-offline test plugin-links \
+.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
@@ -356,6 +359,17 @@ check-host:
 	@for f in $(QWEN_MTP) $(QWEN_PLAIN); do \
 	    if [ -f "$(MODELS)/$$f" ]; then echo "  have $$f"; else echo "  MISSING $$f (make model)"; fi; \
 	done
+
+# The CJK ban (scripts/gen_no_cjk.py, docs/makefile-notes.md#cjk-bias). The table is read
+# from each GGUF the presets load; the shims read it at start, hence the restart hint.
+cjk-bias:
+	uv run --no-project --quiet --with gguf python3 scripts/gen_no_cjk.py \
+	    --models-dir $(MODELS) $(if $(FRAGMENTS),--byte-fragments)
+	@echo "now: make restart-model (the shims read biases/ at start)"
+
+cjk-check:
+	python3 scripts/cjk_check.py --url http://127.0.0.1:$(EFFORT_PORT)/v1 \
+	    --report $(STATE)/cjk-check.json
 
 effort-verify:
 	@effort/verify.sh

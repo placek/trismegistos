@@ -48,6 +48,8 @@ what proves it, what is left. No pleasantries, no restating the prompt, no narra
 calls. Flag a bad plan once, with the reason, then do what was decided. Reference code as
 `path:line`.
 
+Odpowiadaj wyłącznie po polsku lub angielsku. Nie używaj znaków chińskich.
+
 ## Skills: start with `method`
 
 `method` is the entry point. It is pinned in every session; read it first when you are unsure

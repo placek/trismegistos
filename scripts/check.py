@@ -797,6 +797,7 @@ def _check_shim_injects(base: str) -> None:
     try:
         with urllib.request.urlopen(req, timeout=300) as resp:
             level = resp.headers.get("X-Effort")
+            banned = resp.headers.get("X-Logit-Bias")
             resp.read()
     except OSError as exc:
         fail(f"{base}/chat/completions failed ({exc})")
@@ -809,6 +810,14 @@ def _check_shim_injects(base: str) -> None:
     else:
         fail("the shim sent no X-Effort header: it is forwarding requests without adding a "
              "level, so the model runs at the preset's server-wide default")
+    # The CJK ban rides on the same request (scripts/gen_no_cjk.py -> biases/). A shim that
+    # adds nothing here is serving the model with no ban at all, which nothing else notices
+    # until a project comes back with Chinese in it.
+    if banned and banned.isdigit() and int(banned) > 0:
+        ok(f"the shim sent a logit_bias banning {banned} CJK tokens")
+    else:
+        fail("the shim sent no logit_bias: no biases/<gguf stem>.json for this model, or the "
+             "shim predates it. make cjk-bias, then restart the effort units")
 
 
 def check_approval_context() -> None:
