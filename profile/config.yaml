@@ -946,6 +946,7 @@ platforms:
 onboarding:
   seen:
     busy_input_prompt: true
+    tool_progress_prompt: true
 gateway:
   multiplex_profiles: true
   service_install_choice: install
