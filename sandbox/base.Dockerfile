@@ -74,13 +74,27 @@ RUN su pn -s /bin/bash -c \
       'nix-env --profile /nix/var/nix/profiles/default -f /opt/nixpkgs -iA direnv' \
  && direnv version
 
+# PATH, for the login half. Debian's /etc/profile assigns PATH outright rather than
+# extending it, so `bash -lc` threw away the ENV above and a login shell had no nix and
+# no direnv at all -- while `sh -c` in the same image had both. /etc/profile.d runs
+# after that assignment, which is the only place a login shell can get them back.
+RUN printf '%s\n' \
+      '# /etc/profile sets PATH outright and drops what this image put there with ENV.' \
+      'PATH="/nix/var/nix/profiles/default/bin:$PATH"' \
+    > /etc/profile.d/nix-path.sh
+
 # The hook, for the interactive half. A `cd` into a project with an allowed .envrc
 # then has its tools on PATH without anything being typed. Non-interactive commands
 # get no hook and never did: those go through `direnv exec . <cmd>` or
 # `nix-shell --run '<cmd>'`, which is what the `setup` skill tells the agent to do.
+#
+# By absolute path, because /etc/profile sources this file BEFORE /etc/profile.d -- so in
+# an interactive login shell a `command -v direnv` guard here is still looking at the
+# stripped PATH and skips the hook without a word. The prompt that the hook's own
+# `direnv export` runs at comes later, by which time profile.d has fixed PATH.
 RUN printf '\n%s\n%s\n' \
       '# direnv: a project .envrc is how its own tools get on PATH (the `setup` skill).' \
-      'command -v direnv >/dev/null 2>&1 && eval "$(direnv hook bash)"' \
+      '[ -x /nix/var/nix/profiles/default/bin/direnv ] && eval "$(/nix/var/nix/profiles/default/bin/direnv hook bash)"' \
     >> /etc/bash.bashrc
 
 # direnv calls an .envrc slow at 5 seconds and says so on every prompt. A first

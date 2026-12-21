@@ -387,7 +387,12 @@ def _sandbox_setup_tools(image: str) -> None:
                   for tool in SANDBOX_SETUP_TOOLS)
         + "; test -w /nix/store || echo UNWRITABLE:/nix/store"
         + "; nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version' 2>/dev/null"
-        + " | tr -d '\"' | sed 's/^/NIXPKGS:/' || echo NIXPKGS:none")
+        + " | tr -d '\"' | sed 's/^/NIXPKGS:/' || echo NIXPKGS:none"
+        # A LOGIN shell, because Debian's /etc/profile assigns PATH rather than extending
+        # it: `sh -c` found both binaries in an image where `bash -lc` found neither, and
+        # a probe that only asked the first way called that image ready.
+        + "; bash -lc 'command -v nix >/dev/null && command -v direnv >/dev/null'"
+        + " || echo LOGINPATH:stripped")
     try:
         res = subprocess.run(["docker", "run", "--rm", "--user", "1000:1000", image, "sh", "-c", probe],
                              capture_output=True, text=True, timeout=180)
@@ -400,6 +405,11 @@ def _sandbox_setup_tools(image: str) -> None:
         fail(f"sandbox is missing {', '.join(missing)}: a project's shell.nix and .envrc are "
              "unreadable to the agent as anything but text, so it cannot enter the environment "
              "the `setup` skill tells it to. `make sandbox-base` builds them in")
+        return
+    if any(line.startswith("LOGINPATH:") for line in out):
+        fail("the sandbox loses nix and direnv in a login shell: /etc/profile assigns PATH "
+             "outright, so `bash -lc` sees neither while `sh -c` sees both. "
+             "sandbox/base.Dockerfile writes /etc/profile.d/nix-path.sh for this; rebuild it")
         return
     if any(line.startswith("UNWRITABLE:") for line in out):
         fail("the sandbox nix store is not writable by uid 1000: every agent command runs as "

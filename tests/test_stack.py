@@ -593,6 +593,9 @@ def test_check_probes_the_setup_tools_where_the_agent_runs():
     assert "--user" in check_py and "1000:1000" in check_py, (
         "the probe must run as the uid every agent command runs as "
         "(docker_run_as_host_user), or it proves nothing about writability")
+    assert "bash -lc" in check_py, (
+        "the probe must ask a login shell too: /etc/profile assigns PATH outright, so "
+        "`sh -c` can find both binaries in an image where `bash -lc` finds neither")
 
 
 def test_the_desktop_target_hands_electron_its_libraries():
