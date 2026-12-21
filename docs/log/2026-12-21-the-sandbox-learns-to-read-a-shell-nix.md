@@ -45,13 +45,24 @@ bash and not by `bash -c`, so a command issued without a prompt gets no project 
 That is not a bug to fix — it is why the `setup` skill names `nix-shell --run` and why
 the runbook now names `direnv exec .`.
 
+**`sh -c` and `bash -lc` are different images.** The first build put nix and direnv on
+PATH with `ENV`, which `sh -c` honoured and a login shell did not: Debian's /etc/profile
+assigns PATH rather than extending it, so `bash -lc` had neither binary while the probe
+-- running under `sh -c` -- reported both. `/etc/profile.d/nix-path.sh` is where a login
+shell gets them back, and the probe now asks both ways. The direnv hook was the same bug
+one layer down: /etc/profile sources `/etc/bash.bashrc` before `/etc/profile.d`, so the
+hook's own `command -v direnv` guard read the stripped PATH and skipped itself silently.
+It bootstraps by absolute path now.
+
 **nix's own build sandbox is off.** `sandbox = false`, because it needs `CLONE_NEWUSER`
 and this container does not have it. Substituted paths are unaffected; a derivation that
 builds locally is less isolated in here than on the host.
 
-Verified as uid 1000 in the built image: nix 2.36.1 and direnv 2.37.1 on PATH, the store
-writable, `<nixpkgs>` evaluating to 26.05, `nix-shell -p hello --run hello` substituting
-and running, and a two-line `.envrc` with `use nix` loading through `direnv exec .`.
+Verified as uid 1000 in the built image, in all three shell flavours: `sh -c` and
+`bash -lc` both find nix 2.36.1 and direnv 2.37.1 and evaluate `<nixpkgs>` to 26.05,
+`bash -li` carries the hook (`PROMPT_COMMAND=_direnv_hook`), the store is writable,
+`nix-shell -p hello --run hello` substitutes and runs, and a two-line `.envrc` with
+`use nix` loads through `direnv exec .`.
 `make check` reports `sandbox setup tools: nix, direnv; nixpkgs 26.05pre-git`.
 
 ## What is not covered
