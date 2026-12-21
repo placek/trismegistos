@@ -22,7 +22,10 @@ Desktop's branch and diff follow the session's directory, not a shell's.
    ends (`moved: "pending"`), so anything run in the same turn still runs in the old
    folder. Say which repo the session is now in and stop; the next message starts there.
 4. **If `moved` is false**, the session did not move (`not_moved_reason` says why). Say so
-   and do not work as if it had.
+   and do not work as if it had. In a non-GUI session (e.g. Telegram) the move can never
+   land (`no live GUI session owns this task`); if the user confirms the repo anyway,
+   continue with absolute paths and the `workdir` parameter against the listed path — the
+   session's folder simply stays where it was.
 
 ## Boundaries
 

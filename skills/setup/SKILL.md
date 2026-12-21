@@ -33,6 +33,12 @@ concern.
   venv instead, so a reader never adds it by reflex.
 - Entering the shell changes the environment and leaves the machine as it was:
   no downloads, no installs, no writes outside `.direnv/`.
+- Verify a Nix file by building it: `nix-shell --run 'command -v <tool>'` for each
+  declared tool, plus the version the project's targets expect. A file that
+  evaluates in one environment can name attributes that do not resolve in
+  another; a tool documented in the README (a CLI the reader is told to run) is
+  a tool the project needs even when no script invokes it — the host's copy of
+  the binary is not the shell's.
 
 ## Entry: `.envrc`
 
@@ -57,6 +63,22 @@ concern.
   overwritten), the `.gitignore` line still names it and says where it lives.
 - Storage, rotation and exposure rules belong to the `security` skill.
 
+## Generated artifacts and whitelists: `.gitignore`
+
+- Generated files get ignored as patterns; the hand-maintained ones are
+  un-ignored by name. The negation mechanics cost real time, so verify with
+  `git check-ignore -v <path>` after writing the pattern, and stage with
+  `git add <dir>` followed by `git status --porcelain`: a silent add that staged
+  nothing means the whitelist missed, and the exit code alone does not say so.
+  A `check-ignore -v` line whose pattern starts with `!` is a negation — the
+  file is NOT ignored — so read the deciding pattern, not the exit code; the
+  `git status --porcelain` `??` line is the ground truth.
+- Negation must match the file path at every level. `!docs/` un-ignores the
+  directory only; files inside it still match the blanket pattern and need
+  their own negation. `!docs/*.md` reaches one level only — files in
+  subdirectories need `!docs/**/*.md`. Write the deepest pattern first and
+  check a file in each subdirectory, not just the top one.
+
 ## Usage: the Makefile
 
 - Every action a human or an agent performs against the project is a make
@@ -65,7 +87,21 @@ concern.
   the target.
 - `make` with no arguments runs `help`, which lists each target with a
   one-line description. Write the description beside the target so it cannot
-  drift from it.
+  drift from it. "Beside" means where this Makefile already puts them: read the
+  layout before writing the recipe — descriptions inline after the target need
+  a same-line pattern, descriptions on a `##` line above the target need a
+  previous-line read. A recipe that does not match the layout prints nothing,
+  and an empty `help` output is the sign. The pattern's character class must
+  cover every character that appears in target names — a hyphenated target
+  with no hyphen in the class silently drops out of the list. A target that
+  has no `##` description line above it is also silent. After adding targets —
+  including a merge that brings in the other side's targets — re-run `make`
+  and count: every target must appear, with its own description.
+- Pin that default explicitly with `.DEFAULT_GOAL := help` in the root Makefile.
+  When the Makefile `include`s other files, make's default goal is the first
+  target defined in the first included file (parse order), not `help` — so a
+  bare `make` can silently run a clean or download target from an included
+  file. The declaration pins the entry point regardless of include order.
 - One aggregate target (`check`) runs every gate that must hold before work is
   called done: tests, lint, types, consistency rules. That target is the
   command the `verify` skill runs, and so the one `branching` relies on before

@@ -48,6 +48,7 @@ Only then make the claim.
 - A test you never saw fail proves nothing about the fix. For a bug or a review finding, write the test, watch it fail, then make it pass.
 - Long output goes to a file; read its tail and grep for failures. Never truncate and assume.
 - Wording does not matter: "done", "fixed", "ready", "works now", a satisfied tone, all need the same evidence.
+- **Measure numbers before quoting them.** A before/after figure in a log entry (chain count, file count, byte size) is a claim, not a memory: run the OLD code to get the old side. Extract it from the base commit — `git show <base>:<path>`, pull the function out with `ast`, exec just that function against the same data — so "348 → 340" in the log is measured, not recalled.
 - If you cannot run the proof (no test command, no environment), say so plainly and say what was and was not verified. Do not round up.
 - When a suite carries environment failures, prove they are not yours: run the same suite on the unmodified base commit (`git worktree add <tmp> <base>`, same command, same environment) and require the failure set to be identical before attributing anything to your change.
 

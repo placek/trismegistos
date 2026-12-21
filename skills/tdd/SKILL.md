@@ -41,5 +41,6 @@ The red-green loop above is the **inner loop**. Outside-in TDD adds an **outer l
 ## Rules of the loop
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
+- **Re-prove red after editing a test.** If you fix a fixture or expected value after seeing red, that red belongs to the old assertion and no longer counts: stash the fix (`git stash push <files>`), run the test, confirm it fails for the reason the test as written names, then pop and re-run to green. Model the expected value on the pipeline's real semantics (what counts as content, what is padding) before the first red, not after.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
 - **Refactoring is not part of the loop.** It belongs to the verify stage of a `ship` run (when it is one module and needs no new tests) or to a separate `refactor` session, not the red → green implementation cycle.

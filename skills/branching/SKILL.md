@@ -40,6 +40,12 @@ commit.
 - Stage by name: `git add <paths>` or `git add -p`. A checkout carries other
   people's uncommitted and untracked work, and `git add -A` or `git add .`
   would sweep it into the commit.
+- Shell-quote the message with single quotes when it carries any quote
+  character: a non-ASCII opener (e.g. `„`) paired with an ASCII closer
+  terminates the shell string early and the next bare `(` breaks the command.
+  Keep ASCII double quotes out of double-quoted messages entirely.
+- Multi-line messages, or any message that breaks the shell's quoting: write it to a
+  file and `git commit -F <file>` (delete the file after); do not fight nested quotes.
 - If work happened without commits, make the atomic commits afterwards:
   split what is in the tree into its logical changes in order, committing each
   with `git add -p` where one hunk does not belong to the next commit.
@@ -76,7 +82,19 @@ commit.
 - Before merging and again on the merged result, run the `verify` gate; delete
   the branch only after the merged result passes.
 - Never rewrite the base's history. A merge that needs rebasing the feature
-  first is done on the feature branch, not the base.
+  first is done on the feature branch, not on the base.
+- **Syncing a diverged base with its remote:** merge the remote ref into the
+  base itself — the base moves forward by merge; local commits are never
+  rebased onto the remote.
+- **Conflict in a tracked binary:** it is not mergeable by hand. If the local
+  side's change came from a re-runnable import or build script, take the
+  other side (`git checkout --theirs <file>`), re-run the script, and verify
+  the result against the numbers recorded when the script first ran. A binary
+  whose local change cannot be regenerated has no automatic resolution: ask
+  the user which side wins.
+- **Auto-merged files are not conflict-free:** for each file that merged
+  cleanly, spot-check that the local edits survived — grep the merged file
+  for a string only the local side wrote.
 
 ## 4. Scratch branches
 
