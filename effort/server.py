@@ -21,9 +21,17 @@ Qwen's template raises on them, so a wrong value here fails every request instea
 quietly doing less; the check at import time is deliberate.
 
     python server.py          serve on $EFFORT_PORT (8090)
+
+It is also the one place a **logit_bias** reaches the model. The Qwen models drift into
+CJK mid-answer and break the projects they write; `scripts/gen_no_cjk.py` writes a table of
+those tokens per GGUF to `biases/<gguf stem>.json`, and every chat completion through here
+gets the table for the model it names (presets.ini maps the name to the GGUF). A bias the
+caller sent itself is kept and wins on the same token. No table for a model means no bias
+and one line on stderr, never a failed turn.
 """
 from __future__ import annotations
 
+import configparser
 import errno
 import hashlib
 import json
@@ -32,6 +40,7 @@ import sys
 import threading
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import NamedTuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -67,6 +76,71 @@ if MODE not in MODES and MODE != "auto":
 
 _judge = None
 _judge_lock = threading.Lock()
+
+_ROOT = Path(__file__).resolve().parent.parent
+BIAS_DIR = Path(os.environ.get("LOGIT_BIAS_DIR") or _ROOT / "biases")
+PRESETS = Path(os.environ.get("LLAMA_PRESETS") or _ROOT / "llama" / "presets.ini")
+_biases: dict | None = None
+_bias_lock = threading.Lock()
+
+
+def _model_stems(presets: Path) -> dict:
+    """Preset section (the name a client sends as `model`) -> the GGUF's file stem."""
+    cfg = configparser.ConfigParser(interpolation=None, comment_prefixes=(";", "#"),
+                                    inline_comment_prefixes=(";",), strict=False)
+    try:
+        cfg.read(presets, encoding="utf-8")
+    except (OSError, configparser.Error) as exc:
+        sys.stderr.write(f"logit_bias: cannot read {presets}: {exc}\n")
+        return {}
+    return {name: Path(cfg[name]["model"]).stem
+            for name in cfg.sections() if cfg[name].get("model")}
+
+
+def biases() -> dict:
+    """Model name -> {token id (str): bias}, read once. A model with no file is absent."""
+    global _biases
+    with _bias_lock:
+        if _biases is None:
+            table = {}
+            for name, stem in _model_stems(PRESETS).items():
+                path = BIAS_DIR / f"{stem}.json"
+                try:
+                    table[name] = {str(k): v for k, v in json.loads(path.read_text()).items()}
+                    sys.stderr.write(f"logit_bias: {name} -> {path.name}, "
+                                     f"{len(table[name])} tokens banned\n")
+                except FileNotFoundError:
+                    sys.stderr.write(f"logit_bias: no {path} -- {name} runs WITHOUT the CJK "
+                                     f"ban (make cjk-bias)\n")
+                except (OSError, ValueError, AttributeError) as exc:
+                    sys.stderr.write(f"logit_bias: {path} unreadable ({exc}); {name} unbiased\n")
+            _biases = table
+        return _biases
+
+
+def apply_bias(body: dict) -> int:
+    """Merge the model's table into ``body["logit_bias"]``; returns how many entries it
+    added. The caller's own entries are kept and win; both of llama.cpp's shapes (an
+    object, or a list of [token, bias] pairs) are understood."""
+    table = biases()
+    name = body.get("model")
+    if name not in table and len(table) == 1:
+        name = next(iter(table))           # one model behind the router: it is that one
+    ours = table.get(name)
+    if not ours:
+        return 0
+    theirs = body.get("logit_bias")
+    if isinstance(theirs, list):
+        seen = {str(pair[0]) for pair in theirs if isinstance(pair, (list, tuple)) and pair}
+        add = [[int(k), v] for k, v in ours.items() if k not in seen]
+        body["logit_bias"] = theirs + add
+        return len(add)
+    if isinstance(theirs, dict):
+        merged = {**ours, **{str(k): v for k, v in theirs.items()}}
+        body["logit_bias"] = merged
+        return len(merged) - len(theirs)
+    body["logit_bias"] = dict(ours)
+    return len(ours)
 
 
 def judge():
@@ -213,6 +287,7 @@ def turn_key(messages: list) -> str:
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     _effort = ""        # set per request, reported back as X-Effort
+    _banned = 0         # logit_bias entries this shim added, reported as X-Logit-Bias
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, fmt % args))
@@ -257,6 +332,8 @@ class Handler(BaseHTTPRequestHandler):
             # value the caller sent is replaced, so a probe cannot tell by sending one.
             if self._effort:
                 self.send_header("X-Effort", self._effort)
+            if self._banned:
+                self.send_header("X-Logit-Bias", str(self._banned))
             self.end_headers()
             while True:
                 chunk = resp.read(8192)
@@ -273,6 +350,7 @@ class Handler(BaseHTTPRequestHandler):
         self._forward(None)
 
     def do_POST(self):
+        self._banned = 0               # one keep-alive connection serves many requests
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length) if 0 < length <= MAX_BODY else b""
         # Only chat completions carry a template to configure; /v1/models and the rest
@@ -296,6 +374,10 @@ class Handler(BaseHTTPRequestHandler):
         kwargs.update(template_kwargs(decision.actual))
         body["chat_template_kwargs"] = kwargs
         self._effort = decision.actual
+        try:
+            self._banned = apply_bias(body)
+        except Exception as exc:                       # noqa: BLE001 - never fail a turn over the ban
+            sys.stderr.write(f"logit_bias: not applied ({type(exc).__name__}: {exc})\n")
         # The turn key makes this line joinable to the outcome ledger: without it the
         # decision here is a rate, not a fact we can read off per attempt. greedy and
         # explored are what separate the experiment from the policy.
@@ -319,6 +401,7 @@ def main() -> int:
             f"  profile/config.yaml's model.base_url must point at whichever port serves."
         ) from exc
     sys.stderr.write(f"effort shim on :{PORT} -> {UPSTREAM}, EFFORT={MODE}\n")
+    biases()                           # load (and report) the CJK tables before the first turn
     try:
         server.serve_forever()
     except KeyboardInterrupt:          # run in the foreground on purpose; Ctrl-C is how it stops
