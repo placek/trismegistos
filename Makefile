@@ -145,7 +145,13 @@ HERMES_PY     := $(PREFIX)/hermes/.venv/bin/python
 HERMES_BIN    := $(PREFIX)/hermes/.venv/bin/hermes
 MNEMOSYNE     := $(HERMES_HOME)/plugins/mnemosyne/plugin.yaml
 DESKTOP_APP   := $(PREFIX)/hermes/apps/desktop/release/linux-unpacked/Hermes
-DEFUDDLE_BIN  := $(PREFIX)/tools/defuddle/node_modules/.bin/defuddle
+DEFUDDLE_DIR  := $(PREFIX)/tools/defuddle
+DEFUDDLE_BIN  := $(DEFUDDLE_DIR)/node_modules/.bin/defuddle
+# A stamp carrying the version, like graft's: the binary's path does not, so a
+# bumped DEFUDDLE_VERSION left `make defuddle` with nothing to do and the old
+# version in place -- and `check` only tests that the binary runs, never which
+# version it is, so the drift was silent.
+DEFUDDLE_STAMP := $(DEFUDDLE_DIR)/.trismegistos-$(DEFUDDLE_VERSION)
 GRAFT_DIR     := $(PREFIX)/tools/graft
 # see docs/makefile-notes.md#system-bins
 SYSTEM_BINS   ?= $(shell dirname $$(command -v docker 2>/dev/null) 2>/dev/null)
@@ -685,11 +691,12 @@ profile-env: $(HERMES_HOME)/.env
 	[ -z "$$added" ] || echo "added to $< (fill them in):$$added"
 
 # Tools the host-side plugins call.
-defuddle: $(DEFUDDLE_BIN)
+defuddle: $(DEFUDDLE_STAMP)
 
-$(DEFUDDLE_BIN):
-	npm install --silent --no-audit --no-fund --prefix $(PREFIX)/tools/defuddle defuddle@$(DEFUDDLE_VERSION)
-	test -x $@
+$(DEFUDDLE_STAMP):
+	npm install --silent --no-audit --no-fund --prefix $(DEFUDDLE_DIR) defuddle@$(DEFUDDLE_VERSION)
+	test -x $(DEFUDDLE_BIN)
+	rm -f $(DEFUDDLE_DIR)/.trismegistos-* && touch $@
 
 # see docs/makefile-notes.md#runtime
 runtime: hermes
@@ -808,7 +815,7 @@ $(EFFORT_UNIT): systemd/trismegistos-effort.service.in effort/server.py effort/l
 $(EFFORT_STAMP):
 	env -u PYTHONPATH python3 -m venv $(EFFORT_VENV)
 	env -u PYTHONPATH $(EFFORT_VENV)/bin/pip install laya==$(LAYA_VERSION)
-	touch $@
+	rm -f $(EFFORT_VENV)/.laya-* && touch $@
 
 # The `trismegistos` entry point. bin/trismegistos.in is a template, not a script:
 # @HERMES_HOME@, @PREFIX@ and @PROJECTS@ are substituted here and the result is made
