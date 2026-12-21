@@ -3,9 +3,16 @@
 # agent issues land here. Built by `make install` as trismegistos-sandbox:local.
 #
 # Keep it a toolbox, not a platform: language runtimes and the CLI tools the
-# skills lean on. Per-project dependencies belong in the project (a venv,
-# node_modules), which lives on the mounted /srv/data/projects anyway.
-FROM docker.io/nikolaik/python-nodejs:python3.13-nodejs22
+# skills lean on. Per-project dependencies belong in the project, declared in its
+# shell.nix and entered through its .envrc -- which is what the base image below
+# carries nix and direnv for. The project tree itself lives on the mounted
+# /srv/data/projects anyway.
+#
+# The base is built from sandbox/base.Dockerfile by `make sandbox-base`, and it is
+# where nix, direnv and the pinned nixpkgs live. Everything in THIS file is a tool
+# the agent invokes by name.
+ARG BASE_IMAGE=trismegistos-sandbox-base:local
+FROM ${BASE_IMAGE}
 
 # gh: /setup and the tracker flows in the skills; ripgrep/fd/jq: what the
 # agent reaches for when searching; build-essential: native wheels and addons;

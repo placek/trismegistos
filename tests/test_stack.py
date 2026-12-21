@@ -532,6 +532,72 @@ def test_the_terminal_backend_and_its_checkers_agree():
             "terminal.backend is local, so check.py must probe the host for SANDBOX_CHECKERS")
 
 
+def test_the_sandbox_is_built_on_the_base_the_makefile_builds():
+    """Two files name the base image; a disagreement builds the toolbox on a stale layer.
+
+    `sandbox/Dockerfile` carries the tag as an ARG default so the file is buildable on
+    its own, and the Makefile passes the same tag as a --build-arg. If they drift, a
+    plain `docker build sandbox/` silently uses whatever the default names -- which may
+    be an image nothing maintains.
+    """
+    makefile = (ROOT / "Makefile").read_text()
+    dockerfile = (ROOT / "sandbox" / "Dockerfile").read_text()
+    base = re.search(r"^SANDBOX_BASE\s+:= (\S+)$", makefile, re.M).group(1)
+    default = re.search(r"^ARG BASE_IMAGE=(\S+)$", dockerfile, re.M).group(1)
+    assert default == base, f"sandbox/Dockerfile defaults to {default}, the Makefile builds {base}"
+    assert "--build-arg BASE_IMAGE=$(SANDBOX_BASE)" in makefile, (
+        "the sandbox build must pass the base tag, not rely on the ARG default")
+    assert re.search(r"^FROM \$\{BASE_IMAGE\}$", dockerfile, re.M), (
+        "sandbox/Dockerfile must build FROM the base, not from a distro image")
+
+
+def test_the_nixpkgs_pin_is_a_file_the_build_reads_and_the_stamp_carries():
+    """The pin is the whole point of the base image: the same shell.nix must resolve to
+    the same packages inside the sandbox as in the operator's own direnv.
+
+    A revision that reached the build but not the stamp name would be worse than no pin:
+    the file would say one thing and the built image hold another, with `make` reporting
+    nothing to do.
+    """
+    rev = (ROOT / "sandbox" / "nixpkgs.rev").read_text().strip()
+    assert re.fullmatch(r"[0-9a-f]{40}", rev), f"not a full git revision: {rev!r}"
+    makefile = (ROOT / "Makefile").read_text()
+    assert "NIXPKGS_REV   := $(shell cat sandbox/nixpkgs.rev)" in makefile
+    assert "--build-arg NIXPKGS_REV=$(NIXPKGS_REV)" in makefile
+    assert "$(STATE)/nixbase-$(NIXPKGS_REV).stamp" in makefile, (
+        "the base stamp must carry the revision, or a bumped pin rebuilds nothing")
+    base = (ROOT / "sandbox" / "base.Dockerfile").read_text()
+    assert "ARG NIXPKGS_REV" in base and "${NIXPKGS_REV}" in base
+
+
+def test_the_sandbox_sweep_does_not_delete_the_base_stamp():
+    """Both stamps live in $(STATE) and the toolbox target sweeps its own by glob.
+
+    `sandbox*.stamp` matched the base stamp too, which would have rebuilt ~500 MB of nix
+    on every checker bump -- the cost the separate layer exists to avoid.
+    """
+    makefile = (ROOT / "Makefile").read_text()
+    sweeps = re.findall(r"rm -f \$\(STATE\)/(\S+)\.stamp", makefile)
+    assert "sandbox-[0-9]*" in sweeps, "the toolbox sweep must not match nixbase-*"
+    assert "nixbase-*" in sweeps
+    assert "sandbox*" not in sweeps
+
+
+def test_check_probes_the_setup_tools_where_the_agent_runs():
+    """`setup` is a rule skill the agent is expected to follow in the sandbox: shell.nix,
+    .envrc, make. Nothing enforced that the sandbox could run any of it."""
+    check_py = (ROOT / "scripts" / "check.py").read_text()
+    assert 'SANDBOX_SETUP_TOOLS = ("nix", "direnv")' in check_py
+    assert "_sandbox_setup_tools(image)" in check_py, (
+        "check.py must probe the image, not just define the tuple")
+    assert "--user" in check_py and "1000:1000" in check_py, (
+        "the probe must run as the uid every agent command runs as "
+        "(docker_run_as_host_user), or it proves nothing about writability")
+    assert "bash -lc" in check_py, (
+        "the probe must ask a login shell too: /etc/profile assigns PATH outright, so "
+        "`sh -c` can find both binaries in an image where `bash -lc` finds neither")
+
+
 def test_the_desktop_target_hands_electron_its_libraries():
     """electron-builder packages a prebuilt, generic-FHS Electron.
 
