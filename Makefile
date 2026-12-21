@@ -158,6 +158,12 @@ SYSTEM_BINS   ?= $(shell dirname $$(command -v docker 2>/dev/null) 2>/dev/null)
 GRAFT_STAMP   := $(GRAFT_DIR)/.trismegistos-$(GRAFT_VERSION)
 LLAMA_IMAGE    = $(shell cat llama/image.lock)
 SANDBOX_IMAGE := trismegistos-sandbox:local
+# The layer under it: nix, direnv and a pinned nixpkgs, so a project's own
+# shell.nix and .envrc are executable inside the sandbox (the `setup` skill).
+SANDBOX_BASE  := trismegistos-sandbox-base:local
+NIX_VERSION   ?= 2.36.1
+# The revision the HOST resolves <nixpkgs> to; see sandbox/base.Dockerfile.
+NIXPKGS_REV   := $(shell cat sandbox/nixpkgs.rev)
 PROFILE_FILES := config.yaml SOUL.md
 PROFILE_LINKS := $(addprefix $(HERMES_HOME)/,$(PROFILE_FILES))
 DIR_LINKS     := $(HERMES_HOME)/skills
@@ -264,7 +270,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
         profile-links default-profile \
-        hermes profile runtime memory defuddle graft sandbox llama effort wrapper hermesctl desktop-build menu
+        hermes profile runtime memory defuddle graft sandbox sandbox-base llama effort wrapper hermesctl desktop-build menu
 
 help:
 	@sed -n 's/^#|//p' Makefile
@@ -717,12 +723,27 @@ $(GRAFT_STAMP):
 	test -x $(GRAFT_DIR)/node_modules/.bin/graft
 	rm -f $(GRAFT_DIR)/.trismegistos-* && touch $@
 
-# The container every agent terminal() call runs in.
-sandbox: $(STATE)/sandbox-$(GRAFT_VERSION).stamp
+# The container every agent terminal() call runs in, and the nix layer under it.
+# `sandbox-base` comes FIRST in the prerequisite list and make keeps that order, so
+# the base exists before the image that is FROM it. Not a prerequisite of the stamp
+# itself: a phony one there would make the stamp out of date on every run.
+sandbox: sandbox-base $(STATE)/sandbox-$(GRAFT_VERSION).stamp
 
 $(STATE)/sandbox-$(GRAFT_VERSION).stamp: sandbox/Dockerfile
-	$(DOCKER) build --quiet --build-arg GRAFT_VERSION=$(GRAFT_VERSION) --tag $(SANDBOX_IMAGE) sandbox
-	@mkdir -p $(STATE) && rm -f $(STATE)/sandbox*.stamp && touch $@
+	$(DOCKER) build --quiet --build-arg GRAFT_VERSION=$(GRAFT_VERSION) \
+	    --build-arg BASE_IMAGE=$(SANDBOX_BASE) --tag $(SANDBOX_IMAGE) sandbox
+	@mkdir -p $(STATE) && rm -f $(STATE)/sandbox-[0-9]*.stamp && touch $@
+
+# Stamped on the nixpkgs revision, under a name the sweep above does not match: this
+# layer is ~500 MB and minutes to build, and a bumped RUFF_VERSION has no business
+# rebuilding it.
+sandbox-base: $(STATE)/nixbase-$(NIXPKGS_REV).stamp
+
+$(STATE)/nixbase-$(NIXPKGS_REV).stamp: sandbox/base.Dockerfile sandbox/nixpkgs.rev
+	$(DOCKER) build --quiet --build-arg NIX_VERSION=$(NIX_VERSION) \
+	    --build-arg NIXPKGS_REV=$(NIXPKGS_REV) --file sandbox/base.Dockerfile \
+	    --tag $(SANDBOX_BASE) sandbox
+	@mkdir -p $(STATE) && rm -f $(STATE)/nixbase-*.stamp && touch $@
 
 # The llama.cpp router, pinned by digest.
 llama: $(LLAMA_UNIT) $(STATE)/presets.stamp | $(STATE)/llama-cache
