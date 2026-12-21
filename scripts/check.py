@@ -292,6 +292,7 @@ def check_tools() -> None:
             if built:
                 _graft_version("sandbox", ["docker", "run", "--rm", image, "graft", "--version"], want)
                 _sandbox_checkers(image)
+                _sandbox_setup_tools(image)
         # Not the backend, so not a failure: the image is only the way back to
         # `backend: docker` and the one home the `headless` skill has. Said either way,
         # because "built but unused" and "gone" are different answers to `make check`.
@@ -329,6 +330,13 @@ def check_tools() -> None:
 # simply stops being able to check its own work and says it verified anyway.
 SANDBOX_CHECKERS = ("ruff", "pyright", "gitleaks")
 
+# How a project says what it needs, and how the agent enters it: the `setup` skill's
+# whole rule set is shell.nix + .envrc + Makefile, and without these two the agent can
+# read all three and execute none of them -- `direnv allow` and `nix-shell --run` are
+# the commands that skill tells it to use. They live in the base image
+# (sandbox/base.Dockerfile), one layer under the toolbox.
+SANDBOX_SETUP_TOOLS = ("nix", "direnv")
+
 
 def _terminal_backend() -> str:
     """`terminal.backend` as Hermes reads it, defaulting the way Hermes defaults it.
@@ -363,6 +371,47 @@ def _host_checkers() -> None:
              "Declare them in the login environment (home-manager), not just in shell.nix")
     else:
         ok(f"host checkers: {', '.join(SANDBOX_CHECKERS)}")
+
+
+def _sandbox_setup_tools(image: str) -> None:
+    """On PATH is the easy half; this asks whether nix can actually be used.
+
+    As uid 1000, because `docker_run_as_host_user` is how every agent command enters
+    this image and nix writes as whoever invokes it -- a root-owned store answers
+    `command -v nix` just as happily and then fails on the first `nix-shell`. The
+    nixpkgs evaluation is the other half: NIX_PATH has to resolve to the pinned tree,
+    or an .envrc with `use nix` dies on <nixpkgs> and the error names no file.
+    """
+    probe = (
+        "; ".join(f"command -v {tool} >/dev/null || echo MISSING:{tool}"
+                  for tool in SANDBOX_SETUP_TOOLS)
+        + "; test -w /nix/store || echo UNWRITABLE:/nix/store"
+        + "; nix-instantiate --eval -E '(import <nixpkgs> {}).lib.version' 2>/dev/null"
+        + " | tr -d '\"' | sed 's/^/NIXPKGS:/' || echo NIXPKGS:none")
+    try:
+        res = subprocess.run(["docker", "run", "--rm", "--user", "1000:1000", image, "sh", "-c", probe],
+                             capture_output=True, text=True, timeout=180)
+    except subprocess.SubprocessError as exc:  # noqa: BLE001 - report, do not abort the run
+        warn(f"could not probe the sandbox setup tools ({exc})")
+        return
+    out = res.stdout.split()
+    missing = [line.split(":", 1)[1] for line in out if line.startswith("MISSING:")]
+    if missing:
+        fail(f"sandbox is missing {', '.join(missing)}: a project's shell.nix and .envrc are "
+             "unreadable to the agent as anything but text, so it cannot enter the environment "
+             "the `setup` skill tells it to. `make sandbox-base` builds them in")
+        return
+    if any(line.startswith("UNWRITABLE:") for line in out):
+        fail("the sandbox nix store is not writable by uid 1000: every agent command runs as "
+             "that uid (docker_run_as_host_user), so nix-shell would fail on its first "
+             "substitution. sandbox/base.Dockerfile chowns /nix; rebuild it")
+        return
+    version = next((line.split(":", 1)[1] for line in out if line.startswith("NIXPKGS:")), "none")
+    if version == "none" or not version:
+        fail("the sandbox cannot evaluate <nixpkgs>: NIX_PATH does not resolve to the pinned "
+             "tree, so an .envrc with `use nix` fails. `make sandbox-base` rebuilds it")
+    else:
+        ok(f"sandbox setup tools: {', '.join(SANDBOX_SETUP_TOOLS)}; nixpkgs {version}")
 
 
 def _sandbox_checkers(image: str) -> None:

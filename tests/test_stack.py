@@ -583,6 +583,18 @@ def test_the_sandbox_sweep_does_not_delete_the_base_stamp():
     assert "sandbox*" not in sweeps
 
 
+def test_check_probes_the_setup_tools_where_the_agent_runs():
+    """`setup` is a rule skill the agent is expected to follow in the sandbox: shell.nix,
+    .envrc, make. Nothing enforced that the sandbox could run any of it."""
+    check_py = (ROOT / "scripts" / "check.py").read_text()
+    assert 'SANDBOX_SETUP_TOOLS = ("nix", "direnv")' in check_py
+    assert "_sandbox_setup_tools(image)" in check_py, (
+        "check.py must probe the image, not just define the tuple")
+    assert "--user" in check_py and "1000:1000" in check_py, (
+        "the probe must run as the uid every agent command runs as "
+        "(docker_run_as_host_user), or it proves nothing about writability")
+
+
 def test_the_desktop_target_hands_electron_its_libraries():
     """electron-builder packages a prebuilt, generic-FHS Electron.
 
