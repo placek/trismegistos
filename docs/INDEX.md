@@ -31,6 +31,7 @@ updated: 2026-12-21
 | [log/2026-12-17-the-profiles-that-were-answering-a-different-question.md](log/2026-12-17-the-profiles-that-were-answering-a-different-question.md) | log | done |
 | [log/2026-12-17-the-profile-that-was-hiding-the-binary.md](log/2026-12-17-the-profile-that-was-hiding-the-binary.md) | log | done |
 | [log/2026-12-21-the-pin-that-moved-and-the-tool-that-did-not.md](log/2026-12-21-the-pin-that-moved-and-the-tool-that-did-not.md) | log | done |
+| [log/2026-12-21-the-sandbox-learns-to-read-a-shell-nix.md](log/2026-12-21-the-sandbox-learns-to-read-a-shell-nix.md) | log | done |
 | [findings/a-skill-name-hermes-already-owns.md](findings/a-skill-name-hermes-already-owns.md) | finding | confirmed |
 | [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
@@ -43,7 +44,7 @@ updated: 2026-12-21
 |---|---|
 | [runbooks/install.md](runbooks/install.md) | requirements, `make install`, migrating from `home.nix` |
 | [runbooks/effort-shim.md](runbooks/effort-shim.md) | the shim's knobs and how to calibrate them |
-| [runbooks/sandbox.md](runbooks/sandbox.md) | the container, its mounts, its traps |
+| [runbooks/sandbox.md](runbooks/sandbox.md) | the container, its mounts, its nix layer, its traps |
 | [runbooks/operations.md](runbooks/operations.md) | where to launch, getting a change made, graft, live-checkout edits |
 | [runbooks/make-targets.md](runbooks/make-targets.md) | everyday targets and pinning updates |
 | [runbooks/troubleshooting.md](runbooks/troubleshooting.md) | known symptoms and fixes |
