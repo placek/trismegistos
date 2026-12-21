@@ -109,7 +109,7 @@ EFFORT_LOW_PORT ?= 8091
 EFFORT_NONE_PORT ?= 8092
 # see docs/makefile-notes.md#effort-explore
 EFFORT_EXPLORE ?= 0
-LAYA_VERSION ?= 0.4.12
+LAYA_VERSION ?= 0.6.0
 # The stamp, not bin/python: `python3 -m venv` creates bin/python before pip runs, so
 # a failed install would leave a target make considers up to date and silently skip
 # the install next time -- which is how a venv with torch but no typing-extensions
@@ -122,9 +122,9 @@ LLAMA_TAG   ?= ghcr.io/ggml-org/llama.cpp:server-cuda
 PM_EXTRAS        ?= anthropic piper telegram trace-upload voice
 # see docs/makefile-notes.md#hermes-extras
 HERMES_EXTRAS    ?= ddgs anthropic
-DEFUDDLE_VERSION ?= 0.19.4
+DEFUDDLE_VERSION ?= 0.19.13
 # One pin for the host install and the sandbox image; pin-hermes both by changing it here.
-GRAFT_VERSION    ?= 0.30.1
+GRAFT_VERSION    ?= 0.31.0
 # Where `claude` is, discovered rather than assumed: the escalation rung runs it as a
 # subprocess of Hermes, and the gateway unit's PATH is not a login shell's. On this box it
 # lives in the user's nix profile, which no service PATH carries -- so `claude_task` failed
@@ -497,7 +497,7 @@ voices:
 	if [ -f "$$dir/$$voice.onnx" ]; then echo "piper voice $$voice: already there"; else \
 	    echo "fetching piper voice $$voice into $$dir"; \
 	    mkdir -p "$$dir"; \
-	    uv run --no-project --quiet --with piper-tts==1.8.0 \
+	    uv run --no-project --quiet --with piper-tts==1.9.2 \
 	        python -m piper.download_voices "$$voice" --download-dir "$$dir"; \
 	fi
 
