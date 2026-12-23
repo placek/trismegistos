@@ -40,12 +40,10 @@ commit.
 - Stage by name: `git add <paths>` or `git add -p`. A checkout carries other
   people's uncommitted and untracked work, and `git add -A` or `git add .`
   would sweep it into the commit.
-- Shell-quote the message with single quotes when it carries any quote
-  character: a non-ASCII opener (e.g. `„`) paired with an ASCII closer
-  terminates the shell string early and the next bare `(` breaks the command.
-  Keep ASCII double quotes out of double-quoted messages entirely.
-- Multi-line messages, or any message that breaks the shell's quoting: write it to a
-  file and `git commit -F <file>` (delete the file after); do not fight nested quotes.
+- Write any message that is multi-line or carries a quote character to a file and
+  `git commit -F <file>`, deleting the file after. Quoted inline, a non-ASCII opener
+  (`„`) paired with an ASCII closer ends the shell string early and the next bare `(`
+  breaks the command.
 - If work happened without commits, make the atomic commits afterwards:
   split what is in the tree into its logical changes in order, committing each
   with `git add -p` where one hunk does not belong to the next commit.
@@ -81,11 +79,9 @@ commit.
   merge commit records it.
 - Before merging and again on the merged result, run the `verify` gate; delete
   the branch only after the merged result passes.
-- Never rewrite the base's history. A merge that needs rebasing the feature
-  first is done on the feature branch, not on the base.
-- **Syncing a diverged base with its remote:** merge the remote ref into the
-  base itself — the base moves forward by merge; local commits are never
-  rebased onto the remote.
+- **The base moves forward by merge, never by rebase.** A merge that needs the
+  feature rebased first is rebased on the feature branch; a base diverged from its
+  remote takes the remote ref as a merge into itself.
 - **Conflict in a tracked binary:** it is not mergeable by hand. If the local
   side's change came from a re-runnable import or build script, take the
   other side (`git checkout --theirs <file>`), re-run the script, and verify

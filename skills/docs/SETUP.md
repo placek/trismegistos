@@ -132,3 +132,12 @@ Docs live in `docs/`; start at `docs/INDEX.md` and `docs/state/status.md`.
 - Tasks live in `docs/issues/`; `docs/state/status.md` indexes them.
 - Never put credentials, hostnames, IPs or customer/personal data in docs.
 ```
+
+## The `AGENTS.md` pointer block is a protected write
+
+`AGENTS.md` and `CLAUDE.md` are protected agent-instruction files, so writing the pointer
+block goes through an approval gate. A timed-out prompt is silence, and silence is not
+consent: when the write is blocked, report it as a left-over for the user to approve and
+finish the rest of the docs rather than retrying the same edit. The user may approve one
+of the two files only — a partial yes creates what was agreed, and the other file is a
+left-over, not an inferred approval.

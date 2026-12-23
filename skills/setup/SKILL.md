@@ -65,19 +65,9 @@ concern.
 
 ## Generated artifacts and whitelists: `.gitignore`
 
-- Generated files get ignored as patterns; the hand-maintained ones are
-  un-ignored by name. The negation mechanics cost real time, so verify with
-  `git check-ignore -v <path>` after writing the pattern, and stage with
-  `git add <dir>` followed by `git status --porcelain`: a silent add that staged
-  nothing means the whitelist missed, and the exit code alone does not say so.
-  A `check-ignore -v` line whose pattern starts with `!` is a negation — the
-  file is NOT ignored — so read the deciding pattern, not the exit code; the
-  `git status --porcelain` `??` line is the ground truth.
-- Negation must match the file path at every level. `!docs/` un-ignores the
-  directory only; files inside it still match the blanket pattern and need
-  their own negation. `!docs/*.md` reaches one level only — files in
-  subdirectories need `!docs/**/*.md`. Write the deepest pattern first and
-  check a file in each subdirectory, not just the top one.
+Ignoring generated files as patterns while un-ignoring the hand-maintained ones by
+name, and proving a negation landed rather than trusting an exit code:
+[`GITIGNORE.md`](GITIGNORE.md).
 
 ## Usage: the Makefile
 
@@ -87,16 +77,12 @@ concern.
   the target.
 - `make` with no arguments runs `help`, which lists each target with a
   one-line description. Write the description beside the target so it cannot
-  drift from it. "Beside" means where this Makefile already puts them: read the
-  layout before writing the recipe — descriptions inline after the target need
-  a same-line pattern, descriptions on a `##` line above the target need a
-  previous-line read. A recipe that does not match the layout prints nothing,
-  and an empty `help` output is the sign. The pattern's character class must
-  cover every character that appears in target names — a hyphenated target
-  with no hyphen in the class silently drops out of the list. A target that
-  has no `##` description line above it is also silent. After adding targets —
-  including a merge that brings in the other side's targets — re-run `make`
-  and count: every target must appear, with its own description.
+  drift from it. The recipe that prints them is silent when it does not match the
+  layout this Makefile already uses (inline after the target, or a `##` line above
+  it), when its character class misses a character a target name carries (a
+  hyphen), or where a target has no description line at all. So after adding
+  targets — a merge that brings in the other side's included — re-run `make` and
+  count: every target appears, with its own description.
 - Pin that default explicitly with `.DEFAULT_GOAL := help` in the root Makefile.
   When the Makefile `include`s other files, make's default goal is the first
   target defined in the first included file (parse order), not `help` — so a
