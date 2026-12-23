@@ -61,6 +61,7 @@ something to hold to — which is what separates them from a procedure.
 | `scratch` | The ephemeral workspace: one session-scoped root above every checkout, naming that makes a leftover obvious, capture-then-delete, and a sweep that keeps one generation |
 | `tdd` | What a test worth keeping is: pre-agreed seams, red before green, vertical slices, and the anti-patterns |
 | `perf` | How performance work is bound: baseline before code, budget from the spec, one change per measurement |
+| `measure` | What makes a measurement decision-grade: the decision before the metric, the threshold pre-registered, paired arms over one variable, spread read before effect, a named guardrail, and the record that lets somebody re-run it |
 | `design` | The design vocabulary — module, interface, depth, seam, adapter, leverage, locality — and the principles that go with it |
 | `authoring` | How a document an agent reads is written: context pointers, the two loads, the information hierarchy, leading words |
 
@@ -132,6 +133,7 @@ is the quick answer to "who decides this?"; the owner's own file is the rule.
 | Which skill to reach for, and what needs a yes | `method` | pinned in every session; the gate hook enforces it |
 | Test seams and the red-green loop | `tdd` | `implement`, `delegate`, `ship`, `diagnose` |
 | Performance work, and where a regression stops being one | `perf` | `diagnose`, `ship` |
+| A choice settled by evidence: the rule before the number, the arms, the record | `measure` | `perf`, `diagnose`, `prototype`, `grill`, `ship` |
 
 ## Outside the map
 

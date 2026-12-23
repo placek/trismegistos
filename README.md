@@ -62,6 +62,7 @@ wording; `SKILL-MECHANICS.md` beside it covers frontmatter.
 | `intake` | material in, candidate journal items out, into the `Skrzynka` inbox |
 | `issues` | how tasks, features and epics are stored in `docs/issues/` |
 | `journal` | write a dictated task list into the diurnus backlog, after reading it back |
+| `measure` | decide on measured premises: the rule before the number, arms, spread, a guardrail |
 | `method` | which skill to reach for, what starts itself, what needs the user's yes |
 | `schedule` | propose days for undated backlog items, against the calendar |
 | `perf` | performance work: baseline before code, budget from the goal |
