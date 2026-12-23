@@ -48,12 +48,7 @@ overwrite an existing `docs/INDEX.md` — run Audit instead. When an audit turns
 loose file worth archiving, grep `docs/issues/` and `decisions/` first: the target
 path and the archive-vs-delete call are often already decided in a ticket's
 `What to build` or an ADR, so act on the recorded decision and repoint the file's
-references instead of inventing a new one. `AGENTS.md` and `CLAUDE.md` are protected
-agent-instruction files: writing the pointer block goes through an approval gate, and
-a timed-out prompt (silence) is not consent — if the write is blocked, do not retry the
-same edit; report the block as a left-over for the user to approve and finish the rest
-of the docs. The user may limit the block to one of the two files; a partial yes creates
-only what was agreed, and the other file is a left-over, not an inferred approval.
+references instead of inventing a new one.
 
 ### B. Start of a task
 
