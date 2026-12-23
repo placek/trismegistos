@@ -37,6 +37,7 @@ updated: 2026-12-21
 | [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
+| [findings/measurement-skills-in-the-wild.md](findings/measurement-skills-in-the-wild.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
 ## Runbooks
