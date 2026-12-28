@@ -174,23 +174,23 @@ agent:
   # in-turn path; with that path off they measure nothing new. docs/issues/kanban/01 is the
   # rewire, and until it lands the ledger is instrumentation for a path no longer taken.
   #
-  # `browser` and `computer_use` are measured dead weight, not a preference: 3,209 tokens of
-  # schema in every prompt (19% of the block) for tools that cannot answer on this box.
-  # Called read-only through Hermes' own dispatcher on 2026-12-28, computer_use and
-  # browser_exec both reported the same missing runtime -- "Bot Desktop needs Xvnc, xfwm4,
-  # ... inside the terminal backend's sandbox. The configured image does not have them" --
-  # which is the stack this repo installs `--without` on purpose (make runtime). browser_vault
-  # answers, and has nowhere to do its job: saving a login needs the browser that cannot
-  # start. docs/findings/which-tools-can-actually-run-here.md has what each one said.
+  # `browser` and `computer_use` were disabled on 2026-12-28 and re-enabled the same day on
+  # request. What the measurement said still stands and is worth reading before the next
+  # person removes them again: called read-only through Hermes' own dispatcher, computer_use
+  # and browser_exec both report "Bot Desktop needs Xvnc, xfwm4, xfce4-panel, ... inside the
+  # terminal backend's sandbox. The configured image does not have them", which is the stack
+  # `make runtime` installs `--without` on purpose; browser_vault answers and has nowhere to
+  # do its job, since saving a login needs the browser that cannot start. They cost 2,618
+  # tokens of schema in every prompt while answering nothing
+  # (docs/findings/which-tools-can-actually-run-here.md).
   #
-  # Toolset names, because that is the only granularity `disabled_toolsets` has -- a tool
-  # name there prints "Unknown toolset" and does nothing. It happens to be the right
-  # granularity here: `computer_use` is a one-tool toolset, and `browser` holds only browser
-  # tools. The subtraction is applied LAST (tools/toolsets.py), so the composites that
-  # re-list these -- `coding`, `hermes-cli` -- cannot put them back.
+  # What would make them real is in the error itself: a sandbox image carrying the desktop
+  # stack (the message names `nousresearch/hermes-sandbox:desktop`) as `terminal.docker_image`,
+  # or `bot_desktop.placement: gateway`. Until one of those, the tools are present and inert.
+  #
+  # `delegation` is the one that stays off. Toolset names only: `disabled_toolsets` validates
+  # each entry as a toolset and prints "Unknown toolset" for a tool name, doing nothing.
   disabled_toolsets:
-    - browser
-    - computer_use
     - delegation
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
   # toolset collapsed to the lean coding set, and non-coding skill categories
@@ -758,6 +758,7 @@ web:
   # UA answer 403 (Medium and most CDN-fronted blogs); the provider sends a
   # browser UA by default. Set to '' to send no --user-agent flag at all.
   # defuddle_user_agent: 'Mozilla/5.0 ...'
+
 
   # One-shot retry on the keyless ring when the pinned backend fails a call.
   keyless_fallback: true
