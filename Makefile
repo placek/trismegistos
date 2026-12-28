@@ -52,6 +52,7 @@
 #|   make effort-logs   context, KV size, MTP acceptance, effort decisions
 #|   make effort-verify measure what effort/README.md claims
 #|   make cjk-check     20 code + 20 Polish prompts at temperature 1.0: any CJK? (minutes)
+#|   make quality       does the model write code that passes a hidden test? (minutes)
 #|   make prompt-cost   what a turn's prompt costs in tokens: tools, skills, SOUL.
 #|                      SURFACE=cli adds the per-tool table
 #|
@@ -270,7 +271,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
-.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check prompt-cost \
+.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check prompt-cost quality \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
@@ -374,6 +375,14 @@ cjk-bias:
 prompt-cost:
 	@$(CHECK_ENV) $(HERMES_PY) scripts/prompt_cost.py --python $(HERMES_PY) \
 	    $(if $(SURFACE),--surface $(SURFACE),) --report $(STATE)/prompt-cost.json
+
+# The first measurement of quality here: small self-contained tasks, the answer's code run
+# against a hidden test in the sandbox, 3 runs each because the sampler is at temperature 1.0.
+# The last task is a negative control that correct code cannot pass.
+quality:
+	@$(CHECK_ENV) TRISMEGISTOS_SHIM_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
+	    python3 scripts/quality.py $(if $(RUNS),--runs $(RUNS),) $(if $(TASK),--task $(TASK),) \
+	    --report $(STATE)/quality.json
 
 cjk-check:
 	python3 scripts/cjk_check.py --url http://127.0.0.1:$(EFFORT_PORT)/v1 \
