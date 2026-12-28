@@ -46,11 +46,15 @@ not: saving a login needs a login page, which needs the browser that cannot star
 ## Live, and the suspicion was wrong
 
 - **`web_extract` works**: fetched `example.com` and returned its title and content.
-- **`web_search` works through a fallback.** Its primary backend fails on this box with
-  `invalid peer certificate: UnknownIssuer` against mojeek and yahoo — a CA-bundle problem
-  in the Hermes venv's HTTP client, not a network one — and a "one-shot keyless rescue"
-  then answers with real results. Worth its own look: anything else using that client has
-  the same broken trust store.
+- **`web_search` works, and the CA-bundle suspicion was wrong.** On 2026-12-28 its primary
+  backend failed with `invalid peer certificate: UnknownIssuer` against mojeek and yahoo,
+  and a "one-shot keyless rescue" answered instead. That was written up here as a broken
+  trust store in the Hermes venv's HTTP client, with a warning that everything using that
+  client shares it. **Tested and refuted the same day**: `ddgs` called directly in that
+  venv returns results both with `SSL_CERT_FILE` set as the operator's shell has it and
+  with it unset — two arms, one variable, both fine. `ddgs` rotates between search
+  backends, and the two that failed were upstream hosts rather than anything local. No
+  local defect, nothing to fix, and the fallback did exactly what it is for.
 - **`manage_connections` works**, and returns the hosted-connector roster: gmail,
   googlecalendar, notion, googlesheets, all `enabled: true, connected: false`. So the tool
   is not broken; what it offers is the road this stack deliberately did not take — mail
