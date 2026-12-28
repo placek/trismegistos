@@ -807,7 +807,7 @@ security:
   # venv, recorded in pm's facts, importable in a fresh process -- and still reported by
   # every session as `venv: not installed and lazy installs are disabled`.
   allow_lazy_installs: false
-_config_version: 59
+_config_version: 63
 timezone: Europe/Warsaw
 browser:
   use_real_profile: false
