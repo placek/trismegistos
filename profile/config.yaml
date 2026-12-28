@@ -759,6 +759,21 @@ web:
   # browser UA by default. Set to '' to send no --user-agent flag at all.
   # defuddle_user_agent: 'Mozilla/5.0 ...'
 
+  # Search, pinned for the same reason extract is -- and the reason is a misdiagnosis worth
+  # recording. On 2026-12-28 `web_search` came back with
+  # "DDGS search error: ... invalid peer certificate: UnknownIssuer" against mojeek and
+  # yahoo, rescued by the keyless ring, and that was written up as a broken trust store in
+  # the Hermes venv. It was not: ddgs answers in that venv with SSL_CERT_FILE set and unset
+  # alike. What had happened is that the probe ran WITHOUT the profile's .env, so
+  # `_autodetect_backend` walked its ladder past tavily (no key in that process) down to
+  # ddgs, which rotates between upstream search hosts and hit two with certificates it
+  # refused. With the keys loaded, as the gateway has them, the same call answers from
+  # Tavily and never mentions ddgs.
+  #
+  # So nothing was broken, and the thing worth fixing is the silence: an autodetected
+  # backend drops a rung without a word when a key expires. Pinned, an expired key is a
+  # failed call that says so, and the keyless rescue below is still the floor under it.
+  search_backend: tavily
 
   # One-shot retry on the keyless ring when the pinned backend fails a call.
   keyless_fallback: true
