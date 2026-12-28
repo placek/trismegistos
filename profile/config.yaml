@@ -173,7 +173,24 @@ agent:
   # row to a turn through `turn_key`, and a card has no turn. Tickets 01-03 measured the
   # in-turn path; with that path off they measure nothing new. docs/issues/kanban/01 is the
   # rewire, and until it lands the ledger is instrumentation for a path no longer taken.
+  #
+  # `browser` and `computer_use` are measured dead weight, not a preference: 3,209 tokens of
+  # schema in every prompt (19% of the block) for tools that cannot answer on this box.
+  # Called read-only through Hermes' own dispatcher on 2026-12-28, computer_use and
+  # browser_exec both reported the same missing runtime -- "Bot Desktop needs Xvnc, xfwm4,
+  # ... inside the terminal backend's sandbox. The configured image does not have them" --
+  # which is the stack this repo installs `--without` on purpose (make runtime). browser_vault
+  # answers, and has nowhere to do its job: saving a login needs the browser that cannot
+  # start. docs/findings/which-tools-can-actually-run-here.md has what each one said.
+  #
+  # Toolset names, because that is the only granularity `disabled_toolsets` has -- a tool
+  # name there prints "Unknown toolset" and does nothing. It happens to be the right
+  # granularity here: `computer_use` is a one-tool toolset, and `browser` holds only browser
+  # tools. The subtraction is applied LAST (tools/toolsets.py), so the composites that
+  # re-list these -- `coding`, `hermes-cli` -- cannot put them back.
   disabled_toolsets:
+    - browser
+    - computer_use
     - delegation
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
   # toolset collapsed to the lean coding set, and non-coding skill categories
