@@ -52,6 +52,8 @@
 #|   make effort-logs   context, KV size, MTP acceptance, effort decisions
 #|   make effort-verify measure what effort/README.md claims
 #|   make cjk-check     20 code + 20 Polish prompts at temperature 1.0: any CJK? (minutes)
+#|   make prompt-cost   what a turn's prompt costs in tokens: tools, skills, SOUL.
+#|                      SURFACE=cli adds the per-tool table
 #|
 #| ── These start something interactive ─────────────────────────────────────────────────
 #|   make tui           open the agent (same as: trismegistos)
@@ -268,7 +270,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
-.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check \
+.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check prompt-cost \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
@@ -366,6 +368,12 @@ cjk-bias:
 	uv run --no-project --quiet --with gguf python3 scripts/gen_no_cjk.py \
 	    --models-dir $(MODELS) $(if $(FRAGMENTS),--byte-fragments)
 	@echo "now: make restart-model (the shims read biases/ at start)"
+
+# What a turn pays before a token is generated: the model's own tokenizer over the
+# model's own chat template, every part measured by subtraction (scripts/prompt_cost.py).
+prompt-cost:
+	@$(CHECK_ENV) $(HERMES_PY) scripts/prompt_cost.py --python $(HERMES_PY) \
+	    $(if $(SURFACE),--surface $(SURFACE),) --report $(STATE)/prompt-cost.json
 
 cjk-check:
 	python3 scripts/cjk_check.py --url http://127.0.0.1:$(EFFORT_PORT)/v1 \
