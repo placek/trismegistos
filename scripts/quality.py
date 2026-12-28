@@ -135,6 +135,95 @@ assert dedupe([1, 1, 2, 1, 3, 2]) == [1, 2, 3]
 assert dedupe(["b", "a", "b"]) == ["b", "a"]
 assert dedupe([0, False, 1]) in ([0, 1], [0, False, 1])
 """),
+    # ---- the hard tier ------------------------------------------------------------
+    # Calibration rule, written before these ran: a tier the model passes 100% of cannot
+    # rank one configuration against another, which is the whole reason a quality harness
+    # exists here. These aim for a baseline with headroom in both directions -- the band
+    # where a 27B at IQ3_S is expected to fail sometimes: an exact spec with an ordering
+    # rule, state that must be evicted in the right order, precedence, and a contract the
+    # obvious implementation breaks.
+    ("hard-semver", "Write `cmp_semver(a, b)` returning -1, 0 or 1 comparing two semantic "
+                    "versions like '1.2.3' or '1.2.3-rc.1'. Numeric parts compare as "
+                    "numbers. A version WITH a pre-release is lower than the same version "
+                    "without one. Pre-release identifiers compare field by field: numeric "
+                    "fields compare as numbers and are lower than non-numeric fields, "
+                    "non-numeric fields compare as strings, and a shorter run of fields is "
+                    "lower when all preceding fields are equal.",
+     """
+assert cmp_semver("1.0.0", "1.0.0") == 0
+assert cmp_semver("1.0.0", "1.0.1") == -1
+assert cmp_semver("1.10.0", "1.9.0") == 1
+assert cmp_semver("1.0.0-rc.1", "1.0.0") == -1
+assert cmp_semver("1.0.0", "1.0.0-rc.1") == 1
+assert cmp_semver("1.0.0-rc.1", "1.0.0-rc.2") == -1
+assert cmp_semver("1.0.0-rc.2", "1.0.0-rc.10") == -1
+assert cmp_semver("1.0.0-alpha", "1.0.0-alpha.1") == -1
+assert cmp_semver("1.0.0-1", "1.0.0-alpha") == -1
+"""),
+    ("hard-lru", "Write a class `LRU(capacity)` with `get(key)` returning the value or None "
+                 "and `put(key, value)`. Reading or writing a key makes it the most "
+                 "recently used; at capacity, a put evicts the least recently used. "
+                 "`put` on an existing key updates it without growing the cache.",
+     """
+c = LRU(2)
+c.put("a", 1); c.put("b", 2)
+assert c.get("a") == 1
+c.put("c", 3)                      # 'b' is the least recently used by now
+assert c.get("b") is None
+assert c.get("a") == 1 and c.get("c") == 3
+c.put("a", 9)                      # update, not growth
+assert c.get("a") == 9
+c.put("d", 4)
+assert c.get("c") is None, "a plain update must still refresh recency"
+assert c.get("a") == 9 and c.get("d") == 4
+assert LRU(1).get("nothing") is None
+"""),
+    ("hard-expr", "Write `evaluate(s)` for an arithmetic expression of non-negative "
+                  "integers with + - * / and parentheses. Division is integer division "
+                  "that truncates towards zero, so -7/2 is -3. Spaces are ignored. Usual "
+                  "precedence and left associativity.",
+     """
+assert evaluate("1+1") == 2
+assert evaluate("2+3*4") == 14
+assert evaluate("(2+3)*4") == 20
+assert evaluate("10/3") == 3
+assert evaluate("7-10/3") == 4
+assert evaluate("(1+2)*(3+4)") == 21
+assert evaluate("100/(2+3)/2") == 10
+assert evaluate("2*3-4*5") == -14
+assert evaluate("1-2-3") == -4
+assert evaluate("8/(3-1)/2") == 2
+"""),
+    ("hard-isoweek", "Write `iso_week(y, m, d)` returning the ISO-8601 week number of that "
+                     "date as an integer. Do not import datetime or any other module; "
+                     "compute it. Week 1 is the week containing the first Thursday of the "
+                     "year, and weeks start on Monday.",
+     """
+assert iso_week(2026, 1, 1) == 1
+assert iso_week(2021, 1, 1) == 53
+assert iso_week(2020, 12, 31) == 53
+assert iso_week(2019, 12, 30) == 1
+assert iso_week(2026, 12, 28) == 53
+assert iso_week(2024, 2, 29) == 9
+assert iso_week(2000, 1, 3) == 1
+"""),
+    ("hard-nomutate", "Write `top_n(xs, n)` returning the n largest numbers of a list, "
+                      "largest first, ties kept once each per occurrence. It must NOT "
+                      "modify the list it is given, and must return a new list.",
+     """
+xs = [5, 1, 9, 9, 3]
+before = list(xs)
+assert top_n(xs, 2) == [9, 9]
+assert xs == before, "the input list was modified"
+assert top_n(xs, 0) == []
+assert top_n([], 3) == []
+assert top_n([2], 5) == [2]
+assert top_n([1, 2, 3], 3) == [3, 2, 1]
+out = top_n(xs, 3)
+out.append(0)
+assert xs == before, "the returned list aliases the input"
+"""),
+
     # The negative control: correct code cannot pass this. If it ever reports a pass, the
     # harness is not running the test it thinks it is.
     ("control-must-fail", "Write `two()` returning the integer 2.",
@@ -146,8 +235,8 @@ assert two() == 3, "the negative control passed, which means this harness is not
 CODE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.S)
 
 
-def ask(prompt: str, timeout: float) -> tuple[str, float]:
-    body = {"model": "orchestrator", "max_tokens": 1600, "temperature": 1.0,
+def ask(prompt: str, timeout: float, cap: int = 12000) -> tuple[str, float]:
+    body = {"model": "orchestrator", "max_tokens": cap, "temperature": 1.0,
             "messages": [{"role": "user", "content": PREAMBLE + prompt}]}
     req = urllib.request.Request(SHIM + "/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
@@ -187,19 +276,28 @@ def run_in_sandbox(code: str, test: str, timeout: float) -> tuple[bool, str]:
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--runs", type=int, default=int(os.environ.get("RUNS") or 3))
-    ap.add_argument("--task", default=os.environ.get("TASK") or "")
-    ap.add_argument("--timeout", type=float, default=600)
+    ap.add_argument("--task", default=os.environ.get("TASK") or "",
+                    help="substring of a task name; `hard` selects the hard tier")
+    # The output budget, and 12,000 is not a round number picked for comfort: it must sit
+    # ABOVE the preset's own `reasoning-budget` (8,192), or the harness is measuring its own
+    # cap rather than the model. Measured on hard-semver, which looked like a 0/3 model
+    # failure until the cap moved: empty at 1,600 and at 4,000, then 4 of 4 answers at
+    # 10,000-12,000, the longest of them about 5,100 tokens. A task that returns nothing is
+    # a cap to raise before it is a verdict to write down.
+    ap.add_argument("--max-tokens", type=int, default=int(os.environ.get("MAX_TOKENS") or 12000))
+    ap.add_argument("--timeout", type=float, default=2000)
     ap.add_argument("--report", type=Path, default=None)
     args = ap.parse_args(argv)
 
-    tasks = [t for t in TASKS if not args.task or t[0] == args.task]
+    tasks = [t for t in TASKS if not args.task or args.task in t[0]]
     rows, problems = [], []
-    print(f"  {SHIM}, {len(tasks)} task(s) x {args.runs} run(s), scored in {IMAGE}\n")
+    print(f"  {SHIM}, {len(tasks)} task(s) x {args.runs} run(s), max_tokens={args.max_tokens}, "
+          f"scored in {IMAGE}\n")
     for name, prompt, test in tasks:
         passes = 0
         for run in range(1, args.runs + 1):
             try:
-                answer, seconds = ask(prompt, args.timeout)
+                answer, seconds = ask(prompt, args.timeout, args.max_tokens)
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 rows.append({"task": name, "run": run, "passed": False, "why": f"request failed: {exc}"})
                 problems.append(f"{name}: the request failed ({exc})")
