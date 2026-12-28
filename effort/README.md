@@ -111,6 +111,13 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
   in the router's log, not `bench.py`, when this decision comes up again
   ([docs/log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md](../docs/log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md)).
 
+- **The judge's cold build is 5.6 s and no longer lands in a turn.** It used to: the first
+  request after a restart paid 8.4 s of `Router(preload=True)` with the orchestrator
+  waiting. `warm_judge()` does it in a thread at startup (auto mode only, never fatal), and
+  the first real request is back to 0.16 s outside generation — a number `make check` now
+  gates at 1.0 s and `effort/bench.py` prints on every line
+  ([docs/log/2026-12-28-three-instruments.md](../docs/log/2026-12-28-three-instruments.md)).
+
 **Auto mode works, and the ordering separates.** Two turns through the shim:
 
 ```
