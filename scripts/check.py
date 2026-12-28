@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -757,6 +758,7 @@ def check_effort() -> None:
     ok(f"answering and closing the body; serves {served}")
     _check_template_validates()
     _check_shim_injects(base)
+    _check_shim_overhead(base)
 
 
 def _check_template_validates() -> None:
@@ -785,6 +787,53 @@ def _check_template_validates() -> None:
                  f"{detail[:160]}")
     except OSError as exc:
         fail(f"{LLAMA_URL}/chat/completions failed ({exc})")
+
+
+# The path around the model, not the model. Wall minus the server's own
+# prompt_ms + predicted_ms is what a request pays outside generation, and it is the number
+# that found a logit_bias shape costing 4.4-4.8 s on every turn for two days with every
+# answer still correct and every other check still green
+# (docs/log/2026-12-25-the-shape-of-a-ban.md). 1.0 s rather than the measured 0.22 because
+# the auto shim asks Laya per request, which is 0.19-0.46 s of it.
+SHIM_OVERHEAD_S = float(os.environ.get("TRISMEGISTOS_SHIM_OVERHEAD_S") or 1.0)
+
+
+def _shim_overhead(base: str) -> Optional[float]:
+    """One request, timed against what the server says it spent generating."""
+    body = json.dumps({"model": "orchestrator", "max_tokens": 1,
+                       "messages": [{"role": "user", "content": "hi"}]}).encode()
+    req = urllib.request.Request(base + "/chat/completions", data=body,
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            payload = json.loads(resp.read())
+    except (OSError, ValueError):
+        return None
+    wall = time.monotonic() - started
+    timings = payload.get("timings") or {}
+    if "predicted_ms" not in timings:
+        return None
+    return wall - (timings.get("prompt_ms", 0) + timings.get("predicted_ms", 0)) / 1000
+
+
+def _check_shim_overhead(base: str) -> None:
+    """Twice, and the second one is the number: the first request after a restart pays
+    Laya's cold `Router(preload=True)` build -- 8.4 s measured -- which is per process, not
+    per turn. Failing on that would be a gate that goes red after every restart."""
+    first = _shim_overhead(base)
+    if first is None:
+        warn("could not time the shim's overhead: no `timings` in the response")
+        return
+    cost = _shim_overhead(base)
+    if cost is None:
+        warn("could not time the shim's overhead: no `timings` in the response")
+    elif cost <= SHIM_OVERHEAD_S:
+        ok(f"the shim adds {cost:.2f} s outside generation (cold {first:.2f} s)")
+    else:
+        fail(f"the shim adds {cost:.2f} s outside generation, over {SHIM_OVERHEAD_S:.2f} s: "
+             "a turn pays this before a token is generated. Suspect what the shim puts in "
+             "the body -- a logit_bias as an object rather than pairs cost 4.5 s")
 
 
 def _check_shim_injects(base: str) -> None:

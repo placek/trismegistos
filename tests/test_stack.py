@@ -598,6 +598,26 @@ def test_check_probes_the_setup_tools_where_the_agent_runs():
         "`sh -c` can find both binaries in an image where `bash -lc` finds neither")
 
 
+def test_check_times_the_path_around_the_model(self=None):
+    """The gate that would have caught a logit_bias shape costing 4.5 s a turn.
+
+    Every other check stayed green through it: the ban was sent, the count was right, the
+    answers were correct, and the only visible symptom was that every turn took four
+    seconds longer than it had to. The number that separates "the model is slow" from
+    "the path around the model is slow" is wall minus the server's own
+    prompt_ms + predicted_ms, and nothing measured it.
+    """
+    check_py = (ROOT / "scripts" / "check.py").read_text()
+    assert "_check_shim_overhead(base)" in check_py, "check.py must time the shim, not only probe it"
+    assert "predicted_ms" in check_py and "prompt_ms" in check_py, (
+        "the overhead is a subtraction against the server's own timings, not a raw wall clock")
+    assert "TRISMEGISTOS_SHIM_OVERHEAD_S" in check_py, (
+        "the threshold must be overridable, so the gate can be proven to fail")
+    # Twice, because the first request after a restart pays Laya's cold build and that is
+    # per process rather than per turn.
+    assert check_py.count("_shim_overhead(base)") >= 2
+
+
 def test_the_desktop_target_hands_electron_its_libraries():
     """electron-builder packages a prebuilt, generic-FHS Electron.
 
