@@ -102,19 +102,33 @@ def shim(tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "PRESETS", presets)
     monkeypatch.setattr(mod, "BIAS_DIR", tmp_path / "biases")
     monkeypatch.setattr(mod, "_biases", None)
+    monkeypatch.setattr(mod, "_bias_pairs", None)
     return mod
 
 
 def test_the_shim_adds_the_table_for_the_named_model(shim):
     body = {"model": "orchestrator", "messages": []}
     assert shim.apply_bias(body) == 2
-    assert body["logit_bias"] == {"10": -100, "11": -100}
+    assert body["logit_bias"] == [[10, -100], [11, -100]]
+
+
+def test_the_ban_goes_out_as_pairs_whatever_shape_it_was_stored_in(shim):
+    """The on-disk table is a map and the wire form is a list, and that is a measurement,
+    not a preference: 65,932 entries as a JSON object cost the pinned llama.cpp 4.40-4.67 s
+    per request before a token is generated, against 0.09 s for the identical ban as pairs
+    (docs/log/2026-12-25-the-shape-of-a-ban.md). A regression here is invisible -- every
+    answer is still correct, every turn is just seconds slower."""
+    body = {"model": "orchestrator", "messages": []}
+    shim.apply_bias(body)
+    out = body["logit_bias"]
+    assert isinstance(out, list), "the object shape costs seconds per request"
+    assert all(isinstance(p, list) and isinstance(p[0], int) for p in out)
 
 
 def test_the_callers_own_bias_is_kept_and_wins(shim):
     body = {"model": "orchestrator", "logit_bias": {"11": 5, "99": 1}}
     assert shim.apply_bias(body) == 1
-    assert body["logit_bias"] == {"10": -100, "11": 5, "99": 1}
+    assert body["logit_bias"] == [[11, 5], [99, 1], [10, -100]]
     pairs = {"model": "orchestrator", "logit_bias": [[11, 5]]}
     assert shim.apply_bias(pairs) == 1
     assert pairs["logit_bias"] == [[11, 5], [10, -100]]
@@ -187,6 +201,6 @@ def test_a_request_through_the_shim_reaches_llama_with_the_ban(shim, monkeypatch
     finally:
         llama.shutdown()
         proxy.shutdown()
-    assert seen["body"]["logit_bias"] == {"10": -100, "11": -100}
+    assert seen["body"]["logit_bias"] == [[10, -100], [11, -100]]
     assert seen["body"]["messages"][0]["content"] == "zażółć"
     assert seen["body"]["tools"] == [{"type": "function"}]

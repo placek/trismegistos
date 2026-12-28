@@ -34,6 +34,7 @@ decides who starts it.
 | anything temporary: script, extract, harness | `scratch` |
 | writing a test | `tdd` |
 | a number to hit: latency, memory | `perf` |
+| choosing between options on evidence | `measure` |
 | shaping a module or a seam | `design` |
 | a rendered page as the seam | `headless` |
 | writing a skill, `AGENTS.md`, `CLAUDE.md` | `authoring` |

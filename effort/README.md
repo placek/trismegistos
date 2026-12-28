@@ -95,6 +95,22 @@ Run on the box with `make qwen-verify`. The claims that were only arithmetic bef
   there is room for ~169k at q4_0 or ~90k at q8_0; with the display on the iGPU, ~217k
   and ~115k. An optimistic figure here does not cost accuracy, it fails a load.
 
+- **The logit_bias shape costs 4.5 s a request, the ban itself costs nothing.** Measured
+  2026-12-25 against the router directly, 65,932 entries either way: as a JSON object
+  4.40-4.67 s before generation starts, as a list of `[id, bias]` pairs 0.09-0.10 s, with
+  an empty bias at 0.05 s. Decoding is unaffected in both, so the cost is the server
+  building its table from string keys, once per request. The shim sends pairs since that
+  day (`bias_pairs()`); the measured path cost fell to 0.22 s on the auto shim, 0.11 and
+  0.08 on the two fixed ones. Re-measure with the subtraction that found it: wall minus
+  the server's own `prompt_ms + predicted_ms`
+  ([docs/log/2026-12-25-the-shape-of-a-ban.md](../docs/log/2026-12-25-the-shape-of-a-ban.md)).
+- **Draft depth is no longer separable on decode rate**, only on acceptance: 0.883 / 0.840
+  / 0.733 / 0.635 at depths 1/2/3/4 (2026-12-23), where the end-to-end medians of depths 2,
+  3 and 4 sit inside 1.2 tok/s and one unchanged configuration drifted 3.5 between two
+  measurements. Depth 1 is clearly slowest at 30.8 against 34.1. Read the acceptance line
+  in the router's log, not `bench.py`, when this decision comes up again
+  ([docs/log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md](../docs/log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md)).
+
 **Auto mode works, and the ordering separates.** Two turns through the shim:
 
 ```

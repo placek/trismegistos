@@ -81,6 +81,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 BIAS_DIR = Path(os.environ.get("LOGIT_BIAS_DIR") or _ROOT / "biases")
 PRESETS = Path(os.environ.get("LLAMA_PRESETS") or _ROOT / "llama" / "presets.ini")
 _biases: dict | None = None
+_bias_pairs: dict | None = None
 _bias_lock = threading.Lock()
 
 
@@ -118,10 +119,30 @@ def biases() -> dict:
         return _biases
 
 
+def bias_pairs() -> dict:
+    """The same tables as ``[[token id, bias], ...]``, built once.
+
+    The shape is not cosmetic. Measured against the pinned llama.cpp on 2026-12-25, same
+    ban, same body, same count: 65,932 entries as a JSON **object** cost 4.40-4.67 s per
+    request before a single token is generated, and as a **list of pairs** 0.09 s, against
+    a 0.05 s floor with no bias at all. Decoding is unaffected either way -- the cost is
+    the server turning the object into its own table, once per request. So the map is what
+    the file on disk holds, because a map is what is natural to generate and to diff, and
+    the list is what goes on the wire.
+    """
+    tables = biases()                      # takes the lock itself; do not hold it here
+    global _bias_pairs
+    with _bias_lock:
+        if _bias_pairs is None:
+            _bias_pairs = {name: [[int(k), v] for k, v in t.items()]
+                           for name, t in tables.items()}
+        return _bias_pairs
+
+
 def apply_bias(body: dict) -> int:
     """Merge the model's table into ``body["logit_bias"]``; returns how many entries it
-    added. The caller's own entries are kept and win; both of llama.cpp's shapes (an
-    object, or a list of [token, bias] pairs) are understood."""
+    added. The caller's own entries are kept and win, and what goes out is always the list
+    shape (``bias_pairs``) whatever shape the caller used."""
     table = biases()
     name = body.get("model")
     if name not in table and len(table) == 1:
@@ -129,18 +150,29 @@ def apply_bias(body: dict) -> int:
     ours = table.get(name)
     if not ours:
         return 0
+    pairs = bias_pairs()[name]
     theirs = body.get("logit_bias")
     if isinstance(theirs, list):
         seen = {str(pair[0]) for pair in theirs if isinstance(pair, (list, tuple)) and pair}
-        add = [[int(k), v] for k, v in ours.items() if k not in seen]
+        add = [p for p in pairs if str(p[0]) not in seen]
         body["logit_bias"] = theirs + add
         return len(add)
     if isinstance(theirs, dict):
-        merged = {**ours, **{str(k): v for k, v in theirs.items()}}
-        body["logit_bias"] = merged
-        return len(merged) - len(theirs)
-    body["logit_bias"] = dict(ours)
-    return len(ours)
+        # The caller's object becomes pairs too, so one request never carries both shapes.
+        # A key that is not a token id is left to the server to reject, in the shape it
+        # came in: silently dropping a caller's bias would be worse than forwarding it.
+        try:
+            mine = [[int(k), v] for k, v in theirs.items()]
+        except (TypeError, ValueError):
+            merged = {**ours, **{str(k): v for k, v in theirs.items()}}
+            body["logit_bias"] = merged
+            return len(merged) - len(theirs)
+        seen = {str(k) for k in theirs}
+        add = [p for p in pairs if str(p[0]) not in seen]
+        body["logit_bias"] = mine + add
+        return len(add)
+    body["logit_bias"] = list(pairs)       # a copy: the cache outlives the request
+    return len(pairs)
 
 
 def judge():
