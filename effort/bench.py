@@ -61,6 +61,14 @@ def run(level: str) -> None:
     if tokens:
         parts.append(f"{tokens / wall:6.2f} tok/s wall")
     parts.append(f"{wall:6.1f} s total")
+    # The path around the model: wall minus what the server says it spent on this request.
+    # It is flat at ~0.05 s against llama.cpp and it is where a bad logit_bias shape hid
+    # 4.5 s a turn for two days (docs/log/2026-12-25-the-shape-of-a-ban.md), so it is
+    # printed on every line rather than reconstructed after the next surprise.
+    spent = timings.get("prompt_ms")
+    if spent is not None and timings.get("predicted_ms") is not None:
+        outside = wall - (timings["prompt_ms"] + timings["predicted_ms"]) / 1000
+        parts.append(f"{outside:5.2f} s outside")
     # "length" means max_tokens cut it off, so the levels are not comparable on
     # quality -- only the one that stopped on its own finished its reasoning.
     parts.append(f"finish={done}")
