@@ -119,42 +119,68 @@ def find_cjk(text: str) -> list:
     return CJK.findall(text)
 
 
+def has_code(content: str) -> bool:
+    """Whether an answer to a code prompt actually carries code."""
+    return ("```" in content or "def " in content or "function" in content
+            or "SELECT" in content.upper())
+
+
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--url", default="http://127.0.0.1:8090/v1")
     ap.add_argument("--model", default="orchestrator")
     ap.add_argument("--limit", type=int, default=20, help="prompts per group (max 20)")
     ap.add_argument("--max-tokens", type=int, default=1200)
+    # A code prompt that comes back without code is retried before it is called a problem.
+    # These run at temperature 1.0, and one prompt measured 0, 184 and 433 characters of
+    # answer across three runs of the same request -- so a single miss is a sample, not a
+    # verdict, and a gate that fails on one is a gate that goes red at random and gets
+    # ignored. A CJK hit is never retried: one leak proves the ban failed.
+    ap.add_argument("--retries", type=int, default=2,
+                    help="extra attempts for a code prompt that returned no code")
     ap.add_argument("--timeout", type=float, default=600)
     ap.add_argument("--report", type=Path, default=Path("cjk-check.json"))
     args = ap.parse_args(argv)
 
-    rows, problems = [], []
+    rows, problems, flaky = [], [], []
     groups = [("code", CODE_PROMPTS[:args.limit]), ("polish", POLISH_PROMPTS[:args.limit])]
     for group, prompts in groups:
         for prompt in prompts:
-            started = time.monotonic()
-            try:
-                answer, banned = ask(args.url, args.model, [{"role": "user", "content": prompt}],
-                                     args.max_tokens, args.timeout)
-            except (urllib.error.URLError, OSError, ValueError) as exc:
-                problems.append(f"{group}: request failed ({exc}) for {prompt[:50]!r}")
-                continue
-            content, reasoning, _ = texts(answer)
-            hits = find_cjk(content) + find_cjk(reasoning)
-            row = {"group": group, "prompt": prompt, "cjk": len(hits), "sample": "".join(hits[:20]),
-                   "polish_letters": len(POLISH.findall(content)), "banned_header": banned,
-                   "chars": len(content), "seconds": round(time.monotonic() - started, 1)}
-            rows.append(row)
-            if hits:
-                problems.append(f"{group}: {len(hits)} CJK chars ({row['sample']}) for {prompt[:50]!r}")
-            if not banned:
-                problems.append(f"{group}: no X-Logit-Bias header -- the ban was not sent")
-            if group == "code" and "```" not in content and "def " not in content \
-                    and "function" not in content and "SELECT" not in content.upper():
-                problems.append(f"code: no code in the answer to {prompt[:50]!r}")
-            print(f"{group:6} cjk={row['cjk']:3} pl={row['polish_letters']:4} "
-                  f"bias={banned or '-':>6} {row['seconds']:6.1f}s  {prompt[:60]}", flush=True)
+            attempts = 1 + (args.retries if group == "code" else 0)
+            coded = False
+            for attempt in range(1, attempts + 1):
+                started = time.monotonic()
+                try:
+                    answer, banned = ask(args.url, args.model,
+                                         [{"role": "user", "content": prompt}],
+                                         args.max_tokens, args.timeout)
+                except (urllib.error.URLError, OSError, ValueError) as exc:
+                    problems.append(f"{group}: request failed ({exc}) for {prompt[:50]!r}")
+                    break
+                content, reasoning, _ = texts(answer)
+                hits = find_cjk(content) + find_cjk(reasoning)
+                row = {"group": group, "prompt": prompt, "attempt": attempt, "cjk": len(hits),
+                       "sample": "".join(hits[:20]), "polish_letters": len(POLISH.findall(content)),
+                       "banned_header": banned, "chars": len(content), "code": has_code(content),
+                       "seconds": round(time.monotonic() - started, 1)}
+                rows.append(row)
+                if hits:
+                    problems.append(f"{group}: {len(hits)} CJK chars ({row['sample']}) "
+                                    f"for {prompt[:50]!r}")
+                if not banned:
+                    problems.append(f"{group}: no X-Logit-Bias header -- the ban was not sent")
+                print(f"{group:6} cjk={row['cjk']:3} pl={row['polish_letters']:4} "
+                      f"bias={banned or '-':>6} {row['seconds']:6.1f}s "
+                      f"{'try ' + str(attempt) + ' ' if attempt > 1 else ''}{prompt[:60]}",
+                      flush=True)
+                coded = has_code(content)
+                if group != "code" or coded:
+                    break
+            if group == "code" and not coded and attempts > 1:
+                problems.append(f"code: no code in {attempts} answers to {prompt[:50]!r}")
+            elif group == "code" and coded and attempts > 1 and attempt > 1:
+                flaky.append(f"code: answered without code {attempt - 1}x before answering "
+                             f"with it, {prompt[:50]!r}")
 
     polish = [r for r in rows if r["group"] == "polish"]
     if polish and sum(1 for r in polish if r["polish_letters"] > 0) < 0.8 * len(polish):
@@ -186,12 +212,16 @@ def main(argv: list | None = None) -> int:
 
     total = sum(r["cjk"] for r in rows) + sum(r["cjk"] for r in tool_rows)
     report = {"url": args.url, "prompts": len(rows), "cjk_total": total, "problems": problems,
-              "rows": rows, "tool_calls": tool_rows}
+              "flaky": flaky, "rows": rows, "tool_calls": tool_rows}
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n{len(rows)} prompts + {len(tool_rows)} tool calls, CJK total {total}, "
           f"{len(problems)} problem(s); report: {args.report}")
     for p in problems:
         print("  -", p)
+    # Flaky is reported and never fatal: it is the measurement saying the model needed a
+    # second go, which is information about this prompt and not a reason to refuse a ban.
+    for f in flaky:
+        print("  ~", f)
     return 0 if not problems and rows else 1
 
 
