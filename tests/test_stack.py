@@ -618,6 +618,25 @@ def test_check_times_the_path_around_the_model(self=None):
     assert check_py.count("_shim_overhead(base)") >= 2
 
 
+def test_check_reports_the_model_facing_tool_count_and_asserts_on_the_other_one():
+    """Two layers, and `make check` needs both for different jobs.
+
+    `_select_tool_names` is the REQUESTED set; `get_tool_definitions` is what a request
+    carries, and they differed by three for as long as `browser` and `computer_use` stayed
+    enabled while being unusable. Reporting the larger number is what let that hide. But the
+    assertions cannot move to the smaller one: a bare probe process registers this repo's
+    plugin tools into the toolsets and does not get them into the definitions, so asserting
+    there emptied buddy's session and failed five checks. Hence two keys, and this test
+    exists because renaming one of them is what broke it.
+    """
+    check_py = (ROOT / "scripts" / "check.py").read_text()
+    assert '"tools": sorted(_select_tool_names(' in check_py, (
+        "`tools` must stay the requested set: every assertion here and in the named-profile "
+        "checks reads it")
+    assert 'resolved["handed"]' in check_py, "the model-facing count must have its own key"
+    assert "get_tool_definitions" in check_py, "the count must come from the definitions layer"
+
+
 def test_the_desktop_target_hands_electron_its_libraries():
     """electron-builder packages a prebuilt, generic-FHS Electron.
 

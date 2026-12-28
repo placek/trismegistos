@@ -35,12 +35,21 @@ updated: 2026-12-21
 | [log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md](log/2026-12-23-phase-a-the-ban-that-costs-a-turn.md) | log | done |
 | [log/2026-12-25-the-shape-of-a-ban.md](log/2026-12-25-the-shape-of-a-ban.md) | log | done |
 | [log/2026-12-28-three-instruments.md](log/2026-12-28-three-instruments.md) | log | done |
+| [log/2026-12-28-what-a-turn-pays-before-it-starts.md](log/2026-12-28-what-a-turn-pays-before-it-starts.md) | log | done |
+| [log/2026-12-28-cutting-the-tools-that-cannot-answer.md](log/2026-12-28-cutting-the-tools-that-cannot-answer.md) | log | done |
+| [log/2026-12-28-asking-the-judge-once.md](log/2026-12-28-asking-the-judge-once.md) | log | done |
+| [log/2026-12-28-the-first-measurement-of-quality.md](log/2026-12-28-the-first-measurement-of-quality.md) | log | done |
+| [log/2026-12-28-what-a-kv-type-costs.md](log/2026-12-28-what-a-kv-type-costs.md) | log | done |
+| [log/2026-12-28-what-the-mtp-head-costs.md](log/2026-12-28-what-the-mtp-head-costs.md) | log | done |
+| [log/2026-12-28-the-micro-batch-that-was-free.md](log/2026-12-28-the-micro-batch-that-was-free.md) | log | done |
 | [log/2026-12-21-the-model-that-wrote-chinese.md](log/2026-12-21-the-model-that-wrote-chinese.md) | log | in-progress |
 | [findings/a-skill-name-hermes-already-owns.md](findings/a-skill-name-hermes-already-owns.md) | finding | confirmed |
 | [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [findings/measurement-skills-in-the-wild.md](findings/measurement-skills-in-the-wild.md) | finding | confirmed |
+| [findings/which-tools-can-actually-run-here.md](findings/which-tools-can-actually-run-here.md) | finding | confirmed |
+| [findings/how-often-the-prefix-goes-cold.md](findings/how-often-the-prefix-goes-cold.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
 ## Runbooks

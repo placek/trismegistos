@@ -39,6 +39,7 @@ import os
 import sys
 import threading
 import time
+from collections import OrderedDict
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -83,6 +84,14 @@ BIAS_DIR = Path(os.environ.get("LOGIT_BIAS_DIR") or _ROOT / "biases")
 PRESETS = Path(os.environ.get("LLAMA_PRESETS") or _ROOT / "llama" / "presets.ini")
 _biases: dict | None = None
 _bias_pairs: dict | None = None
+# The judge's verdict for a turn, keyed by turn_key. A turn is not one request: measured
+# over 399 real turns in the journal it is ~11, because every tool-call round trip is
+# another request carrying the same last user message -- and the judge was re-deciding the
+# same question each time at ~0.146 s a go. Bounded, because a long-lived shim would
+# otherwise hold every turn it ever saw.
+_verdicts: "OrderedDict[str, tuple[str, str]]" = OrderedDict()
+_verdict_lock = threading.Lock()
+_VERDICT_CAP = 64
 _bias_lock = threading.Lock()
 
 
@@ -282,13 +291,43 @@ class Decision(NamedTuple):
 def decide(body: dict) -> Decision:
     """The greedy pick, the exploration flip, and the key that joins them to an outcome.
 
-    The turn key is computed before the flip, not after: the flip is derived from it, and a
-    turn with no key cannot be explored deterministically.
+    The turn key is computed FIRST: the flip is derived from it (a turn with no key cannot
+    be explored deterministically), and so is the verdict cache below -- the judge is asked
+    once per turn rather than once per request.
     """
-    greedy, why = effort_for(body)
     tkey = turn_key(body.get("messages") or [])
+    greedy, why = cached_verdict(tkey, body)
     actual, explored = explore(greedy, tkey)
     return Decision(actual=actual, greedy=greedy, explored=explored, turn_key=tkey, why=why)
+
+
+def cached_verdict(tkey: str, body: dict) -> tuple[str, str]:
+    """`effort_for` once per turn key, not once per request.
+
+    A turn's last user message does not change while the agent works through its tool
+    calls, which is exactly why the key is stable enough to join a ledger row to -- so the
+    judge's answer cannot change either, and asking it again is 0.146 s of recomputing a
+    number already known. Measured against the no-judge floor: 0.192 s per repeat request
+    with the judge, 0.046 s without it.
+
+    The verdict is cached, never the flip: `explore` stays per request and derives from the
+    key, so exploration is unchanged. A turn with no key (no user message) is not cached,
+    because every such request would collide on the empty string.
+    """
+    if not tkey:
+        return effort_for(body)
+    with _verdict_lock:
+        hit = _verdicts.get(tkey)
+        if hit is not None:
+            _verdicts.move_to_end(tkey)
+            return hit
+    verdict = effort_for(body)              # outside the lock: this can take 150 ms
+    with _verdict_lock:
+        _verdicts[tkey] = verdict
+        _verdicts.move_to_end(tkey)
+        while len(_verdicts) > _VERDICT_CAP:
+            _verdicts.popitem(last=False)
+    return verdict
 
 
 def template_kwargs(effort: str) -> dict:
