@@ -42,6 +42,7 @@ updated: 2026-12-21
 | [findings/hermes-desktop-control-surfaces.md](findings/hermes-desktop-control-surfaces.md) | finding | confirmed |
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [findings/measurement-skills-in-the-wild.md](findings/measurement-skills-in-the-wild.md) | finding | confirmed |
+| [findings/which-tools-can-actually-run-here.md](findings/which-tools-can-actually-run-here.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
 ## Runbooks
