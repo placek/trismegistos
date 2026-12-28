@@ -1058,6 +1058,7 @@ import json, sys
 from hermes_cli.config import load_config
 from hermes_cli.plugins import discover_plugins
 from tools.toolsets import _get_platform_tools, _select_tool_names
+from tools.schemas import get_tool_definitions
 discover_plugins(force=True)
 config = load_config() or {}
 # Hermes' OWN resolution, not a re-reading of the key: an ABSENT platform_toolsets.cli
@@ -1077,8 +1078,19 @@ disabled = ((config.get("agent") or {}).get("disabled_toolsets")) or None
 out = {}
 for surface in surfaces:
     enabled = sorted(_get_platform_tools(config, surface, include_default_mcp_servers=True))
+    # Two layers, and only the second one is what the model is handed. _select_tool_names is
+    # the REQUESTED set, before a tool's own availability check runs; get_tool_definitions is
+    # what a request carries. They disagreed by three for a fortnight after `browser` and
+    # `computer_use` were disabled, and this check happily reported the larger number.
     out[surface] = {"toolsets": enabled,
                     "tools": sorted(_select_tool_names(enabled, disabled, quiet_mode=True) or [])}
+# Definitions in a SECOND pass, after every requested set is in hand: get_tool_definitions
+# runs each tool's own availability check, and in a bare probe process that leaves plugin
+# tools unavailable for every surface resolved after it -- which emptied buddy's session and
+# failed five checks the first time this was tried in one pass.
+for surface, resolved in out.items():
+    defs = get_tool_definitions(resolved["toolsets"], disabled, quiet_mode=True) or []
+    resolved["handed"] = sorted({(d.get("function") or {}).get("name") for d in defs} - {None})
 json.dump(out, sys.stdout)
 """
 
@@ -1702,6 +1714,12 @@ def check_default_session() -> None:
         fail("could not resolve the default profile's session tool surface")
         return
     for surface, resolved in sorted(session.items()):
+        # `tools` is the REQUESTED set and stays the basis of every assertion here and in
+        # the named-profile checks, which share this probe: a bare probe process registers
+        # this repo's plugin tools into the toolsets but does not get them into
+        # get_tool_definitions, so asserting on that layer emptied buddy's session and failed
+        # five checks. `handed` is the model-facing count, reported beside it because the two
+        # are different numbers and the smaller one is what the prompt actually carries.
         have = set(resolved["tools"])
         missing = [t for t in DEFAULT_PROFILE_TOOLS if t not in have]
         if not have:
@@ -1713,7 +1731,10 @@ def check_default_session() -> None:
                  f"platform_toolsets.{surface}; registering a tool is not the same as a "
                  "session having it")
         else:
-            ok(f"default/{surface}: {len(have)} tools, including this repo's own")
+            handed = len(resolved.get("handed") or [])
+            extra = f", {handed} of them in the definitions a request carries" \
+                if handed and handed != len(have) else ""
+            ok(f"default/{surface}: {len(have)} tools{extra}, including this repo's own")
     # The research tool is the one the profile's rules tell the agent to prefer, and it is
     # NOT in `coding` -- so a surface given `coding` alone would lose it silently.
     for surface, resolved in sorted(session.items()):
