@@ -49,6 +49,7 @@ updated: 2026-12-21
 | [findings/toolsets-reach-a-session.md](findings/toolsets-reach-a-session.md) | finding | confirmed |
 | [findings/measurement-skills-in-the-wild.md](findings/measurement-skills-in-the-wild.md) | finding | confirmed |
 | [findings/which-tools-can-actually-run-here.md](findings/which-tools-can-actually-run-here.md) | finding | confirmed |
+| [findings/how-often-the-prefix-goes-cold.md](findings/how-often-the-prefix-goes-cold.md) | finding | confirmed |
 | [makefile-notes.md](makefile-notes.md) | finding | confirmed |
 
 ## Runbooks
