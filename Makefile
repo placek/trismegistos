@@ -399,6 +399,9 @@ prompt-cost:
 PPL_DIR    := $(STATE)/perplexity
 PPL_CORPUS ?= $(PPL_DIR)/corpus.txt
 PPL_CHUNKS ?= 40
+# The context the measurement runs at, which is the whole question for a KV type: at 512
+# tokens a KV cache barely exists, so upstream's protocol cannot see KV quantisation at all.
+PPL_CTX    ?= 512
 PPL_CTK    ?= q4_0
 PPL_CTV    ?= q4_0
 PPL_MODEL  ?= $(QWEN_MTP)
@@ -413,7 +416,7 @@ perplexity: $(PPL_CORPUS)
 	    --volume $(STATE)/llama-cache:/cache --env HOME=/cache --env LLAMA_CACHE=/cache \
 	    --entrypoint /app/llama $(LLAMA_IMAGE) perplexity \
 	    --model /models/$(PPL_MODEL) --file /corpus/$(notdir $(PPL_CORPUS)) \
-	    --ctx-size 512 --chunks $(PPL_CHUNKS) \
+	    --ctx-size $(PPL_CTX) --chunks $(PPL_CHUNKS) \
 	    --cache-type-k $(PPL_CTK) --cache-type-v $(PPL_CTV) $(PPL_ARGS)
 
 # Held out by construction: never trained on, and regenerated from the tree rather than
