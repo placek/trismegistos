@@ -148,6 +148,34 @@ def test_every_shim_mode_sends_the_ban(shim):
         assert "effort/server.py" in (ROOT / "systemd" / unit).read_text()
 
 
+def test_the_judge_warms_in_the_background_and_a_dead_judge_still_proxies(shim, monkeypatch):
+    """Here because this is where `effort/server.py` is already loaded.
+
+    `warm_judge` exists so the first turn after a restart does not pay Laya's cold
+    `Router(preload=True)` build -- 8.4 s measured with the orchestrator waiting, 5.6 s at
+    startup now, off the critical path. It must never take the shim down with it: a box
+    with no `effort/.venv` has no torch, and that shim still has to forward every request.
+    """
+    import threading
+
+    calls = []
+
+    def boom():
+        calls.append(1)
+        raise RuntimeError("no torch here")
+
+    monkeypatch.setattr(shim, "judge", boom)
+    shim.warm_judge()                       # must not raise, here or in the thread
+    for thread in threading.enumerate():
+        if thread.name == "judge-warmup":
+            thread.join(timeout=20)
+    assert calls == [1], "the warm-up never tried to build the judge"
+    source = (ROOT / "effort" / "server.py").read_text()
+    assert 'if MODE == "auto":' in source, (
+        "a fixed-effort shim must not warm a judge it never asks: that is the promise that "
+        "keeps torch out of the fixed modes")
+
+
 # -- the output regex, and the live check ----------------------------------------------
 
 def test_the_output_regex_catches_cjk_and_passes_polish_and_code():

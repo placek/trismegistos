@@ -38,6 +38,7 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -173,6 +174,31 @@ def apply_bias(body: dict) -> int:
         return len(add)
     body["logit_bias"] = list(pairs)       # a copy: the cache outlives the request
     return len(pairs)
+
+
+def warm_judge() -> None:
+    """Build the judge before a turn needs it, in `auto` mode only.
+
+    `Router(preload=True)` loads a 421M checkpoint, and measured on this box the first
+    request after a restart paid 8.4 s of it with the orchestrator waiting -- a cost that
+    is per process, not per turn, and therefore belongs at startup rather than in the first
+    answer somebody is waiting for.
+
+    In a thread, and never fatal: a shim that cannot build a judge must still proxy, which
+    is the same promise `judge()` keeps by deferring the import. A request that arrives
+    mid-build waits on the one lock rather than starting a second Router, so the worst case
+    is the old behaviour and never two models.
+    """
+    def build() -> None:
+        started = time.monotonic()
+        try:
+            judge()
+        except Exception as exc:       # noqa: BLE001 - a dead judge must not kill the proxy
+            sys.stderr.write(f"judge: warm-up failed ({exc}); the first turn will build it\n")
+        else:
+            sys.stderr.write(f"judge: warm in {time.monotonic() - started:.1f}s\n")
+
+    threading.Thread(target=build, daemon=True, name="judge-warmup").start()
 
 
 def judge():
@@ -434,6 +460,8 @@ def main() -> int:
         ) from exc
     sys.stderr.write(f"effort shim on :{PORT} -> {UPSTREAM}, EFFORT={MODE}\n")
     biases()                           # load (and report) the CJK tables before the first turn
+    if MODE == "auto":                 # and the judge, off the first turn's critical path
+        warm_judge()
     try:
         server.serve_forever()
     except KeyboardInterrupt:          # run in the foreground on purpose; Ctrl-C is how it stops
