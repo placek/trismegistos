@@ -174,9 +174,8 @@ agent:
   # in-turn path; with that path off they measure nothing new. docs/issues/kanban/01 is the
   # rewire, and until it lands the ledger is instrumentation for a path no longer taken.
   #
-  # `browser` and `computer_use` were disabled on 2026-12-28 and re-enabled the same day on
-  # request. What the measurement said still stands and is worth reading before the next
-  # person removes them again: called read-only through Hermes' own dispatcher, computer_use
+  # `browser` and `computer_use`: disabled 2026-12-28, re-enabled the same day on request,
+  # and off again on 2026-12-29 once the cost was read in context. What the measurement said: called read-only through Hermes' own dispatcher, computer_use
   # and browser_exec both report "Bot Desktop needs Xvnc, xfwm4, xfce4-panel, ... inside the
   # terminal backend's sandbox. The configured image does not have them", which is the stack
   # `make runtime` installs `--without` on purpose; browser_vault answers and has nowhere to
@@ -186,7 +185,9 @@ agent:
   #
   # What would make them real is in the error itself: a sandbox image carrying the desktop
   # stack (the message names `nousresearch/hermes-sandbox:desktop`) as `terminal.docker_image`,
-  # or `bot_desktop.placement: gateway`. Until one of those, the tools are present and inert.
+  # or `bot_desktop.placement: gateway`. Until one of those they are not merely dead weight
+  # in the prompt -- a model that reaches for one spends a turn on an error -- which is why
+  # they are off rather than left present and inert.
   #
   # `connections` is one tool, `manage_connections`, and it is off as a policy rather than a
   # repair: called read-only on 2026-12-28 it worked fine and returned the hosted-connector
@@ -201,6 +202,8 @@ agent:
   # carries exactly that one tool. The subtraction lands after every composite is expanded,
   # so `coding` re-listing it cannot put it back.
   disabled_toolsets:
+    - browser
+    - computer_use
     - connections
     - delegation
   # "focus" = coding brief + live git/workspace snapshot in the system prompt,
@@ -770,21 +773,22 @@ web:
   # browser UA by default. Set to '' to send no --user-agent flag at all.
   # defuddle_user_agent: 'Mozilla/5.0 ...'
 
-  # Search, pinned for the same reason extract is -- and the reason is a misdiagnosis worth
-  # recording. On 2026-12-28 `web_search` came back with
-  # "DDGS search error: ... invalid peer certificate: UnknownIssuer" against mojeek and
-  # yahoo, rescued by the keyless ring, and that was written up as a broken trust store in
-  # the Hermes venv. It was not: ddgs answers in that venv with SSL_CERT_FILE set and unset
-  # alike. What had happened is that the probe ran WITHOUT the profile's .env, so
-  # `_autodetect_backend` walked its ladder past tavily (no key in that process) down to
-  # ddgs, which rotates between upstream search hosts and hit two with certificates it
-  # refused. With the keys loaded, as the gateway has them, the same call answers from
-  # Tavily and never mentions ddgs.
+  # Search, pinned — and the story behind the value changed twice, so here is where it ended
+  # up on 2026-12-29. First the `ddgs` failure of 12-28 was read as a broken trust store; it
+  # was not, and that is in git history. Then it was read as "autodetect picks tavily because
+  # TAVILY_API_KEY is in .env"; that was wrong too, and the error said so in words:
+  # "ip_rate_limit_exceeded ... Too many keyless requests". **Both web keys in the profile's
+  # .env are present and EMPTY**, so every backend here runs on somebody's keyless tier.
   #
-  # So nothing was broken, and the thing worth fixing is the silence: an autodetected
-  # backend drops a rung without a word when a key expires. Pinned, an expired key is a
-  # failed call that says so, and the keyless rescue below is still the floor under it.
-  search_backend: tavily
+  # Measured, one call per backend and then three on the winner:
+  #   tavily     fails, keyless IP rate limit
+  #   ddgs       fails, a certificate its client refuses (a different host each time)
+  #   firecrawl  answers cleanly, 3 of 3
+  #
+  # So firecrawl, with `keyless_rescue` below as the floor under it. What this does NOT fix:
+  # a keyless tier is somebody else's quota, and the durable repair is a real key in
+  # TAVILY_API_KEY or FIRECRAWL_API_KEY — which is the operator's to supply, not a setting.
+  search_backend: firecrawl
 
   # One-shot retry on the keyless ring when the pinned backend fails a call.
   keyless_fallback: true
