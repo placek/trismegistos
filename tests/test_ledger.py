@@ -103,11 +103,24 @@ def test_record_is_append_only_and_distinguishable(world):
     assert rows[0]["ts"] <= rows[1]["ts"]
 
 
+def test_a_ticketless_row_is_recorded(world):
+    """The correction of 2026-12-29. `ticket` was required and almost nothing the operator
+    asks for carries a docs/issues/ path, so the rule in `verify` was followed exactly and
+    the ledger stayed empty for two months -- which is the whole reason the effort threshold
+    could never be calibrated (docs/findings/the-label-phase-e-cannot-borrow.md). The
+    evidence in a row is the acceptance command and the verdict; nothing downstream groups
+    on the ticket."""
+    esc = ledger.Ledger()
+    out = rec(esc, ticket=None)
+    assert "error" not in out, out
+    rows = ledger_rows(world)
+    assert len(rows) == 1 and rows[0]["verdict"] in ("pass", "fail")
+
+
 def test_record_requires_the_fields(world):
     esc = ledger.Ledger()
     assert "error" in rec(esc, receiver="")          # not a receiver
     assert "error" in rec(esc, verdict="maybe")      # not a verdict
-    assert "error" in rec(esc, ticket="")
     assert "error" in rec(esc, acceptance="")
     assert "error" in rec(esc, turn="   ")
     assert ledger_rows(world) == []                  # a rejection writes nothing

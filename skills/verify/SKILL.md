@@ -21,14 +21,17 @@ Before claiming any status:
 
 Only then make the claim.
 
-5. **Record it**, when the task had a ticket and an acceptance command:
-   `record_outcome(ticket, receiver=<inline|claude|heavy|child>, verdict, acceptance, effort,
-   turn)` — `claude` for a claudius card, `heavy` for a heavy card, `child` only for legacy
-   rows. The verdict you just read is the only evidence the effort threshold will ever get, and it exists for one turn — the gate is where it lives, so
+5. **Record it**, whenever you ran an acceptance command — ticket or no ticket:
+   `record_outcome(receiver=<inline|claude|heavy|child>, verdict, acceptance, turn, effort,
+   ticket)` — `claude` for a claudius card, `heavy` for a heavy card, `child` only for legacy
+   rows, and `ticket` only when one exists. The verdict you just read is the only evidence the
+   effort threshold will ever get, and it exists for one turn — the gate is where it lives, so
    recording belongs here rather than in a habit kept separately. Inline work counts:
-   recording only what was delegated labels the hardest tail and calibrates nothing. A
-   turn with no acceptance command records nothing; a made-up row is worse than a gap,
-   because a gap is countable.
+   recording only what was delegated labels the hardest tail and calibrates nothing. **Work
+   with no ticket counts too**, which is the correction of 2026-12-29: requiring a ticket left
+   the ledger empty for two months, because almost nothing asked for here carries a
+   `docs/issues/` path. A turn with no acceptance command still records nothing, and a
+   made-up row is still worse than a gap, because a gap is countable.
 
 | Claim | Needs | Not enough |
 |---|---|---|
