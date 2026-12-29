@@ -42,6 +42,7 @@ updated: 2026-12-21
 | [log/2026-12-28-what-a-kv-type-costs.md](log/2026-12-28-what-a-kv-type-costs.md) | log | done |
 | [log/2026-12-28-what-the-mtp-head-costs.md](log/2026-12-28-what-the-mtp-head-costs.md) | log | done |
 | [log/2026-12-28-the-micro-batch-that-was-free.md](log/2026-12-28-the-micro-batch-that-was-free.md) | log | done |
+| [log/2026-12-29-the-band-that-would-not-open.md](log/2026-12-29-the-band-that-would-not-open.md) | log | done |
 | [log/2026-12-21-the-model-that-wrote-chinese.md](log/2026-12-21-the-model-that-wrote-chinese.md) | log | in-progress |
 | [findings/a-skill-name-hermes-already-owns.md](findings/a-skill-name-hermes-already-owns.md) | finding | confirmed |
 | [findings/a-path-unit-cannot-watch-a-card.md](findings/a-path-unit-cannot-watch-a-card.md) | finding | confirmed |
