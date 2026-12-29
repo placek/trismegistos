@@ -18,6 +18,13 @@ part out differently depending on what else is there.
 What this does NOT measure: the rest of Hermes' system prompt (its own instructions, the
 memory block, the session preamble). Building that needs a live agent; what is here is the
 part this repo decides -- its tools, its skills, its SOUL.
+
+**Known disagreement, 2026-12-29.** This probe and `scripts/check.py`'s resolve different
+tool sets in the same environment: on `cli` this one sees 45 requested / 38 in the
+definitions where check sees 46 / 42, the four missing including `web_search` and
+`web_extract`. Sourcing the profile's `.env` (which the make target now does) did not close
+it and the cause is not yet found, so **treat the token figure as a lower bound** and take
+check's count as the authoritative one until this is resolved.
 """
 from __future__ import annotations
 
@@ -72,6 +79,13 @@ def tokens(messages: list, tools: list | None = None) -> int:
 
 
 def session(python: str) -> dict:
+    """The probe inherits this process's environment, keys included.
+
+    That matters more than it looks: a tool's availability can depend on a credential, so a
+    probe without the profile's .env drops web_search and web_extract from the definitions
+    and under-reports the prompt. `make prompt-cost` sources it; a hand-run of this script
+    should too.
+    """
     env = dict(os.environ)
     env.setdefault("HERMES_HOME", str(Path.home() / ".hermes"))
     proc = subprocess.run([python, "-c", _PROBE], capture_output=True, text=True,
