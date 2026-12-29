@@ -25,14 +25,19 @@ RECORD_SCHEMA = {
                    "check yourself — your own inline work as well as a delegated attempt. "
                    "One row per task, written when the verdict is known; it joins the Laya "
                    "probability that preceded the turn so the effort threshold can "
-                   "be read, not guessed. Checkable means there is an "
-                   "acceptance command to run: a conversational turn records no row. A "
-                   "checkable task with no row is itself a finding.",
+                   "be read, not guessed. Checkable means there is an acceptance command to "
+                   "run, with or without a ticket: a conversational turn records no row, but "
+                   "a ticketless change whose check you ran does. A checkable task with no "
+                   "row is itself a finding.",
     "parameters": {
     "type": "object",
     "properties": {
         "ticket": {"type": "string",
-                   "description": "The docs/issues/ ticket path the attempt was working."},
+                   "description": "The docs/issues/ ticket path the attempt was working, when "
+                                  "there is one. Omit it for work that had no ticket — most "
+                                  "of what this agent is asked for — rather than inventing a "
+                                  "path: the row's evidence is the acceptance command and the "
+                                  "verdict, and nothing downstream groups on the ticket."},
         "receiver": {"type": "string", "enum": list(outcomes.RECEIVERS),
                      "description": "Who did the work: 'inline' (you, directly), 'claude' (Claude "
                                     "Code: a claudius card or a claude_task run), 'heavy' (a "
@@ -52,7 +57,12 @@ RECORD_SCHEMA = {
                                 "Hashed to the correlation key that joins this row to the "
                                 "effort decision for that turn."},
     },
-    "required": ["ticket", "receiver", "verdict", "acceptance", "turn"],
+    # `ticket` is NOT required, and that is the whole reason this ledger has rows. It was
+    # required until 2026-12-29, and the effect was an empty ledger: almost nothing the
+    # operator asks for carries a docs/issues/ path, so the rule in `verify` was being
+    # followed exactly and recorded nothing, and the effort threshold had no evidence to be
+    # calibrated from (docs/findings/the-label-phase-e-cannot-borrow.md).
+    "required": ["receiver", "verdict", "acceptance", "turn"],
     },
 }
 
@@ -85,8 +95,6 @@ class Ledger:
             return _error(f"receiver must be one of {list(outcomes.RECEIVERS)}")
         if verdict not in outcomes.VERDICTS:
             return _error(f"verdict must be one of {list(outcomes.VERDICTS)}")
-        if not ticket:
-            return _error("ticket is required: the docs/issues/ path the attempt worked")
         if not acceptance:
             return _error("acceptance is required: the command that produced the verdict")
         if not turn.strip():

@@ -374,8 +374,13 @@ cjk-bias:
 
 # What a turn pays before a token is generated: the model's own tokenizer over the
 # model's own chat template, every part measured by subtraction (scripts/prompt_cost.py).
+# The profile .env is sourced, exactly as `check` does it, and for a reason this target
+# learned the hard way: a tool's availability can depend on a key. With web.search_backend
+# pinned to tavily, a probe process without TAVILY_API_KEY drops web_search and web_extract
+# from the definitions, so this reported 38 tools where the agent is handed 42.
 prompt-cost:
-	@$(CHECK_ENV) $(HERMES_PY) scripts/prompt_cost.py --python $(HERMES_PY) \
+	@set -a; [ ! -f $(HERMES_HOME)/.env ] || . $(HERMES_HOME)/.env; set +a; \
+	    $(CHECK_ENV) $(HERMES_PY) scripts/prompt_cost.py --python $(HERMES_PY) \
 	    $(if $(SURFACE),--surface $(SURFACE),) --report $(STATE)/prompt-cost.json
 
 # The first measurement of quality here: small self-contained tasks, the answer's code run
