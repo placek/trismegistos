@@ -72,3 +72,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M13 | I13, I16 | R4: "end the turn" and "stop" name one action | Which term? | (a) "end the turn"; (b) "stop" | (a): STOP is the skeleton's own section |
 | M14 | I14, I21 | R4: "the move lands" and "moves" name one event; "folder", "working directory" and "the listed path" are not defined | Which terms? | (a) "move", "Session folder", "Listed path"; (b) keep all | (a) |
 | M15 | I29 | R6: "nothing more" has no test | What may this skill not do? | (a) change git state, branches or commits (I30, the same sentence); (b) make any other tool call | (a) |
+
+## Compact pass
+
+- Sub-step numbers above are those of the long version; the step IDs are unchanged.
+- Deleted terms: "Repository" and "Session folder" (the opening lines), "Result", "Moved" and "Not moved" (S1 Next), "Non-GUI session" (S4.2), "Listed path" (S5.1).
+- M4, 3 `repo_select` calls for one request: S2 Next alone, the only way back to S1.
+- M6: an answer with `error` reaches STOP through S1 Post and the last S1 Next line.
