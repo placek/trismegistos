@@ -93,6 +93,7 @@ name, and proving a negation landed rather than trusting an exit code:
   called done: tests, lint, types, consistency rules. That target is the
   command the `verify` skill runs, and so the one `branching` relies on before
   and after a merge.
+- A test target invoking `node --test <dir>`: in the sandbox's node a bare directory argument is not expanded (it is loaded as a module and fails) — call it with a glob instead (`node --test test/*.test.js`).
 - Targets are idempotent: a second run is a no-op. Slow steps leave a stamp
   file keyed on their inputs (a version, a hash) so they rerun only when the
   input changes.
