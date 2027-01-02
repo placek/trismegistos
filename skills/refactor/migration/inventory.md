@@ -130,3 +130,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M24 | I72 | no "otherwise" branch | What if a new characterization test is Red? | (a) STOP; (b) correct the test, at most 3 times, never the code | (a) |
 | M25 | I53, I75 | acceptance checklist: a destructive action needs a confirmation step | Does the undo in S6.7 need the user's yes? | (a) no: S6 Pre proves a clean tree, so the undo discards that Operation's edit only; (b) ask the user before each undo | (a) |
 | M26 | I28 to I33 | R6: "real duplication", "prevents understanding" are judgments | Strict or loose? | (a) S4 is a loose step: goal (a ranked list), criteria (`SMELLS.md`, Rank), output (Rank, location, Technique); (b) thresholds for each Rank | (a) |
+
+## Compact pass
+
+- `WHEN-NOT.md` is folded back into S1.1 and deleted; its row 3 (no tests, no manual verification) is the STOP of S2.
+- `PLAN.md` is folded back and deleted: red lines in S5.3, the plan line in S5.5, the Operation example in S6.1, the commit subject in S6.5. The example plan keeps one line of three.
+- Deleted terms, written out where used: "Technique", "Step check" (S6.4), "Red" and "Green" (exit codes), "Covered" (S1 Next), "Rank" (S4.2), "Red line" (S5.3), "Base" (S3.3).
+- The 3 undos for one planned Operation stay written in S6 Next, because S6 itself repeats once for each Operation.
+- Sub-step numbers above are those of the long version.

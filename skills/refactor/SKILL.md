@@ -9,131 +9,93 @@ metadata:
 
 # Refactor
 
-MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
+Numbered steps; `method` holds the defaults.
 
-## Parameters
 - `target` (required): the files, module or symbol the user named.
-- `operation` (optional, default none): the one Technique the user named ("extract this", "rename X").
-
-## Definitions
-- "Behaviour": outputs, side effects, errors and public contracts. Adding Behaviour is `tdd`; judging a finished diff is `audit`.
-- "Technique": a named refactoring, such as Extract Function.
-- "Operation": one Technique applied in one place. One commit holds it, and `git revert` undoes it alone.
-- "Gate": the project's `check` target (`setup`); without one, the static check (typecheck, linter, compile), then the full test command from the config, README or CI.
-- "Step check": the static check, if the project has one, then the tests of the changed code.
-- "Red": a command of the Gate or Step check exits non-zero. "Green": not Red.
-- "Covered": a test calls `target` through its public interface.
-- "Rank": Blocker, Major or Minor, as `TECHNIQUES.md` defines them.
-- "Red line": a change that `PLAN.md` lists.
+- `operation` (default: none): the one technique the user named ("extract this", "rename X").
+- "Behaviour": outputs, side effects, errors and public contracts. Adding it is `tdd`; judging a
+  finished diff is `audit`.
+- "Operation": one named technique (Extract Function, Rename, Move Method) in one place, held by
+  one commit that `git revert` undoes alone.
+- "Gate": the `check` target (`setup`); without one, the static check (typecheck, linter,
+  compile), then the full test command from the config, README or CI.
 - "Follow-up": a bug, feature or smell that you saw and did not change.
-- "Base": the commit hash that S3 records.
-
-## Steps
 
 ### S1. Prove the baseline
-- Pre: `target` is in a git checkout.
-- Do:
-  1. If a condition in [`WHEN-NOT.md`](WHEN-NOT.md) holds (no need, a deadline, a `ship` run), do what it states.
-  2. Read every file in `target` in full.
-  3. If the project has a `CONTEXT.md`, read it.
-  4. Read each ADR that names a file in `target`.
-  5. Run the Gate.
-- Constraints: You MUST NOT edit `target` before S6.
-- Post: The Gate is Green.
-- Next:
-  | Result | Go to |
-  |---|---|
-  | A `WHEN-NOT.md` condition holds | STOP |
-  | Post is true, `target` is Covered | S3 |
-  | Post is true, `target` is not Covered | S2 |
-  | Anything else | STOP |
+1. Check for a reason not to refactor:
+   - The code works and nobody needs to change it.
+   - The code is about to be deleted or rewritten.
+   - The user cares more about a deadline than about this cleanup: note the debt in the STOP report.
+   - In a `ship` run, the cleanup spans modules or needs new tests: write a ticket instead.
+2. Read every file in `target` in full.
+3. Read `CONTEXT.md`, if it exists, and each ADR that names a file in `target`.
+4. Run the Gate.
+- MUST NOT edit `target` before S6.
+- Post: the Gate exits 0.
+- Next: a reason in sub-step 1 holds → STOP, and name it.
+- Next: Post is true, and a test calls `target` through its public interface → S3.
 
 ### S2. Cover `target`
-- Pre: S1 sent you here.
-- Do:
-  1. Tell the user that no test covers `target`.
-  2. Write characterization tests: they assert what `target` does now, right or wrong, at its public interface.
-  3. If you cannot write them, ask the user to accept manual verification.
-  4. If you wrote them, run the Gate.
-  5. If the Gate is Green, commit the tests (`branching`).
-- Post: The committed tests are Green, or the user said yes to manual verification.
-- Next: Post is true → S3. Anything else → STOP.
+1. Tell the user that no test covers `target`.
+2. Write characterization tests: they assert what `target` does now, right or wrong, at its public interface.
+3. If you cannot write them, ask the user to accept manual verification.
+4. If you wrote them, run the Gate. If it exits 0, commit the tests (`branching`).
+- Post: the tests are committed, or the user accepted manual verification.
 
 ### S3. Clean the tree
-- Pre: S1 or S2 sent you here.
-- Do:
-  1. Stash each change outside `target`: `git stash push -u -- <paths>`.
-  2. Commit each change in `target` by name (`branching`).
-  3. Record the output of `git rev-parse HEAD` as Base.
-- Post: `git status --porcelain` prints nothing, and Base is recorded.
-- Next:
-  | Result | Go to |
-  |---|---|
-  | Post is true, `operation` is set | S5 |
-  | Post is true, `operation` is not set | S4 |
-  | Anything else | STOP |
+1. Stash each change outside `target`: `git stash push -u -- <paths>`.
+2. Commit each change in `target` by name (`branching`).
+3. Record the output of `git rev-parse HEAD` as the base.
+- Post: `git status --porcelain` prints nothing.
+- Next: Post is true, and `operation` is set → S5.
 
 ### S4. Diagnose
-- Pre: S3 sent you here.
-- Do:
-  1. Load the smell baseline of `audit`: `skill_view("audit", "SMELLS.md")`.
-  2. List each smell in `target` with its Rank, location and Technique ([`TECHNIQUES.md`](TECHNIQUES.md)).
-  3. Ask the user to pick from the list, Blockers first.
-- Post: The user picked at least one smell.
-- Next: Post is true → S5. Anything else → STOP.
+1. Load the smell baseline: `skill_view("audit", "SMELLS.md")`.
+2. List each smell in `target` with its rank, location and technique ([`TECHNIQUES.md`](TECHNIQUES.md)).
+3. Ask the user to pick from the list, Blockers first.
+- Post: the user picked at least one smell.
 
 ### S5. Plan
-- Pre: S3 or S4 sent you here.
-- Do:
-  1. Split the agreed work into Operations, Blockers first.
-  2. If the plan must place a seam or set a module's depth, load `design` (`skill_view`); use its terms.
-  3. Ask the user to confirm each Operation that crosses a Red line.
-  4. Make each Operation that the user did not confirm a Follow-up.
-  5. State the plan in the format of [`PLAN.md`](PLAN.md).
-- Constraints:
-  - Each Operation MUST leave the code compiling and the tests runnable.
-  - New names MUST use the words of the `CONTEXT.md` read in S1.
-  - You MUST NOT plan an Operation that contradicts an ADR, or that changes Behaviour without a confirmed Red line.
-- Post: The plan is stated, with each Red line in it confirmed.
-- Next: Post is true → S6. Anything else → STOP.
+1. Split the agreed work into Operations, Blockers first. Each leaves the code compiling and the tests runnable.
+2. To place a seam or set the depth of a module, load `design` (`skill_view`) and use its terms.
+3. Ask the user to confirm each Operation that crosses a red line, which is a change to:
+   - a public or exported signature, name, or module path
+   - a serialised shape: JSON keys, DB schema, wire format, file format, env var names
+   - concurrency: lock order, async boundaries, where side effects sit relative to awaits
+   - the error contract: what is thrown or returned, and when
+   - a symbol whose callers are not fully mapped. Grep first; a symbol that a dynamic call or an
+     external package can reach is never fully mapped.
+4. Make each Operation that the user did not confirm a Follow-up.
+5. State the plan, one numbered line for each Operation: `3. Rename processOrder() -> placeOrder() (12 call sites)`.
+- New names MUST use the words of `CONTEXT.md`.
+- MUST NOT plan an Operation that contradicts an ADR, or that changes Behaviour without a confirmed red line.
+- Post: the plan is stated, with each red line in it confirmed.
 
 ### S6. Apply one Operation
-- Pre: `git status --porcelain` prints nothing, and the plan has an Operation left.
-- Do:
-  1. State the Operation in the format of [`PLAN.md`](PLAN.md).
-  2. Read again each file that the Operation edits.
-  3. Apply exactly that change.
-  4. Run the Step check.
-  5. Show each command and its result.
-  6. If Green, commit: the Technique as an imperative subject, the reason in the body (`branching`).
-  7. If Red, undo the whole edit: `git checkout -- .`, plus each file the Operation created.
-  8. If Red, say which test failed and why.
-  9. If Red, replace the Operation in the plan with smaller Operations, or make it a Follow-up.
-- Constraints:
-  - You MUST NOT correct a Red result with a further edit.
-  - You MUST NOT fix a bug or add a feature: record it as a Follow-up.
-  - The subject MUST NOT carry a `refactor:` prefix.
+- Pre: `git status --porcelain` prints nothing.
+1. State the Operation: "Extract Function: lines 67-89 of `processOrder` into `calculateDiscount`".
+2. Read again each file that it edits.
+3. Apply exactly that change.
+4. Run the static check, if the project has one, then the tests of the changed code. Show each command and result.
+5. If all exit 0, commit (`branching`): the technique as an imperative subject
+   (`Extract calculateDiscount from processOrder`, no `refactor:` prefix), the reason in the body.
+6. If one fails, undo the whole edit: `git checkout -- .`, plus each file the Operation created.
+7. Say which test failed and why.
+8. Replace the undone Operation in the plan with smaller ones, or make it a Follow-up.
+- MUST NOT correct a failure with a further edit.
+- MUST NOT fix a bug or add a feature: record a Follow-up.
 - Post: `git status --porcelain` prints nothing.
-- Next:
-  | Result | Go to |
-  |---|---|
-  | A stated Operation and its replacements were undone 3 times, or the Operation would change Behaviour | STOP |
-  | Post is true, the plan has an Operation left | S6 |
-  | Post is true, the plan has none left | S7 |
-  | Anything else | STOP |
+- Next: a planned Operation and its replacements were undone 3 times → STOP.
+- Next: the Operation would change Behaviour without a confirmed red line → STOP.
+- Next: Post is true, and the plan has an Operation left → S6.
 
 ### S7. Verify
-- Pre: The plan has no Operation left.
-- Do:
-  1. Run the Gate, even if every Step check was Green.
-  2. List each test file that `git diff --stat <Base> HEAD` names.
-- Post: The Gate is Green.
-- Next: Post is true → DONE. Anything else → STOP.
+1. Run the Gate, even if every check in S6 passed.
+2. List each test file that `git diff --stat <base> HEAD` names.
+- Post: the Gate exits 0.
 
 ## STOP
-1. Report the step ID, the last command and its output, and each Follow-up.
-2. Do not try another approach.
-3. Wait for the user.
+Report each Follow-up too.
 
 ## DONE
-Report: each Operation applied; the files touched; what got shorter or simpler; each test file changed since Base, as a change of Behaviour; manual verification, if accepted; the stash, if S3 made one; each Follow-up (smells left, bugs seen, ideas), for tickets.
+Report: each Operation applied; the files touched; what got shorter or simpler; each test file changed since the base, as a change of Behaviour; manual verification, if accepted; the stash, if S3 made one; each Follow-up, for tickets.
