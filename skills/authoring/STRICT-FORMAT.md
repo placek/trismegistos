@@ -98,8 +98,10 @@ free prose, and the body cap ([`BODY-CAP.md`](BODY-CAP.md)) still binds. So:
 - **A deterministic action that is one existing command stays inline** as that command
   (`git status`). Write a script only when several commands run together with logic
   between them.
-- **An orchestrator names each skill it runs in `SKILL.md` itself**, not only in a
-  reference file: the approval gate reads the body to learn which skills one yes covers.
+- **An orchestrator's body names the same skills after the rewrite as before.** The
+  approval gate reads `SKILL.md` for skill names: a yes for the orchestrator covers every
+  orchestrator its body names. A name added widens what one yes covers; a name dropped
+  adds a prompt. Compare the two sets of names before release.
 - **A skill another skill cites keeps the cited name.** Search the repository for the
   heading, file or step you are about to rename, and keep it if anything points at it.
 
