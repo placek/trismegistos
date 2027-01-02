@@ -8,7 +8,7 @@ failed check.
 
 The receiver has none of this conversation and may have no ticket, so the brief carries what
 a ticket would: what must be true afterwards, where, and the exact command that proves it.
-The shape in `SKILL.md` §1 applies unchanged. Pass `ticket` as well when one exists — it is
+The shape in `SKILL.md` §1 applies. Pass `ticket` as well when one exists — it is
 named for the receiver to read from its own cwd, never inlined — and keep the user's own
 words rather than paraphrasing them into your own.
 
@@ -59,7 +59,4 @@ A run past `background_timeout_s` (two hours by default) is killed by the next
 
 ## Afterwards
 
-Exactly as for any other receiver: run the acceptance command yourself, read
-`git diff --stat`, and record the row with `receiver='claude'`. The run commits its own work
-on the branch the brief named; anything it left uncommitted you commit by name.
-A stronger model does not make its "done" evidence.
+As for any other receiver (`SKILL.md` §4). Anything the run left uncommitted you commit by name.

@@ -1,8 +1,7 @@
 # Generated artifacts and whitelists
 
 Generated files are ignored as patterns; the hand-maintained ones among them are
-un-ignored by name. The negation mechanics cost real time, so prove each one landed
-rather than assuming it did.
+un-ignored by name. Prove each negation landed.
 
 ## Reading `git check-ignore -v`
 
