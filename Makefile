@@ -46,6 +46,8 @@
 #|   make check-offline the same, without the router or the shims up
 #|   make check-host    can this box run it? flags, display, VRAM, model files
 #|   make test          consistency rules and unit tests; needs no Hermes at all
+#|   make skill-eval    tier 1 of NVIDIA SkillEvaluator over every skill: schema,
+#|                      security and PII checks, no LLM
 #|   make status        are the services up, and is the model served?
 #|   make report        join the outcome ledger to the predictions, per threshold
 #|   make logs          follow the router and the shims (Ctrl-C to stop)
@@ -273,7 +275,7 @@ CHECK_ENV = HERMES_HOME=$(HERMES_HOME) HERMES_DEFUDDLE_BIN=$(DEFUDDLE_BIN) \
             TRISMEGISTOS_EFFORT_URL=http://127.0.0.1:$(EFFORT_PORT)/v1 \
             TRISMEGISTOS_DESKTOP_APP=$(DESKTOP_APP)
 
-.PHONY: help tui desktop status logs check check-offline test plugin-links cjk-bias cjk-check prompt-cost quality perplexity \
+.PHONY: help tui desktop status logs check check-offline test skill-eval plugin-links cjk-bias cjk-check prompt-cost quality perplexity \
 	profiles profile-strip-credentials enable-gateway gateway-env voices doctor \
         check-host model effort-verify effort-logs effort-run report corpus corpus-run vad-model \
         update install enable-model disable-model restart-model reload-hermes profile-env pin-hermes pin-llama uninstall purge-state \
@@ -343,6 +345,27 @@ check-offline:
 
 test:
 	uv run --no-project --quiet --with pytest --with pyyaml pytest -q tests
+
+# Tier 1 of NVIDIA SkillEvaluator (https://github.com/NVIDIA/SkillEvaluator)
+# over every skill in skills/: schema, security and PII checks, no LLM. A
+# failing skill names its HIGH findings, and the target fails if any fails.
+# SKILLEVAL_ARGS adds flags -- drop --no-llm for the LLM quality tier.
+SKILLEVAL_ARGS ?= --no-llm
+skill-eval:
+	@n=0; f=0; \
+	for d in skills/*/; do \
+		[ -f "$$d/SKILL.md" ] || continue; \
+		n=$$((n+1)); \
+		if out=$$(uv run --no-project --quiet --with skillevaluator==1.5.0 \
+			skillevaluator tier1 "$$d" $(SKILLEVAL_ARGS) 2>&1); then \
+			echo "PASS $$d"; \
+		else \
+			f=$$((f+1)); echo "FAIL $$d"; \
+			printf '%s\n' "$$out" | grep -E 'HIGH' | sed 's/^/    /' || true; \
+		fi; \
+	done; \
+	echo "skill-eval: $$((n-f))/$$n skills passed tier 1"; \
+	[ "$$f" -eq 0 ]
 
 
 # see docs/makefile-notes.md#check-host
