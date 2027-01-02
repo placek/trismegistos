@@ -1,54 +1,109 @@
 # Logic Prototype
 
-A single, self-contained HTML file (a **shareable demo**) that lets anyone drive a state model by clicking buttons. Use this when the question is about **business logic, state transitions, or data shape**: the kind of thing that looks reasonable on paper but only feels wrong once you push it through real cases.
+Reached from S1 of [SKILL](SKILL.md) when the Kind is Logic: the Question is about
+business logic, state transitions or data shape. The Prototype is one self-contained HTML
+file (a shareable demo) in which a person drives the state model with buttons.
 
-Because it's one file with nothing to install, you can hand it to a non-developer (a designer, a PM, a domain expert) and let them feel the model for themselves. So it speaks their language, not the code's.
+The terms with a capital letter are in the Definitions below or in those of
+[SKILL](SKILL.md). The Post lines of S2 there bind each step here. Steps L1 to L4 build the
+demo and hand back to S2.
 
-## Process
+## Definitions
+- "Core": the one `<script>` block that holds the logic that answers the Question.
+- "Shell": everything in the file that is not the Core.
+- "Domain language": the words the business uses for its things and actions, not the names in the code.
+- "Scenario": one guided walkthrough: a description and an ordered list of buttons.
 
-### 1. State the question
+## Steps
 
-Before writing code, write down what state model and what question you're prototyping. One paragraph, at the top of the demo (in a visible intro, not just a comment). Make the question explicit so it can be checked later.
+### L1. State the Question
+- Pre: S1 chose Logic. No Prototype code is written.
+- Do:
+  1. Write one paragraph that names the state model and states the Question.
+  2. If S1 recorded an assumption, add it to the paragraph.
+- Post: The paragraph exists, and it states the Question in one sentence.
+- Next: Post is true → L2. Anything else → STOP.
 
-### 2. Isolate the logic in a portable module
+### L2. Isolate the logic
+- Pre: L1 Post is true, or S3 sent you here with a change request.
+- Do:
+  1. If no Core exists, pick its shape from the table "Core shapes".
+  2. If no Core exists, write it in that shape, as one `<script>` block.
+  3. If S3 sent you here with a new action, add the action to the Core.
+- Constraints:
+  - The Core MUST NOT use the DOM, `document` or a button handler. The Shell calls the Core. The Core never calls the Shell.
+  - You MUST pick the shape that fits the Question, not the shape that is easiest to wire to a page.
+  - You MUST NOT generalise: write nothing for a case the Question does not ask about ("what if we wanted to support X later").
+- Post: A search of the Core for `document` and `addEventListener` finds nothing.
+- Next: Post is true → L3. Anything else → STOP.
 
-Put the actual logic (the bit that's answering the question) in a single `<script>` block written as a small, pure module that could be lifted out and dropped into the real codebase later. The page around it is throwaway; this module isn't.
+### L3. Build the HTML file
+- Pre: L2 Post is true.
+- Do:
+  1. If no file exists, create one HTML file that holds the Core, the CSS and the Shell inline.
+  2. Build the four parts of "Page layout", in that order from top to bottom.
+  3. Put the paragraph of L1 in a visible intro below the title, not only in a comment.
+  4. Write each label, button and State field in Domain language.
+  5. Add one line of plain words beside each part that says what the part shows.
+  6. Write at least three Scenarios: the happy path, one edge case, one attempt at an illegal action.
+  7. If S3 sent you here through L2, add the requested button or Scenario to the page.
+- Constraints: You MUST NOT use a framework, a bundler, a server or a file outside the HTML file.
+- Post: The file holds no `src=` or `href=` that points outside the file. It holds the four parts and at least three Scenario tabs.
+- Next: Post is true → L4. Anything else → STOP.
 
-The right shape depends on the question:
+### L4. Style the page (loose step)
+- Pre: L3 Post is true.
+- Do:
+  1. Style the page to meet the Goal and the Criteria.
+- Goal: Nothing on the page competes with the State and the buttons.
+- Criteria: one accent colour; no animation; no decoration without a function; type that is easy to read; clear space between the four parts.
+- Output: the same one HTML file.
+- Post: The CSS holds one accent colour and no `animation`, `@keyframes` or `transition`.
+- Next: Post is true → S2 in [SKILL](SKILL.md). Anything else → STOP.
 
-- **A pure reducer**: `(state, action) => state`. Good when actions are discrete events and state is a single value.
-- **A state machine**: explicit states and transitions. Good when "which actions are even legal right now" is part of the question.
-- **A small set of pure functions** over a plain data type. Good when there's no implicit current state, just transformations.
-- **A class or module with a clear method surface** when the logic genuinely owns ongoing internal state.
+## Core shapes
 
-Pick whichever shape best fits the question being asked, *not* whichever is easiest to wire to a page. Keep it pure: no DOM, no `document`, no button handlers reaching inside it. The page calls into it; nothing flows the other direction. This is what makes the prototype useful past its own lifetime: once the question's answered, the validated reducer / machine / function set lifts into the real module on its own.
+| Shape | Pick it when |
+|---|---|
+| A pure reducer, `(state, action) => state` | actions are discrete events and the state is one value |
+| A state machine with explicit states and transitions | "which actions are legal now" is part of the Question |
+| A small set of pure functions over a plain data type | there is no current state, only transformations |
+| A class or module with a clear method surface | the logic owns internal state that continues between calls |
 
-### 3. Build the shareable HTML file
+The Shell is throwaway. The Core is not: it is written so that it can be lifted out of the
+file and put into the real code. That is why it stays pure.
 
-One file, plain HTML/CSS/JS: no framework, no bundler, no server, everything inline so it opens by double-click and survives being emailed around. Anyone should be able to run it by opening it.
+## Page layout
 
-Write it for a non-developer. Every label is in **domain language**, not code: buttons and state read like the business, not the reducer. Explain in plain words what's happening.
+| Part | Content |
+|---|---|
+| 1. Title and one-line explanation | What the demo lets the user explore: the Question of L1. |
+| 2. Current State | The full State as a panel of labelled fields, not a raw JSON dump. Render it again after every click. Highlight each field that the last click changed. |
+| 3. Free-play buttons | One button for each action, always available, so the user can press them in any order. Each click dispatches its action and renders the State again. |
+| 4. Guided walkthroughs | One tab for each Scenario. The tab holds a short description in plain language (the situation and what to watch for), then the ordered buttons to press. Each button performs its action and moves to the next step. The start of a Scenario resets the State to a known initial State, so the Scenario runs the same way each time. |
 
-Lay it out with a clean hierarchy, top to bottom:
+Everything is inline, so the file opens by double-click and still works after it is sent by
+email. It has nothing to install, so a non-developer (a designer, a PM, a domain expert) can
+open it. That is why it uses Domain language.
 
-1. **Title and one-line explanation** of what this demo lets you explore (the question from step 1).
-2. **Current state**: the full relevant state, rendered as a readable panel (labelled fields, not a raw JSON dump), re-rendered after every click so the change is visible. Where it helps a non-developer follow, call out what just changed.
-3. **Free-play buttons**: one button per action, always available, so anyone can poke at the model in any order. Each click dispatches its action and re-renders the state.
-4. **Guided walkthroughs**: a set of **scenarios**, one per tab. Each tab holds a short plain-language description of the scenario (the situation it sets up and what to watch for) and underneath it, the ordered **buttons to press** for that scenario. Each step is a real button: clicking it performs that action and moves to the next step. Starting a walkthrough resets to a known initial state so the scenario runs the same way every time.
+The Scenarios are the cases that are hard to reason about on paper.
 
-Choose scenarios that demonstrate the awkward cases, the ones hard to reason about on paper: the happy path, a tricky edge case, an attempt at something that should be illegal.
+## Reply
 
-Keep it beautiful but restrained: clean typography, generous spacing, one accent colour. No animations, no gimmicks: nothing that competes with the state and the buttons.
+Used by S3. The user clicks through the Scenarios and the free-play buttons when they have
+time.
 
-### 4. Hand it over
+- A reply such as "wait, that shouldn't be possible" or "I assumed X would be different"
+  names a fault in the idea, not in the Prototype. Do not correct the Prototype for it. It
+  belongs in the Verdict.
+- A reply that asks for a new action or a new Scenario is a change request.
 
-Send them the file, or open it for them. They'll click through the walkthroughs and free-play whenever they get to it; the interesting moments are when they say "wait, that shouldn't be possible" or "huh, I assumed X would be different"; those are the bugs in the _idea_, which is the whole point. If they want new actions or a new scenario, add them. Prototypes evolve.
+## Fold
 
-### 5. Capture the answer and the prototype
+Used by S5.
 
-Once the prototype has answered its question, capture the answer, then capture the prototype the way the [SKILL](SKILL.md) describes. The logic-specific mapping: the validated reducer / machine / function set lifts into the real module (the decision, absorbed); the HTML shell rides along to the throwaway branch that keeps the prototype as a primary source, and being one self-contained file, it stays trivially re-runnable there.
-
-## Anti-patterns
-
-- **Don't generalise.** No "what if we wanted to support X later."
-- **Don't ship the HTML shell into production.** The page is optimised for being clicked through by hand. The logic module behind it is the bit worth keeping.
+- The decision is the validated Core (the reducer, the machine or the function set). Lift
+  it into the real module.
+- The Shell goes to the `scratch/<slug>` branch with the rest of the file (S4). The file is
+  self-contained, so it still runs there by double-click.
+- You MUST NOT put the Shell into production. It is made for a person who clicks by hand.

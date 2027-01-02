@@ -1,55 +1,97 @@
 # UI Prototype
 
-Generate **several radically different UI variations** on a single route, switchable from a floating bottom bar. The user flips between variants in the browser, picks one (or steals bits from each), then throws the rest away.
+Reached from S1 of [SKILL](SKILL.md) when the Kind is UI. The Prototype is N Variants on
+one route. The user switches between them with a floating bottom bar, picks one or takes
+parts of several, and the rest is thrown away.
 
-If the question is about logic/state rather than what something looks like, this is the wrong branch. Use [LOGIC.md](LOGIC.md).
+The terms with a capital letter are in the Definitions below or in those of
+[SKILL](SKILL.md). The Post lines of S2 there bind each step here. Steps U1 to U5 build the
+Variants and hand back to S2.
 
-## Two sub-shapes: strongly prefer sub-shape A
+## Definitions
+- "N": the number of Variants. The default is 3, the minimum is 2, the maximum is 5.
+- "Host page": an existing page in which the thing you prototype appears, or would appear once it is built.
+- "Sub-shape": A or B, below. U1 picks one.
+- "Sub-shape A": the Variants render on the route of the Host page. Its data fetching, params and auth stay. Only the rendering changes.
+- "Sub-shape B": the Variants render on a new throwaway route, because no Host page exists.
+- "Structurally different": two Variants differ in layout, in information hierarchy and in primary affordance.
+- "Switcher": the floating bar of U5.
 
-A UI prototype is much easier to judge when it's **butting up against the rest of the app**: real header, real sidebar, real data, real density. A throwaway route on its own is a vacuum: every variant looks fine in isolation. Default to sub-shape A whenever there's a plausible existing page to host the variants. Only reach for sub-shape B if the prototype genuinely has no nearby home.
+## Steps
 
-### Sub-shape A: adjustment to an existing page (preferred)
+### U1. Pick the Sub-shape
+- Pre: S1 chose UI.
+- Do:
+  1. List the existing pages of the project's routes.
+  2. If one of them is a Host page, pick Sub-shape A.
+  3. If none is a Host page, check once more: can a listed page embed the thing?
+  4. If one can, pick Sub-shape A with that page as the Host page.
+  5. If none can, pick Sub-shape B and write the reason in one sentence.
+  6. If you picked Sub-shape B, create the throwaway route where the project's routing convention puts a route.
+- Constraints:
+  - You MUST NOT invent a new top-level structure for the route.
+  - The path or file name of a Sub-shape B route MUST contain the word `prototype`.
+- Post: One Sub-shape is picked. Sub-shape A names its Host page. Sub-shape B has its reason.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | The Question is about logic or state, not about what something looks like | L1 in [LOGIC.md](LOGIC.md) |
+  | Post is true | U2 |
+  | Anything else | STOP |
 
-The route already exists. Variants are rendered **on the same route**, gated by a `?variant=` URL search param. The existing data fetching, params, and auth all stay. Only the rendering swaps. This is the default; pick it unless there's a specific reason not to.
+Why Sub-shape A is the default: a Variant is easier to judge beside the rest of the app (the
+real header, sidebar, data and density). On an empty route each Variant looks fine, and the
+design problems that a populated page would show stay hidden. A new section of the
+dashboard, a new card on the settings screen and a new step in an existing flow all have a
+Host page: mount the Variants inside it. An entirely new top-level surface has none.
 
-If the prototype is for something that doesn't yet have a page but *would naturally live inside one* (a new section of the dashboard, a new card on the settings screen, a new step in an existing flow), it's still sub-shape A. Mount the variants inside the host page.
+### U2. State the plan
+- Pre: U1 Post is true.
+- Do:
+  1. Set N to 3.
+  2. If the user asked for a number of Variants, set N to that number.
+  3. If N is above 5, set N to 5.
+  4. If N is below 2, set N to 2.
+  5. Write the plan in one line, in the Prototype's location or in a comment at the top of the file.
+  6. If S1 recorded an assumption, write it beside the plan.
+- Post: The plan line exists. It names N, the route and the `?variant=` param.
+- Next: Post is true → U3. Anything else → STOP.
 
-### Sub-shape B: a new page (last resort)
+A plan line: "Three variants of the settings page, switchable via `?variant=`, on the
+existing `/settings` route."
 
-Only use this when the thing being prototyped genuinely has no existing page to live inside (e.g. an entirely new top-level surface, or a flow that can't be embedded anywhere sensible).
+### U3. Draft the Variants
+- Pre: U2 Post is true, or S3 sent you here with a change request.
+- Do:
+  1. Draft each Variant that does not exist yet, up to N, as one exported component with a clear name (`VariantA`).
+  2. If S3 sent you here, apply the requested change to the Variants.
+  3. Compare each pair of Variants.
+  4. If a pair is not Structurally different, draft one of the two again without the layout of the other.
+  5. After each new draft of sub-step 4, do sub-step 3 again.
+- Constraints:
+  - Each Variant MUST serve the purpose of the page and use only the data the page has.
+  - Each Variant MUST use the component library and styling system of the project (examples: TailwindCSS, shadcn, MUI, plain CSS).
+  - Variants MUST NOT differ only in colour or copy.
+  - Variants MAY share a small component such as `<Header>`. They MUST NOT share a `<Layout>`: each Variant is free to discard the layout.
+  - A Variant MUST NOT call a real mutation. If a Variant has to mutate, point it at a stub.
+  - You MUST NOT do sub-step 4 more than 3 times.
+- Post: N Variants exist, and each pair is Structurally different.
+- Next: Post is true → U4. Anything else → STOP.
 
-Create a **throwaway route** following whatever routing convention the project already uses. Don't invent a new top-level structure. Name it so it's obviously a prototype (e.g. include the word `prototype` in the path or filename). Same `?variant=` pattern.
+### U4. Wire the Variants
+- Pre: U3 Post is true.
+- Do:
+  1. Read the `variant` search param on the route, with the first Variant as the default.
+  2. Render the Variant that the param names.
+  3. Render the Switcher after the Variant.
+  4. If the Sub-shape is A, keep all existing data fetching above the code of sub-steps 1 to 3.
+  5. If the Sub-shape is B, mount the same code on the throwaway route of U1.
+- Post: The code of the route renders one Variant for each `?variant=` key, and the first Variant for no key.
+- Next: Post is true → U5. Anything else → STOP.
 
-Before committing to sub-shape B, sanity-check: is there really no existing page this could be embedded in? An empty route hides design problems that a populated one would expose.
-
-## Process
-
-### 1. State the question and pick N
-
-Default to **3 variants**. More than 5 stops being radically different and starts being noise, so cap there.
-
-Write down the plan in one line, in the prototype's location or a top-of-file comment:
-
-> "Three variants of the settings page, switchable via `?variant=`, on the existing `/settings` route."
-
-This works whether the user is here to push back or not.
-
-### 2. Generate radically different variants
-
-Draft each variant. Hold each one to:
-
-- The page's purpose and the data it has access to.
-- The project's component library / styling system (TailwindCSS, shadcn, MUI, plain CSS, whatever).
-- A clear exported component name, e.g. `VariantA`, `VariantB`, `VariantC`.
-
-Variants must be **structurally different**: different layout, different information hierarchy, different primary affordance, not just different colours. Three slightly-tweaked card grids isn't a UI prototype, it's wallpaper. If two drafts come out too similar, redo one with explicit "do not use a card grid" guidance.
-
-### 3. Wire them together
-
-Create a single switcher component on the route:
+Pseudo-code. Adapt it to the project's framework:
 
 ```tsx
-// pseudo-code, adapt to the project's framework
 const variant = searchParams.get('variant') ?? 'A';
 return (
   <>
@@ -61,41 +103,64 @@ return (
 );
 ```
 
-For sub-shape A (existing page): keep all the existing data fetching above the switcher; only the rendered subtree changes per variant.
+Where the project's routing convention allows it, a Sub-shape B route is `/prototype/<name>`.
 
-For sub-shape B (new page): the throwaway route under `/prototype/<name>` mounts the same switcher.
+### U5. Build the Switcher
+- Pre: U4 Post is true.
+- Do:
+  1. Write the Switcher as one shared component, in the place where the project keeps shared UI.
+  2. Give it the three parts and the four behaviours of "Switcher".
+- Constraints: The file name of the Switcher MUST contain the word `prototype`.
+- Post: Each arrow and each arrow key changes the `?variant=` param in the URL. A reload keeps the Variant. A production build hides the Switcher.
+- Next: Post is true → S2 in [SKILL](SKILL.md). Anything else → STOP.
 
-### 4. Build the floating switcher
+## Switcher
 
-A small fixed-position bar at the bottom-centre of the screen with three pieces:
+A small bar in a fixed position at the bottom centre of the screen. Both Sub-shapes use the
+same component.
 
-- **Left arrow**: cycles to the previous variant (wraps around).
-- **Variant label**: shows the current variant key and, if the variant exports a name, that name too. e.g. `B (Sidebar layout)`.
-- **Right arrow**: cycles forward (wraps around).
+| Part | Function |
+|---|---|
+| Left arrow | Goes to the previous Variant, and wraps around. |
+| Variant label | Shows the key of the current Variant. If the Variant exports a name, the label shows that name too: `B (Sidebar layout)`. |
+| Right arrow | Goes to the next Variant, and wraps around. |
 
 Behaviour:
 
-- Clicking an arrow updates the URL search param (use the framework's router, e.g. `router.replace` on Next, `navigate` on React Router, etc) so the variant is shareable and reload-stable.
-- Keyboard: `←` and `→` arrow keys also cycle. Don't intercept arrow keys when an `<input>`, `<textarea>`, or `[contenteditable]` is focused.
-- Visually distinct from the page (e.g. high-contrast pill, subtle shadow) so it's obviously not part of the design being evaluated.
-- Hidden in production builds: gate on `process.env.NODE_ENV !== 'production'` or an equivalent check, so a stray prototype merge can't ship the bar to users.
+- A click on an arrow updates the URL search param through the router of the framework
+  (`router.replace` on Next, `navigate` on React Router). This makes the Variant shareable,
+  and a reload keeps it.
+- The `←` and `→` keys also go to the previous and next Variant. The Switcher MUST NOT take
+  an arrow key while an `<input>`, a `<textarea>` or a `[contenteditable]` has the focus.
+- The Switcher looks different from the page (example: a high-contrast pill with a subtle
+  shadow), so the user can see that it is not part of the design.
+- The Switcher is hidden in production builds: gate it on
+  `process.env.NODE_ENV !== 'production'` or the equivalent check of the project. A
+  Prototype that is merged by accident then cannot show the bar to users.
 
-Put the switcher in a single shared component so both sub-shapes can reuse it. Locate it wherever shared UI lives in the project.
+## Reply
 
-### 5. Hand it over
+Used by S3. The user switches between the Variants when they have time.
 
-Surface the URL (and the `?variant=` keys). The user will flip through whenever they get to it. The interesting feedback is usually **"I want the header from B with the sidebar from C"**, which is the actual design they want.
+- A reply that picks one Variant is a Verdict.
+- A reply that takes parts of several Variants ("I want the header from B with the sidebar
+  from C") is also a Verdict. It names the design the user wants.
+- A reply that asks for a changed or a new Variant is a change request. N stays at 5 or
+  below.
 
-### 6. Capture the answer and clean up
+The Answer of S4 names the Variant that won and why.
 
-Once a variant has won, capture the answer (which variant and why), then capture the prototype the way the [SKILL](SKILL.md) describes. Fold the winner into the real code and move the rest onto the throwaway branch, not into main:
+## Fold
 
-- **Sub-shape A**: fold the winner into the existing page; drop the losing variants and the switcher from main.
-- **Sub-shape B**: promote the winning variant to a real route; drop the throwaway route and the switcher from main.
+Used by S5. The winner is the design that the Verdict names.
 
-## Anti-patterns
+| Sub-shape | Fold | Remove from the feature branch |
+|---|---|---|
+| A | Write the winner into the Host page. | The Variants that lost, and the Switcher. |
+| B | Promote the winner to a real route. | The throwaway route, and the Switcher. |
 
-- **Variants that differ only in colour or copy.** That's a tweak, not a prototype. Real variants disagree about structure.
-- **Sharing too much code between variants.** A shared `<Header>` is fine; a shared `<Layout>` defeats the point. Each variant should be free to throw out the layout.
-- **Wiring variants to real mutations.** Read-only prototypes are fine. If a variant needs to mutate, point it at a stub: the question is "what should this look like", not "does the backend work".
-- **Promoting the prototype directly to production.** Rewrite it properly when you fold it in.
+- You MUST NOT promote the Prototype code directly to production. Write the winner again as
+  production code when you fold it: the rules of the project apply to it, and the "No
+  polish" line of S2 does not.
+- The Variants that lost and the Switcher stay on the `scratch/<slug>` branch (S4), not on
+  main.
