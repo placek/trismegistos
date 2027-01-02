@@ -9,78 +9,106 @@ metadata:
 
 # Intake
 
-Material in, candidate items out. A recording of a meeting, a conversation pasted into the
-chat, a document, a mail thread he points at — all the same job: find what **he** now has to
-do, and put it where he will see it.
+MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
 
-The gate is his review in the app, not a confirmation: items land in the **`Skrzynka`** group
-of the backlog unconfirmed, because an hour of transcript cannot be read back line by line.
-The inbox is visibly separate and a wrong item costs one gesture to delete.
+## Parameters
+- `material` (required): what Paweł gave you. One Record, text he pasted or dictated in the chat, or one mail thread he names.
 
-The journal's model is `diurnus`'s; what may leave the corpus is `private-data`'s. Load
-them; this skill is only the procedure between them.
+## Definitions
+- "Material": the content `material` names.
+- "Record": one corpus record (a recording, a conversation or a document), named by its identifier (`20261218-1001`).
+- "Candidate": one thing the Material says **he** now owes, written as one item in the shape `diurnus` gives.
+- "Left out": what somebody else promised, what was decided but needs nobody, what was only discussed.
+- "Said date": a date, weekday, deadline or repetition that the Material states in words (`diurnus`). „Pilne" is not one.
+- "Reference date": the Record's `started`. For mail: the date of the message. For text in the chat: the day he gave it.
+- "Source line": `src: corpus:<id>` with the Record's identifier. Material with no Record has none.
+- "Overflow": more than 24 Candidates from one Material.
 
-## 1. Read the whole record
+## Steps
 
-`corpus_search` finds it; `corpus_show` returns it **in parts**: the answer carries `part`
-and `parts`, and the step is done when you have read the last one.
+### S1. Read the whole Material
+- Pre: His request names `material`.
+- Do:
+  1. Load `diurnus`.
+  2. Load `private-data`.
+  3. If the Material is text in the chat, read it there without a tool call.
+  4. If the Material is a mail thread, read it with `mail_show`.
+  5. If the Material is a Record and he gave no identifier, find it with `corpus_search`.
+  6. If the Material is a Record, read part 1 with `corpus_show`.
+  7. Read each next part with `corpus_show`, until `part` equals `parts`.
+- Constraints:
+  - You MUST NOT read mail he did not name. `intake` has no tag, no sweep and no scheduled pass over the mailbox.
+  - You MUST NOT call `corpus_show` more than `parts` times.
+  - In every step, you MUST NOT send Material, a Candidate or an identifier to `heavy` or `claudius`.
+- Post: You read all of one Material. For a Record, the last answer has `part` equal to `parts`.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | Post is true | S2 |
+  | `corpus_search` gave no Record, or several that fit his request | STOP |
+  | Anything else | STOP |
 
-Pasted or dictated material needs no corpus call: it is already in front of you.
+### S2. Pull the Candidates
+- Pre: S1 Post is true.
+- Do:
+  1. List each thing the Material says he now owes as one Candidate.
+  2. Note each decision that needs nobody, for the report.
+  3. If the words do not say who owes a thing, write the Candidate so that he can settle it.
+     Example: „Ustalić, kto robi przegląd NIU — padło na spotkaniu, nie wiadomo czyje".
+- Constraints: You MUST NOT name an owner the Material does not name. A transcript has no speaker labels (`private-data`).
+- Post: Each Candidate is his to do, or states that its owner is open. No Candidate is a thing Left out.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | 1 to 24 Candidates | S3 |
+  | No Candidate | DONE |
+  | Overflow | STOP |
+  | Anything else | STOP |
 
-## 2. Pull only what is his to do
+### S3. Date each Candidate
+- Pre: S2 sent you here.
+- Do:
+  1. If the Material states a Said date for a Candidate, resolve it against the Reference date.
+  2. If a Record's line stamps (`[10:14:52]`) pass midnight, add one day to the Reference date for later lines.
+  3. Put each resolved date in the Candidate's `due`.
+  4. Put each resolved repetition in the Candidate's `repeat` (`diurnus`).
+  5. Note each Candidate with no Said date, for the report.
+- Constraints:
+  - You MUST NOT resolve a Record's Said date against today: a Tuesday Record read on Friday speaks of a different Thursday.
+  - You MUST NOT write a date nobody said.
+  - You MUST NOT propose a date: `schedule` does, after his yes.
+- Post: Each `due` and `repeat` comes from a Said date. Every other Candidate has neither.
+- Next: Post is true → S4. Anything else → STOP.
 
-Not items: what somebody else promised, what was decided but needs nobody, what was merely
-discussed. Take what **he** now owes.
+### S4. Write the Candidates
+- Pre: S3 Post is true.
+- Do:
+  1. Split the Candidates into batches of at most 12.
+  2. Give each Candidate its Source line as its only `desc` line.
+  3. If the Material names a Candidate's category by slug or display name (`kpitech`, `zakupy`), set that Candidate's `category`.
+  4. Call `diurnus_note` once for each batch:
+     ```
+     diurnus_note(items=[
+       {"text": "Oddzwonić do przychodni w sprawie skierowania", "due": "2027-01-05",
+        "desc": ["src: corpus:20261218-1001"]},
+       {"text": "Ustalić, kto robi przegląd NIU", "desc": ["src: corpus:20261218-1001"]},
+     ], category="skrzynka")
+     ```
+  5. Read the answer of each call before the next call.
+- Constraints:
+  - You MUST NOT ask him to confirm the Candidates. They go to the **`Skrzynka`** group unconfirmed: his review in the app is the gate (`diurnus`).
+  - You MUST NOT put a quote, a fragment of the transcript or a third party's wording in a Candidate (`private-data`).
+  - You MUST NOT call `diurnus_note` more times than there are batches.
+- Post: The answer of each call lists its Candidates under `written`.
+- Next: Post is true → DONE. Anything else → STOP.
 
-**Whisper hears words, not speakers**: "zrobię to do piątku" does not say who said it. When
-the words do not settle it, write the item so he can: „Ustalić, kto robi przegląd NIU — padło na spotkaniu, nie
-wiadomo czyje". An invented owner is worse than an open question.
+## STOP
+1. Report the step ID, the last tool call and its answer.
+2. If the result was Overflow, report the number of Candidates and write none of them.
+3. Do not try another approach.
+4. Wait for him. If he then names the Candidates to write, continue at S3 with those.
 
-## 3. A date only when it was said
-
-„W czwartek", „do piątego", „co miesiąc" are dates and belong in the item. **They resolve
-against the recording, not against today** — the record's header carries `started`, and a
-Tuesday meeting processed on Friday speaks of a different Thursday. The stamp on the line
-(`[10:14:52]`) narrows it further when a conversation spans days.
-
-Nothing said about a date means no date; „pilne" is not a deadline. `schedule` proposes
-dates, after his yes.
-
-## 4. Compose
-
-One `diurnus_note` call carries the batch:
-
-```
-diurnus_note(items=[
-  {"text": "Oddzwonić do przychodni w sprawie skierowania",
-   "due": "2027-01-05",
-   "desc": ["src: corpus:20261218-1001"]},
-  {"text": "Ustalić, kto robi przegląd NIU",
-   "desc": ["src: corpus:20261218-1001"]},
-], category="skrzynka")
-```
-
-- **Every item carries `src: corpus:<id>`** as its description line. That identifier is the
-  whole provenance, and it is all that travels: no quote, no fragment of the transcript, no
-  third party's wording.
-- **`category="skrzynka"`** puts the batch in the inbox. An item whose category the material
-  genuinely named (`kpitech`, `zakupy`) carries its own instead — the inbox is for what you
-  are unsure of, not a holding pen for everything.
-
-## 5. Twelve per call, and say what you left
-
-At most 12 items per call; a longer list is several calls. A record that yields far more is
-usually one you summarised instead of read: say so, give the count, and let him decide.
-
-## 6. Report
-
-What was written (the tool's own answer, per `verify`), and what you deliberately left out:
-the decisions that needed nobody, the items you could not attribute, the dates nobody set.
-That list is how he finds out the transcript held more than the inbox shows.
-
-## What this does not do
-
-Mail is not scanned. `intake` opens a thread when he points at one, with `mail_show`, and
-there is no tag, no sweep and no scheduled pass over the mailbox.
-
-Nothing here reaches `heavy` or `claudius`, not even an identifier.
+## DONE
+Report, from the tool's own answers (`verify`):
+- what each `diurnus_note` answer says was written, committed and pushed, or that nothing was written;
+- what the items do not show: the decisions that needed nobody, the Candidates with an open owner, the Candidates with no Said date.
