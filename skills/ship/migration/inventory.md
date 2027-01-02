@@ -239,3 +239,13 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M38 | I140 | no "otherwise": the user picks none of the three | What then? | (a) STOP: no merge, no push; (b) take choice 3 | (a) |
 | M39 | I146 | order: `finish` is ticked after the merge, so the tick is not in a commit | When is `finish` ticked? | (a) as written, after the choice is carried out; (b) before, in a commit | (a) |
 | M40 | I30, I35, I101 | R4: "stage 3", "step 8", "step 5", "step 2", "step 4" name steps by number | How are steps named? | (a) step IDs (G, R) and Stage names; (b) keep the numbers | (a): "the verify stage", which four other skills cite, keeps its name |
+
+## Compact pass
+
+- Defaults: the limits of 3 corrections in G11 and R7 are now the loop default of `method`.
+- `SKILL.md`: "Slug" → parameter `feature`, S1.3; "Stage" → the table, now without its skills column; "Tick" → "Ship log". S2 constraints follow its Next line; `branching` for each commit → S2.1.
+- `GATES.md`: "Size" → the table under G1; "No seam" → G9.4; "Outside-in TDD" → the opening of G9. Ticking vision and plan (I57, I65) → G8.2, in the template.
+- `THE-RUN.md`: "Plan defect" → the rules after R1; "Detail" → Hardening; "Blocking finding" → R9.2; "Pass" → R9 Next; "Document" → R11.1.
+- Limits that are not 3 stay written: 5 corrections at a Gate, 20 cycles in R4, one R1 per ticket (now R5 Next), 5 passes in R9.
+- G12 Post and R12 Post now hold the tick and the commit, so that a missing one is STOP and not the next step.
+- R9 Next names STOP after 5 passes, because a true Post would otherwise reach R10.
