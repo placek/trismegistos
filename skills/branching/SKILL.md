@@ -18,7 +18,8 @@ commit.
 1. Find the base branch: `main` or `master` (some repos name their trunk
    differently — the one `git remote show origin` reports as the push target).
 2. **On the base branch:** cut the feature branch from it —
-   `git checkout -b feature/<slug>`. The base is never edited directly.
+   `git checkout -b feature/<slug>` (or the branch name the environment dictates).
+   The base is never edited directly.
 3. **On a different branch with unmerged work:** stop and ask the user whether
    that branch is to be merged into the base first. Do not stack a new branch
    on top of unmerged work without that decision; it bakes the lower branch's
@@ -29,37 +30,29 @@ commit.
 
 - **Commit early and often, one success step at a time.** A commit closes a step that
   worked: the tests went green, a step of the task is done, a component or method runs.
-  The moment such a step is real, commit it; do not carry it into the next one. A
-  tree of many finished steps and no commits is lost work and an unreviewable diff.
-  Never commit a step that is still red, and never wait for "all done" to commit.
-- One logical change per commit, in dependency order: each commit leaves the
-  tree in a state that makes sense on its own (tests pass where they exist, no
-  half-applied renames).
-- Imperative subject (`Add the invoice endpoint`, not `Added` / `adding`),
-  body explains **why** the change exists, not what the diff shows. The
-  subject carries no type prefix; `docs:` is the one exception (below).
+  The moment such a step is real, commit it; do not carry it into the next one. Never
+  commit a step that is still red, and never wait for "all done" to commit. Work that
+  already piled up uncommitted is split afterwards into its logical steps, in order,
+  with `git add -p`.
+- **One logical change per commit**, in dependency order, each leaving the tree in a
+  state that makes sense alone (tests pass where they exist, no half-applied renames).
+  A commit is a unit a reviewer can accept or reject alone; two changes that cannot
+  be rejected independently are one commit.
+- Imperative subject (`Add the invoice endpoint`, not `Added`), no type prefix
+  (`docs:` below is the one exception); the body explains **why**, not what the diff shows.
 - Stage by name: `git add <paths>` or `git add -p`. A checkout carries other
   people's uncommitted and untracked work, and `git add -A` or `git add .`
   would sweep it into the commit.
-- Write any message that is multi-line or carries a quote character to a file and
+- Write a message that is multi-line or carries a quote character to a file and
   `git commit -F <file>`, deleting the file after. Quoted inline, a non-ASCII opener
   (`„`) paired with an ASCII closer ends the shell string early and the next bare `(`
   breaks the command.
-- If work happened without commits, make the atomic commits afterwards:
-  split what is in the tree into its logical changes in order, committing each
-  with `git add -p` where one hunk does not belong to the next commit.
-- A commit is a unit a reviewer can accept or reject alone. If two changes
-  cannot be rejected independently, they are one commit.
-- **Docs are their own commits**, subject `docs: <what changed>` with a body
-  that says why, touching docs paths only, placed after the code commit they
-  describe on the same branch (what to write is the `docs` skill's business).
-- **A commit-only request commits only.** When the user asks to commit named
-  changes ("just commit X, lowest effort"), stage and commit exactly those files
-  as-is: no check-suite runs, no extra edits to satisfy a check. A known failing
-  check is reported in one line in the summary, not fixed unasked.
-- Commit as part of the work on the feature branch. Push when the user or the
-  task asks for it. Amending or rewriting commits is for unpublished commits
-  only; published history stays as it is.
+- **Docs are their own commits**, subject `docs: <what changed>`, touching docs paths
+  only, after the code commit they describe (what to write is the `docs` skill's).
+- **A commit-only request commits only:** stage exactly the named files as-is, run no
+  check suite, make no extra edits. A known failing check is reported in one line.
+- Push when the user or the task asks for it. Amending or rewriting is for
+  unpublished commits only.
 
 ## 3. Merging: always a merge commit, with a summary
 
@@ -73,40 +66,31 @@ commit.
 
   <what changed, the verification and its result, what is left>"
   ```
-- **If the merge would be a fast-forward** (the base has not moved since the
-  branch cut), add an empty summary commit to the feature branch first —
-  `git commit --allow-empty -m "<the same summary>"` — then merge with
-  `--no-ff`. The summary then exists as a real commit on the branch, and the
-  merge commit records it.
+- `--no-ff` makes the merge commit even when a fast-forward was possible, so the
+  summary always has a commit to live in; no extra empty commit is needed.
+- **Through a pull request,** GitHub makes the merge commit: the summary goes in the
+  PR description instead of `-m`, and the merge is a merge commit, not squash or rebase.
 - Before merging and again on the merged result, run the `verify` gate; delete
   the branch only after the merged result passes.
 - **The base moves forward by merge, never by rebase.** A merge that needs the
   feature rebased first is rebased on the feature branch; a base diverged from its
   remote takes the remote ref as a merge into itself.
-- **Conflict in a tracked binary:** it is not mergeable by hand. If the local
-  side's change came from a re-runnable import or build script, take the
-  other side (`git checkout --theirs <file>`), re-run the script, and verify
-  the result against the numbers recorded when the script first ran. A binary
-  whose local change cannot be regenerated has no automatic resolution: ask
-  the user which side wins.
-- **Auto-merged files are not conflict-free:** for each file that merged
-  cleanly, spot-check that the local edits survived — grep the merged file
-  for a string only the local side wrote.
+- Conflicts that need hand-resolving (a tracked binary, or a clean auto-merge that
+  may have dropped local edits): [`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md).
 
 ## 4. Scratch branches
 
 Throwaway work (a prototype, a research capture, an experiment) lives on
-`scratch/<slug>`, cut from the base like any feature branch. This is the branch rule only;
-where a throwaway *file* lives is the `scratch` skill's. A scratch branch
-is never merged: it is deleted when the work is done, or kept as a primary
-source and named in the ticket or doc that cites it. The stop-and-ask check in
-section 1 applies to feature branches only; whatever the scratch work proved is
-carried onto a normal feature branch by new commits.
+`scratch/<slug>`, cut from the base. It is never merged: deleted when done, or kept
+as a primary source and named in the ticket or doc that cites it. The section 1
+stop-and-ask check applies to feature branches only. Where a throwaway *file*
+lives is the `scratch` skill's; what the work proved is carried onto a feature
+branch by new commits.
 
 ## 5. Multi-branch merge plans
 
 Merging several branches in an order, or scripting merges, follows
-[`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md): previewing conflicts, dry-running
+[`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md) too: previewing conflicts, dry-running
 against a throwaway clone, and which refs a script merges.
 
 ## 6. Session tags: where this session left off
