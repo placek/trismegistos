@@ -31,10 +31,10 @@ Injection, Secrets, Trust boundaries, Dependencies.
 - Post: each sink has a Finding, a Suspicion, or the reason it is safe.
 
 ### S3. Scan for secrets
-1. Run `gitleaks git --log-opts="<fixed_point>..HEAD" --no-banner`.
-2. Run `git rev-list --count <fixed_point>..HEAD`.
+1. Run `gitleaks git --log-opts="--no-merges <fixed_point>..HEAD" --no-banner -v --redact`.
+2. Run `git rev-list --count --no-merges <fixed_point>..HEAD`.
 3. If the gitleaks commit count is missing, 0 or not equal to that count, record `scan: not run` with the cause.
-4. If the counts are equal, record each leak as a Finding.
+4. Record each leak as a Finding, whatever the counts.
 - **Read the commit count, not the verdict.** Gitleaks prints `no leaks found` and exits 0 after
   scanning nothing (a wrong range, or a repo git refuses to open: `safe.directory`).
 - Post: two equal counts are recorded, or `scan: not run` with a cause.

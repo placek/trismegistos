@@ -114,3 +114,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Deleted terms: "Material", "Record" (now the parameter `material`), "Left out" (S2.2), "Reference date" (S3.1), "Source line" (S4.2), "Overflow" (written out as "more than 24 candidates" in S2 Next and STOP).
 - M3, one `corpus_show` call for each part: S1.5 ("once"). M15, one `diurnus_note` call for each batch: S4.4.
 - M16, no second call after a refusal: written in S4, because the default would allow 3 repeats.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- dictation has the read-back gate of `journal`
+- an uncommitted write counted as a success
+- the end of a long mail is cut off without a word
+- open: a category the material names overrides `skrzynka`, so the item skips the inbox. The original says so on purpose; the other texts say that the inbox is the gate

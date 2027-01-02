@@ -138,3 +138,13 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Deleted terms, written out where used: "Technique", "Step check" (S6.4), "Red" and "Green" (exit codes), "Covered" (S1 Next), "Rank" (S4.2), "Red line" (S5.3), "Base" (S3.3).
 - The 3 undos for one planned Operation stay written in S6 Next, because S6 itself repeats once for each Operation.
 - Sub-step numbers above are those of the long version.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- `git checkout -- .` keeps staged edits: `git restore --source=HEAD --staged --worktree :/`
+- no tests at all ended in STOP before S2
+- STOP did not report the stash
+- the Gate did not run again after the stash
+- a plain "clean this up" could end in STOP

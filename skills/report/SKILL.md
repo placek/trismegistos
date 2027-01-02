@@ -35,7 +35,7 @@ Numbered steps; `method` holds the defaults.
 - Order: headline, so-what, body, risks and the ask, detail. Without a `**Headline:**` line, both open the first paragraph.
 - Outcomes, not activities: "Customers can now pay by invoice", not "implemented the invoice module". Activities are evidence, one line at most.
 - Use the project's own words: if `CONTEXT.md` exists, its terms; if not, the user's. Explain an acronym, or a term with no plain word, once in parentheses.
-- State what is done, partly done and not started. A failure or slip comes before the first finished outcome.
+- State what is done, partly done and not started. A failure or slip goes into the headline or the so-what, before the first finished outcome.
 - One ask at most: what exactly, by when, with your recommendation. Without one: "No action needed".
 - No hedge ("should", "probably") on an outcome a command run in this session showed to work. Call any other untested.
 - In a progress report, "At risk" again for the same risk, with nothing changed since the last one, is "Off track".

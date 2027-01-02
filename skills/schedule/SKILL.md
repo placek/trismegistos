@@ -11,7 +11,7 @@ metadata:
 
 Numbered steps; `method` holds the defaults.
 
-- `days` (default 7, from 1 to 60): how many days ahead to plan.
+- `days` (default 7, from 1 to 59): how many days ahead to plan.
 - "Window": the days from tomorrow to `days` days ahead. Today is never in it.
 - "Inbox item": an unreviewed candidate (`intake`) in the `Skrzynka` group. Find it by group, not by tag: the app strips the tag.
 - "Undated item": a backlog task, not a note, with no `due`, that is not an inbox item.
@@ -24,7 +24,7 @@ Numbered steps; `method` holds the defaults.
 - Pre: Paweł asked for this pass.
 1. Load `diurnus`.
 2. Call `diurnus_backlog(limit=50)`. Record the number of items returned, and `count`, the real total.
-3. Call `calendar_agenda(days=<days>)`.
+3. Call `calendar_agenda(days=<days + 1>)`: its answer ends at the midnight that starts the last day.
 4. Call `diurnus_today()`.
 - In every step, MUST NOT send backlog or calendar content to `heavy` or `claudius` (`private-data`).
 - Post: each of the three calls returned its data.
@@ -59,15 +59,15 @@ Numbered steps; `method` holds the defaults.
 ### S5. Write the accepted days
 1. Call `diurnus_backlog(limit=50)` again: an identifier can move (`diurnus`).
 2. For each accepted day, call `diurnus_edit` once with the item's `id`, `expect` and `due`.
-3. If the tool refuses a call, record the refusal and do not repeat the call.
 - MUST NOT create an item (`journal`'s job or Paweł's) or write into a day file.
-- Post: the tool refused no call.
+- MUST NOT repeat a refused call, or make another call after it.
+- Post: each answer has `committed: true`.
 - Next: Post is true, and the Accepted list holds a Restructure → S6 in [`RESTRUCTURE.md`](RESTRUCTURE.md).
 
 ## STOP
-Report each day already written.
+Report each day and each part of a Restructure already written, and the refusal or the answer without `committed: true`.
 
 ## DONE
 Report each day written and each Restructure carried out, as the tool's answers state them, and each item with no free day.
-- From S2: say that no undated item exists, with the numbers that S4 says.
+- From S2: say that no undated item is among those you read, with the numbers that S4 says.
 - From S4: say that the session cannot change an item, and hand the Accepted list back, so that he sets the days in the app.

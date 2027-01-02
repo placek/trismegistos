@@ -14,7 +14,7 @@ Acceptance tests are soft on detail and hard on outcome, from the acceptance Gat
 
 ### R1. Take the next ticket
 1. Load `implement` (`skill_view`). It keeps each `Status:` line current.
-2. Take the lowest-numbered ticket on the frontier (`issues`).
+2. Take the ticket a stopped run left `in-progress`. Without one, take the lowest-numbered on the frontier (`issues`).
 3. Run its Acceptance tests.
 - Post: one ticket is taken, or every ticket is `done`.
 - Next: every ticket is `done` → R6.
@@ -52,7 +52,7 @@ From R1 to R6:
 - Post: the ticket's Acceptance tests are green.
 
 ### R5. Close the ticket
-1. Mark each acceptance criterion `[x]` in the ticket file.
+1. Mark each acceptance criterion that a run in this session proves `[x]` in the ticket file. R8 settles the others.
 2. Set its `Status:` line to `done`, never while one of its Acceptance tests is red.
 - Post: `grep -c '^Status: done' <ticket file>` prints 1.
 - Next: R1, at most once per ticket.
@@ -70,7 +70,7 @@ From R1 to R6:
 ### R8. Walk the criteria
 1. Demonstrate each acceptance criterion and user story of the spec against the running code, one by one.
 2. Mark each one you demonstrated `[x]` in its ticket file.
-3. One you cannot demonstrate is not met: record it as a Spec finding for R9.
+3. One you cannot demonstrate is not met: set its box to `[ ]`, and record it as a Spec finding for R9.
 - Post: each criterion is marked or recorded.
 
 ### R9. Audit the branch and fix the findings
@@ -124,9 +124,9 @@ Shipped <feature> on feature/<slug>: N commits, all checks green, report at docs
 - Post: the Check exits 0 in this session, and the user chose 1, 2 or 3.
 
 ### R14. Carry out the choice
-1. For 1, merge as `branching` says: `--no-ff`, with a summary message.
-2. Run the Check on the merged result. Delete the branch only if it exits 0.
-3. For 2, push, open a pull request by the repository's conventions, and report its URL.
-4. For 3, leave the branch as it is.
-5. Tick finish.
+1. Tick finish and commit it, so that the merge or push carries it. If the choice then fails, untick it, commit, and STOP.
+2. For 1, merge as `branching` says: `--no-ff`, with a summary message.
+3. Run the Check on the merged result. Delete the branch only if it exits 0.
+4. For 2, push, open a pull request by the repository's conventions, and report its URL.
+5. For 3, leave the branch as it is.
 - Post: the choice is carried out, the Check exits 0 on a merged result, and the Ship log has `[x] finish`.

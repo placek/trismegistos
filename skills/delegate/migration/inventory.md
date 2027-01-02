@@ -218,3 +218,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - `HANDOFF.md`: Refusal and Workdir roots are written out in H1; the H3 steps, targets and meanings are one table.
 - `FACTS.md`: Definitions is now The receivers; the note on the 3-card limit is only in S5.
 - The STOP section is carried by the default. The limits of 24 calls and 3 cards stay written.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a card for work that is already on a feature branch names that branch (`branching` 1.4)
+- a design, review or scan card has no acceptance command
+- the stash left untracked files and took in other edits
+- `locked_out` sent the same case to two places

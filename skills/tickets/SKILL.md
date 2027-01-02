@@ -12,7 +12,7 @@ metadata:
 Numbered steps; `method` holds the defaults.
 
 - `reference` (optional): path of a file that describes the work, e.g. `docs/issues/<feature-slug>/spec.md`.
-- `feature-slug` (default: the folder of `reference`; without one, a kebab-case name of the feature): tickets live in `docs/issues/<feature-slug>/`, next to `spec.md` when there is one.
+- `feature-slug` (default: `<feature>` of a `reference` that is `docs/issues/<feature>/spec.md`; otherwise a kebab-case name of the feature): tickets live in `docs/issues/<feature-slug>/`, next to `spec.md` when there is one.
 - `status` (default `ready-for-agent`): set another `Status:` value only when the user names one.
 - "Slice": a tracer-bullet ticket. It cuts a narrow, complete, vertical path through each layer its behaviour touches (schema, API, UI, tests). One layer alone is not a Slice.
 - "Blocker": a ticket that must be `Status: done` before another can start. A ticket with no Blocker can start at once.

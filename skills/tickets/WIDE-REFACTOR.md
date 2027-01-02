@@ -17,4 +17,4 @@ Keep the sequence, and change two things:
 
 1. The Migrate tickets share one integration branch.
 2. Every Migrate ticket is a Blocker of one final integrate-and-verify ticket. Green is
-   promised only at that ticket.
+   promised only at that ticket, so it is also a Blocker of the Contract.

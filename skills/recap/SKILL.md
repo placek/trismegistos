@@ -68,7 +68,7 @@ Numbered steps; `method` holds the defaults.
 ### S5. Check the message
 1. The first sentence is a completion claim: if it says "done" or "works" without evidence (`verify`), write the state you have evidence for.
 2. Confirm that it says what the message is about and whether that is done.
-3. Confirm that Before names the cause, or for a wish the expectation.
+3. Confirm that Before names the cause or says that it is not known yet, or for a wish the expectation.
 4. Confirm that every fact passed the Test.
 5. Confirm that the message holds no Code name.
 6. If a confirmation fails, correct the message and repeat 1 to 5.
@@ -76,10 +76,12 @@ Numbered steps; `method` holds the defaults.
 
 ### S6. Hand the message over
 1. Put the message in your answer, ready to copy into a mail or a chat.
-2. If `save_path` is set, save the message to it.
-3. If the author asked for a file and named no path, ask for the path.
+2. If the author asked for a file and named no path, ask for the path.
+3. If `save_path` exists already, ask for a yes to replace it, or for another path.
+4. If `save_path` is set, save the message to it.
 - MUST NOT save to a file the author did not ask for.
 - Post: the answer holds the message, and `test -f` finds `save_path` if it is set.
+- Next: `save_path` existed and the author gave neither → STOP, file unchanged.
 
 ## STOP
 Report what is missing, or which confirmation failed.

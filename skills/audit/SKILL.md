@@ -13,8 +13,9 @@ Numbered steps; `method` holds the defaults.
 
 - `fixed_point` (required): a SHA, branch, tag or relative ref such as `HEAD~5`.
 - `spec_path` (default: found in S2): the issue or spec that the Diff must implement.
-- "Diff": the output of `git diff <fixed_point>...HEAD` (three-dot: against the merge-base).
-- "Commit list": the output of `git log <fixed_point>..HEAD --oneline`.
+- "Head": the SHA of the commit under review. Default: `HEAD`.
+- "Diff": the output of `git diff <fixed_point>...<Head>` (three-dot: against the merge-base).
+- "Commit list": the output of `git log <fixed_point>..<Head> --oneline`.
 - "Pass": the review of one axis (Standards, Spec or Security) from its own prompt. It runs in
   this context, or as a card through `delegate` if the tool result that holds the Diff is cut
   short. It MUST NOT read the report of another Pass.
@@ -22,11 +23,12 @@ Numbered steps; `method` holds the defaults.
 ### S1. Pin the fixed point
 1. If the user gave no `fixed_point`, ask for one and wait.
 2. If the head branch (the one under review) is not in the local clone, `git fetch` it once.
-3. Run `git rev-parse <fixed_point>`.
-4. Run the Diff command.
-5. Record the Commit list.
+3. If the Head is not checked out, run `git worktree add --detach <dir> <Head>`, with `<dir>` in the scratch root (`scratch`). Work there until DONE.
+4. Run `git rev-parse <fixed_point>`.
+5. Run the Diff command.
+6. Record the Commit list.
 - MUST NOT guess at the contents of a head branch that is not local.
-- Post: `git rev-parse` exited 0, and the Diff has at least one line.
+- Post: `git rev-parse` exited 0, `git rev-parse HEAD` prints the Head, and the Diff has at least one line.
 - Next: the head branch is not local, and U1 has not run → U1 in [`UNFETCHABLE.md`](UNFETCHABLE.md).
 - Next: the head branch is not local, and U1 has run → STOP.
 
@@ -70,7 +72,7 @@ Numbered steps; `method` holds the defaults.
 
 ### S6. Run the Security Pass
 1. Load `threats` (`skill_view`).
-2. Walk the first three of its four axes over the Diff.
+2. Walk the first three of its four axes over the Diff. With a diff file there are no commits: record its S3 as `scan: not run`.
 - MUST keep what the Diff introduces apart from what was already there.
 - MUST report a scanner or lookup that did not run as not run, never as clean.
 - Post: the Security report has one entry for each of those three axes.
@@ -86,4 +88,4 @@ Numbered steps; `method` holds the defaults.
 - Post: the output has the three headings and ends with the summary line.
 
 ## DONE
-Report: `fixed_point`, the spec path or "no spec available", the three reports, the summary line.
+Report: `fixed_point`, the spec path or "no spec available", the three reports, the summary line. If S1 added a worktree, remove it: `git worktree remove <dir>`.

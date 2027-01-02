@@ -80,3 +80,9 @@ The Parameters and Definitions headings are gone; the terms sit under the title.
 - "Act" and its one exception are the "In every step" rule, which also binds STOP.
 - S2 and S3 state their STOP (`max_rounds` reached; empty Frontier with no card), because a true Post would fall through.
 - `max_rounds` stays written: it is 20, not the default 3.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a tree where every decision waits for a fact ended in STOP

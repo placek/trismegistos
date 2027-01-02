@@ -68,7 +68,8 @@ The reason is substantive and durable: project scope, a technical constraint, or
 1. Show the maintainer the matching file and the reason it gives for the rejection.
 2. Ask whether the maintainer still agrees with that rejection.
 - Post: the maintainer answered Confirm, Reconsider or Disagree.
-- Next: Confirm, the rejection stands → OS2.
+- Next: Confirm, on a `bug` → S7, with the Outcome `wontfix`.
+- Next: Confirm, on an `enhancement` → OS2.
 - Next: Reconsider, the rejection no longer stands → OS3.
 - Next: Disagree, the two requests are related but distinct → S4.
 

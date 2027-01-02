@@ -11,19 +11,20 @@ metadata:
 
 Numbered steps; `method` holds the defaults.
 
-- `material` (required): one corpus record (recording, conversation or document), text he pasted or dictated in the chat, or one mail thread he names.
+- `material` (required): one corpus record (recording, conversation or document), text he pasted in the chat (what he dictates is `journal`'s), or one mail thread he names.
 - "Candidate": one thing the material says **he** now owes, written as one item (`diurnus`).
 - "Said date": a date, weekday, deadline or repetition that the material states in words. „Pilne" is not one.
 
 ### S1. Read the whole material
 1. Load `diurnus` and `private-data`.
 2. If it is text in the chat, read it there, without a tool call.
-3. If it is a mail thread, read it with `mail_show`.
-4. If it is a record and he gave no identifier, find it with `corpus_search`.
-5. Read each part of a record once with `corpus_show`, until `part` equals `parts`.
+3. If it is a mail thread, find it with `mail_search`, for that thread only, and read it with `mail_show`.
+4. Note each message with `truncated: true` for the report: its end cannot be read.
+5. If it is a record and he gave no identifier, find it with `corpus_search`.
+6. Read each part of a record once with `corpus_show`, until `part` equals `parts`.
 - MUST NOT read mail he did not name: no tag, no sweep, no scheduled pass over the mailbox.
 - In every step, MUST NOT send material, a candidate or an identifier to `heavy` or `claudius`.
-- Post: you read all of it. For a record, the last answer has `part` equal to `parts`.
+- Post: you read all that the tools return. For a record, the last answer has `part` equal to `parts`.
 - Next: `corpus_search` gave no record, or several that fit his request → STOP.
 
 ### S2. Pull the candidates
@@ -61,7 +62,7 @@ Numbered steps; `method` holds the defaults.
 - MUST NOT ask him to confirm: his review of the `Skrzynka` group in the app is the gate (`diurnus`).
 - MUST NOT put a quote, a transcript fragment or a third party's wording in a candidate (`private-data`).
 - MUST NOT repeat a call that was refused.
-- Post: the answer of each call lists its candidates under `written`.
+- Post: the answer of each call lists its candidates under `written` and has `committed: true`.
 
 ## STOP
 With more than 24 candidates, report their number and write none of them. If he then names the ones to write, continue at S3 with those.
@@ -69,4 +70,4 @@ With more than 24 candidates, report their number and write none of them. If he 
 ## DONE
 Report, from the tool's own answers (`verify`):
 - what each `diurnus_note` answer says was written, committed and pushed, or that nothing was written;
-- what the items do not show: the decisions that needed nobody, the candidates with an open owner, those with no said date.
+- what the items do not show: the decisions that needed nobody, the candidates with an open owner, those with no said date, the mails that were cut off.

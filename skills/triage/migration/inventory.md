@@ -179,3 +179,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - S2 Post is now the pick of the maintainer: an unclear answer is STOP and does not fall through to S3.
 - S7 to DONE, S8 to S7, OS2 to DONE and OS3 to S4 need a true Post again.
 - The maximum of 2 runs of S2 stays written.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a claim that failed S5 still became `ready-for-agent`
+- Confirm on a `bug` went to OS2, which forbids a `bug`
+- a quick `wontfix` without a `Type:` matched no row

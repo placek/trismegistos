@@ -134,3 +134,9 @@ No step sends a run back to an earlier step, so the skill has no loop (R9).
 - Dropped terms: Conversation, Interview (opening lines), Spec, Template, Glossary, ADR, Explored (S1), Highest (S2).
 - The no-interview rule is stated once, above S1, and again in STOP.
 - S4.4 and S4.5 (the Status line, the Seams) are carried by the template. S4.6 is now S4.3.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- Security and Data could be `None.`

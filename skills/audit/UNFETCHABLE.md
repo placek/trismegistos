@@ -32,7 +32,8 @@ the defaults.
 
 ### U5. Ask for a bundle
 1. Report each finding from U3 and U4 to the user.
-2. Ask for a bundle, `git bundle create tmp/pr<N>.bundle <base> <head>`, or for a diff file.
+2. Ask for a bundle, `mkdir -p tmp && git bundle create tmp/pr<N>.bundle <base>..<head>`, or for a diff file.
+3. From a bundle, run `git fetch <bundle> <head>`. The Head is what `git rev-parse FETCH_HEAD` prints.
 - Post: the user supplied a bundle or a diff file.
 - Next: the user supplied a bundle → S1, then the whole process: all three axes.
 - Next: the user supplied a diff file → S2. The file is the Diff, and there is no Commit list.

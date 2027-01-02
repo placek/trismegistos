@@ -16,7 +16,7 @@ S2 takes the first way that can reach the bug.
 7. **Property / fuzz loop.** If the bug is "sometimes wrong output", run 1000 random inputs and look for the failure mode.
 8. **Bisection harness.** If the bug appeared between two known states (commit, dataset, version), automate "boot at state X, check, repeat" so you can `git bisect run` it.
 9. **Differential loop.** Run the same input through old-version vs new-version (or two configs) and diff outputs.
-10. **HITL bash script.** The last resort: use it only if a human must click. Copy `scripts/hitl-loop.template.sh`, edit its steps and run the copy, so the Loop is still structured. Its captured output comes back to you as `KEY=VALUE` lines. It reads the terminal, so `scripts/loop-runs.sh` cannot run it: run it directly, once for each run that a Count asks for.
+10. **HITL bash script.** The last resort: use it only if a human must click. Copy `scripts/hitl-loop.template.sh`, edit its steps and run the copy, so the Loop is still structured. Its captured output comes back to you as `KEY=VALUE` lines. It exits 1 when the Symptom occurred, 0 when it did not, and 2 when nobody answered, which is not a run. It reads the terminal, so `scripts/loop-runs.sh` cannot run it: run it directly, once for each run that a Count asks for.
 
 ### Tighten the Loop
 

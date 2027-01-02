@@ -32,17 +32,17 @@ In every step: until the user says yes in S6, MUST NOT change a file or start ot
 
 ### S3. Look up the facts
 1. Record each fact that a card reported.
-2. Look up each fact that a Frontier question needs. Above 10 tool calls, use a card (`delegate`).
+2. Look up each open fact whose decision waits for no other decision. Above 10 tool calls, use a card (`delegate`).
 3. If a lookup finds nothing, ask the user for that fact in this round.
 4. If the Frontier is empty and a card is running, wait for one card (`delegate`).
 - MUST NOT ask the user for a fact that a tool can read.
 - MUST NOT wait for a card while the Frontier holds a decision.
 - Post: Each of those facts is found, with a running card, or asked in this round.
 - Next: You waited for a card → S3, once for each card.
-- Next: The Frontier is empty → STOP.
+- Next: The Frontier is empty, and no fact is left to ask the user → STOP.
 
 ### S4. Ask the round
-1. Write one question for each decision in the Frontier, with your recommended answer.
+1. Write one question for each decision in the Frontier, with your recommended answer, and one for each fact of S3.3.
 2. Send them all in one message, numbered from Q1, in the format below.
 3. Wait for the user's answers.
 - MUST NOT ask a question whose answer depends on another question of the same round.
@@ -62,7 +62,7 @@ In every step: until the user says yes in S6, MUST NOT change a file or start ot
 ```
 
 ### S5. Record the answers
-1. Mark each decision that the user answered as Settled. The others stay open.
+1. Mark each decision and fact that the user answered as Settled. The others stay open.
 2. If the user asked something, answer it.
 3. Add each decision that an answer opens to the tree, with its prerequisites.
 4. If an answer coins, sharpens or disputes a term of the project, load `domain` (`skill_view`).

@@ -215,3 +215,10 @@ The Definitions headings are gone; the terms sit under the title of each file.
 - `UI.md`: "N" is in U2.1, "Variant" in U3.1, the section "Switcher" in U5.
 - S3 Post now names a Verdict or a change request, so any other reply is STOP and does not fall through to S4.
 - Carried by the loop default (3, then STOP): the corrections in S2 and the redrafts in U3. S3 keeps its own 5.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a change to an older prototype went to L1, whose Pre was false
+- a field named `document` failed L2

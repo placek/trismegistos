@@ -38,7 +38,7 @@ and DONE of `SKILL.md` apply here, and so does [`RULES.md`](RULES.md).
 |---|---|---|---|
 | `in_flight` | A run is already going, in this session or another. | Tell the user which run goes. | STOP: wait for that run |
 | `uncollected` | A previous run finished and nobody read its outcome. | Call `claude_status` and report that outcome. | H1, the first time; then STOP |
-| `locked_out` | Claude Code is rate-limited. | Tell the user the reset time from the reply. | DONE: continue locally |
+| `locked_out` | Claude Code is rate-limited. | Tell the user the reset time from the reply. | S2 in `SKILL.md`, for `heavy`: its card asks the user |
 | `refused` | The user said no at the gate, or the gate could not reach a human. Nothing launched, no quota spent. | MUST NOT ask twice. | DONE with the work inline, or STOP to hand it back |
 | `off` | The plugin is disabled in `escalate.yaml`. | Say so. | STOP |
 

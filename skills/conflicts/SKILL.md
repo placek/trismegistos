@@ -31,7 +31,7 @@ Numbered steps; `method` holds the defaults.
 2. If they cannot, keep the side that matches `goal` and record the trade-off in one sentence.
 - MUST NOT add behaviour that neither side contains.
 - MUST NOT run `git merge --abort` or `git rebase --abort`.
-- Post: `git diff --check` reports no conflict marker.
+- Post: `git diff --check` reports no conflict marker, and each file from S1 has a decision. A modify/delete conflict leaves no marker.
 - Next: both cannot hold and `goal` matches neither → STOP.
 
 ### S4. Run the Check
@@ -42,8 +42,8 @@ Numbered steps; `method` holds the defaults.
 - Next: the project has no Check → S5.
 
 ### S5. Finish
-1. Stage each file you resolved by name (`branching`: never `git add -A`).
-2. Commit, with each trade-off in the message body. For a rebase, run `git rebase --continue`.
+1. Stage each file you resolved or corrected, by name (`branching`: never `git add -A`).
+2. Commit, with each trade-off in the message body. For a rebase, keep the original message above them, then run `GIT_EDITOR=true git rebase --continue`.
 - Post: `git status` names no merge or rebase.
 - Next: the rebase stopped at a new conflict → S1, at most once per commit in the rebase.
 

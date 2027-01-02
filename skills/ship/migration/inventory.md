@@ -249,3 +249,13 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Limits that are not 3 stay written: 5 corrections at a Gate, 20 cycles in R4, one R1 per ticket (now R5 Next), 5 passes in R9.
 - G12 Post and R12 Post now hold the tick and the commit, so that a missing one is STOP and not the next step.
 - R9 Next names STOP after 5 passes, because a true Post would otherwise reach R10.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the Acceptance tests were never committed
+- G8 committed the issues of other efforts
+- R5 ticked criteria that no run proved, and R8 never unticked one
+- a resumed run did not find its `in-progress` ticket
+- finish was ticked after the merge and never committed

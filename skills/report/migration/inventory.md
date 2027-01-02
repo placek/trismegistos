@@ -110,3 +110,9 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - S4.2 is joined to S4.1, and S4.3 and S4.4 are now S4.2.
 - The limit of 3 corrections in S4 is now carried by the loop default of `method`.
 - New S5 Next: an existing file with neither a yes nor another path is STOP. Its Post was true there, because the old file passes `test -s`.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the place of a failure contradicted the progress template

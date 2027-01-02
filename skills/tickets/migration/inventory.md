@@ -127,3 +127,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - S5.3 holds the STOP for a folder that already has numbered tickets; S5.4 and S5.5 are one sub-step; the AGENT-BRIEF standard is in S5.2.
 - `WIDE-REFACTOR.md`: Blast radius and Batch are in its opening lines; the second copy of the Wide refactor definition is gone.
 - The maximum of 5 rounds in S4 stays written.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the slug of `docs/issues/foo.md` was `issues`
+- the Contract could run before integrate-and-verify
+- the template had no `Type:` line

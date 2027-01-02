@@ -51,21 +51,21 @@ Put each challenge in the reply to the message that caused it.
 - Next: S1, at the next message.
 
 ### S4. Test the Decision
-1. Answer the three tests in [ADR-FORMAT.md](./ADR-FORMAT.md), each with yes or no and one reason:
+1. For each Decision of the message, answer the three tests in [ADR-FORMAT.md](./ADR-FORMAT.md), each with yes or no and one reason:
    hard to reverse, surprising without context, the result of a real trade-off.
-- Post: Three answers exist, each with a reason.
-- Next: An answer is no → S1, at the next message, with no ADR.
+- Post: Each Decision has three answers, each with a reason.
+- Next: No Decision has three times yes → S1, at the next message, with no ADR.
 
 ### S5. Offer the ADR
-1. Ask the user, once for each Decision, whether to record it as an ADR.
+1. Ask the user, once for each Decision with three times yes, whether to record it as an ADR.
 2. Read the answer in the next message.
-- Post: The user answered yes.
+- Post: The user answered yes for at least one.
 - Next: Any other answer → S1, for the message that holds it, with no ADR.
 
 ### S6. Write the ADR
-1. Choose the directory and the number as ADR-FORMAT.md states. Create the directory if it does not exist.
+1. For each yes, choose the directory and the number as ADR-FORMAT.md states. Create the directory if it does not exist.
 2. Write the file and its index entry as `docs` directs.
-- Post: `ls <directory>/<NNNN>-*.md` prints the new file.
+- Post: `ls <directory>/<NNNN>-*.md` prints each new file.
 - Next: S1, for the message that holds the answer.
 
 ## DONE

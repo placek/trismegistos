@@ -125,3 +125,9 @@ The Definitions heading is gone; the terms sit under the title.
 - The three wordings (I14, I16, I21) sit under S2.1, S2.2 and S2.6.
 - The numbering rule and the choice of directory (S6.1, S6.3) are both in S6.1.
 - One pass for each user message has no maximum, and the text says so, because the loop default is 3.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- one "no" dropped the other Decisions of the same message

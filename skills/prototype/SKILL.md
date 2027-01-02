@@ -24,6 +24,7 @@ Numbered steps; `method` holds the defaults. A prototype is throwaway code that 
 5. If you did sub-step 4, state the assumption at the top of the prototype.
 - Post: The question is written and one Kind is chosen.
 - Next: The user gave a Verdict on a prototype that exists → S4.
+- Next: The user asked to change a prototype that exists → L2 (Logic) or U3 (UI).
 - Next: The Kind is Logic → L1 in `LOGIC.md`. The Kind is UI → U1 in `UI.md`.
 
 ### S2. Check the prototype

@@ -28,7 +28,7 @@ A write into Paweł's journal **cannot be reviewed**: no diff, no test. So: two 
 
 ### S2. Compose the list
 1. Write one short item for each thing he said, the way he would have written it (`diurnus`).
-2. If an item asks for a change to a repository's files, write one general line that points at the ticket ("projekt X: zadanie o Y").
+2. If an item asks for a change to a repository's files, write one general line that points at the ticket ("projekt X: zadanie o Y"), and offer to write the ticket itself after this run.
 3. Mark an item that is not a thing to do `note`, and every other item `task`.
 4. Split the list into batches.
 - MUST NOT add a detail, a date or a category he did not say: a missing detail stays missing.

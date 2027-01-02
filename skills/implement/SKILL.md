@@ -11,7 +11,7 @@ metadata:
 
 Numbered steps; `method` holds the defaults.
 
-- `work` (required): the spec or tickets the user named, usually `docs/issues/<feature-slug>/`: a `spec.md` plus numbered ticket files. With no ticket file, the spec is the one ticket.
+- `work` (required): the spec or tickets the user named, usually `docs/issues/<feature-slug>/`: a `spec.md` plus numbered ticket files. With no ticket file, the spec is the one ticket and its user stories are the criteria.
 - "Check": the project's `check` target (`setup`).
 
 ### S1. Prepare the run
@@ -21,10 +21,10 @@ Numbered steps; `method` holds the defaults.
 - Post: `work` has a ticket, and `git branch --show-current` prints a feature branch.
 
 ### S2. Take a ticket
-1. Run `grep -rl '^Status: ready-for-agent' <work>`.
-2. Take the lowest-numbered one whose `Blocked by:` tickets are all `Status: done`.
+1. If a ticket is `in-progress` from an earlier run, ask the user whether to continue it (in a `ship` run, continue it). On a yes, take it.
+2. Otherwise run `grep -rl '^Status: ready-for-agent' <work>`, and take the lowest-numbered one whose `Blocked by:` tickets are all `Status: done`.
 3. Set its `Status:` line to `in-progress`.
-- Post: this step set one ticket to `in-progress`.
+- Post: one ticket is taken, and it is `in-progress`.
 - Next: every ticket is `done` → S6.
 - Next: you took a ticket that is a surgical edit (`delegate`) → S4.
 

@@ -19,8 +19,8 @@ already vulnerable before it. The second kind is reported, not blamed on the Dif
   Record it with the reason. It is an open item, never a pass.
 
 ### D1. Find what is pinned
-1. List the pinned versions at `HEAD` and at `fixed_point` (table "Where versions are pinned").
-2. Compare the two lists to get the Delta.
+1. List the pinned versions at the Head and at `fixed_point` (table "Where versions are pinned").
+2. Compare the two lists to get the Delta. With a diff file and no Head, take the Delta from the file, and record D2 as Not run.
 3. If a manifest has no lockfile, record a Finding: the version is whatever the next install resolves.
 - MUST read what runs from the lockfile, not from the manifest.
 - Post: each entry of the Delta is marked added, bumped, removed or newly unpinned.
@@ -29,7 +29,7 @@ already vulnerable before it. The second kind is reported, not blamed on the Dif
 ### D2. Run the scanners
 1. From the repo root, run the audit tool of each ecosystem and one cross-ecosystem scanner (table "Scanners").
 2. Read the output of each, not its exit code.
-3. Compare the package count that each prints with the lockfile.
+3. Compare the package count of each with the lockfile. If the tool prints none, count in its JSON output.
 4. If the count does not match, correct the path and run that tool once more, one time only.
 5. If it still does not match, a tool is missing or the network is down, record the check as Not run.
 - MUST read the package count, not the verdict: the same trap as `gitleaks` in `threats`.
@@ -86,8 +86,8 @@ already vulnerable before it. The second kind is reported, not blamed on the Dif
 | Ecosystem | Tool |
 |---|---|
 | any lockfile | `osv-scanner scan --lockfile <file>` (Google's OSV database) |
-| Python | `pip-audit -r <requirements>` or `uv`'s equivalent |
-| JavaScript | `npm audit --omit=dev` / `pnpm audit` / `yarn npm audit` |
+| Python | `pip-audit --no-deps --disable-pip --format json -r <requirements>`; the count is the length of `dependencies` |
+| JavaScript | `npm audit --json` / `pnpm audit --json` / `yarn npm audit --json`; for npm the count is `metadata.dependencies.total` |
 | Rust | `cargo audit` (RustSec) |
 | Go | `govulncheck ./...` (reports only vulnerabilities the code actually reaches) |
 | Ruby | `bundle audit check --update` |
@@ -95,6 +95,10 @@ already vulnerable before it. The second kind is reported, not blamed on the Dif
 
 A scanner that found no lockfile, could not reach its database, or was pointed at the wrong
 path prints "no vulnerabilities found" over nothing.
+
+MUST NOT run `pip-audit -r` without `--no-deps --disable-pip`: it builds the listed packages, so
+a hostile diff runs its own `setup.py` on this machine. The two flags need exact pins; with an
+unpinned line, record the check as Not run.
 
 ## Primary sources
 

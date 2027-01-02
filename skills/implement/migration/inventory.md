@@ -88,3 +88,10 @@ uses. An answer marked **repo** is settled by a file in this repository, which i
 - Definitions "Handed back" (I11) → S3 Next; "Done" (I17) → DONE; "Under `ship`" (I19) → S6 Next.
 - S1 (I12, I20, I23): S1.2 loads `branching` and `tdd`, S1.3 pins the base. S4 (I14, I15, I21): S4.2 runs the checks, S4.4 commits.
 - The bound on the ticket loop (M7): S2 Constraints → S5 Next.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a resumed run did not find its `in-progress` ticket
+- a spec without tickets had no criteria, so S5 was true at once

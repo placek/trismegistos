@@ -23,7 +23,7 @@ Numbered steps; `method` holds the defaults.
 
 ### S1. Prove the baseline
 1. Check for a reason not to refactor:
-   - The code works and nobody needs to change it.
+   - The code works, nobody needs to change it, and the user did not name it for a cleanup.
    - The code is about to be deleted or rewritten.
    - The user cares more about a deadline than about this cleanup: note the debt in the STOP report.
    - In a `ship` run, the cleanup spans modules or needs new tests: write a ticket instead.
@@ -33,6 +33,7 @@ Numbered steps; `method` holds the defaults.
 - MUST NOT edit `target` before S6.
 - Post: the Gate exits 0.
 - Next: a reason in sub-step 1 holds → STOP, and name it.
+- Next: the Gate fails only because no test exists → S2.
 - Next: Post is true, and a test calls `target` through its public interface → S3.
 
 ### S2. Cover `target`
@@ -45,8 +46,9 @@ Numbered steps; `method` holds the defaults.
 ### S3. Clean the tree
 1. Stash each change outside `target`: `git stash push -u -- <paths>`.
 2. Commit each change in `target` by name (`branching`).
-3. Record the output of `git rev-parse HEAD` as the base.
-- Post: `git status --porcelain` prints nothing.
+3. If you stashed anything, run the Gate again: `target` may need the stashed change.
+4. Record the output of `git rev-parse HEAD` as the base.
+- Post: `git status --porcelain` prints nothing, and the last Gate result is no worse than in S1 or S2.
 - Next: Post is true, and `operation` is set → S5.
 
 ### S4. Diagnose
@@ -79,7 +81,7 @@ Numbered steps; `method` holds the defaults.
 4. Run the static check, if the project has one, then the tests of the changed code. Show each command and result.
 5. If all exit 0, commit (`branching`): the technique as an imperative subject
    (`Extract calculateDiscount from processOrder`, no `refactor:` prefix), the reason in the body.
-6. If one fails, undo the whole edit: `git checkout -- .`, plus each file the Operation created.
+6. If one fails, undo the whole edit: `git restore --source=HEAD --staged --worktree :/`, then delete each untracked file the Operation created.
 7. Say which test failed and why.
 8. Replace the undone Operation in the plan with smaller ones, or make it a Follow-up.
 - MUST NOT correct a failure with a further edit.
@@ -90,12 +92,12 @@ Numbered steps; `method` holds the defaults.
 - Next: Post is true, and the plan has an Operation left → S6.
 
 ### S7. Verify
-1. Run the Gate, even if every check in S6 passed.
+1. Run the Gate, even if every check in S6 passed. With manual verification, ask the user for its result too.
 2. List each test file that `git diff --stat <base> HEAD` names.
-- Post: the Gate exits 0.
+- Post: the Gate exits 0, or fails only because no test exists and the user verified by hand.
 
 ## STOP
-Report each Follow-up too.
+Report also each Follow-up and the stash, if S3 made one.
 
 ## DONE
 Report: each Operation applied; the files touched; what got shorter or simpler; each test file changed since the base, as a change of Behaviour; manual verification, if accepted; the stash, if S3 made one; each Follow-up, for tickets.

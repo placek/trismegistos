@@ -225,3 +225,13 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - `DEPENDENCIES.md`: "Pin" is the table "Where versions are pinned"; "Introduced", "Already present" and "Blocks" are in D6.5 and D6.6.
 - S1 has a new Next line: a head branch still not local after U1 is a STOP, which the default would let through.
 - Sub-step numbers above are those of the long version. The one rerun in D2 stays written.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the head can be local but not checked out: a worktree and `<Head>` replace the bare `HEAD`
+- a diff file has no commits: its scans are Not run, and the Delta comes from the file
+- `pip-audit -r` ran the `setup.py` of a listed package: `--no-deps --disable-pip`
+- `npm audit` and `pip-audit` print no count: it is read from their JSON
+- no step fetched from the bundle

@@ -54,9 +54,10 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 
 ### W2. Claim the ticket
 1. If `ticket` is given and is `ready-for-agent`, take it.
+   If it is `in-progress`, ask the user whether its session ended; take it on a yes.
 2. If `ticket` is not given, take the lowest-numbered one on the frontier. Do not ask the user which.
 3. Claim it before any work: set `Status: in-progress` and save the file.
-- Post: this step set one ticket to `in-progress`.
+- Post: one ticket is taken, and it is `in-progress`.
 - Next: `ticket` is not given, and the epic is clear → DONE.
 
 ### W3. Resolve the ticket
@@ -90,6 +91,7 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 5. Write each other new decision as an item there.
 6. Set each ticket that is out of scope, this one included, to `Status: wontfix`. Do not resolve it.
 7. Add one line for it under Out of scope, never under Decisions so far: the gist, the reason, the link.
+   Remove its number from each `Blocked by:` line: a `wontfix` ticket never becomes `done`.
 8. For each other ticket the decision invalidates, correct its question and `Blocked by:`. With no question left, set `wontfix`.
 - MUST NOT delete a ticket file (`issues`).
 - Post: no item under Not yet specified is also a ticket, and each ticket that is out of scope is `wontfix` with its line.

@@ -111,3 +111,9 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Deleted terms: "Dictation" (S1.2, S1 Post), "Item" (S2), "Entry" (S2), "Project item" (S2.2), "List", "Yes" (S3 Post), "Writer" (named as `diurnus_note`).
 - M3, 3 correction rounds: carried by the loop default of `method`.
 - I41, pull first and roll back: deleted, owned by `diurnus`, which S1.1 loads.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- it was unclear who writes the ticket a journal line points at

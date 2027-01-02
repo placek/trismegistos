@@ -22,7 +22,7 @@ drives the state model with buttons. The Post lines of S2 there bind each step h
 2. If S3 sent you here with a new action, add it to the Core.
 - MUST NOT use the DOM, `document` or a button handler in the Core. The Shell calls the Core, never the reverse.
 - MUST NOT generalise: write nothing for a case the question does not ask about ("what if we wanted to support X later").
-- Post: A search of the Core for `document` and `addEventListener` finds nothing.
+- Post: A search of the Core for `document.` and `addEventListener` finds nothing.
 
 ### L3. Build the HTML file
 1. If no file exists, create one that holds the Core, the CSS and the Shell inline.

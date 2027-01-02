@@ -41,6 +41,7 @@ only source. MUST NOT ask the user anything but the two questions in S2 and S3.
 1. Load the `security` skill with `skill_view`.
 2. Copy the title, `Status:` and `##` lines of the template. Replace each rule below them with its content.
 3. If the conversation holds nothing for a section, write `None.` under its heading.
+   Security and Data is never `None.`: analyse it, or write its `none: <why>`.
 - MUST use the glossary's term for each concept it names.
 - MUST NOT write a decision that contradicts an ADR.
 - Post: `sed -n 3p` on the spec prints `Status: ready-for-agent`, and all eight `##` headings are there, in order.

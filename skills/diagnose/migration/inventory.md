@@ -193,3 +193,9 @@ The Definitions heading is gone; the terms sit under the title of `SKILL.md`.
 - "Hypothesis format" is in S7.1, "Budget work" in S8.1, "Debug tag" in S8.4, "Correct seam" in S9.2 and its constraint.
 - Carried by the loop default (3, then STOP): S4 to S2, S6 to S2, S8 to S7, and the corrections in S10. S3 keeps its own 5.
 - S11.1 greps with `-F`: as a pattern, a tag in square brackets is a character class and matches unrelated lines.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the HITL template exited 0 on the Symptom and 1 on closed input: now 1, 0 and 2

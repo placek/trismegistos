@@ -54,3 +54,16 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M10 | I21 | R9: the rebase loop has no maximum | What bounds the loop? | (a) one pass per commit in the rebase; (b) a fixed number | (a) |
 | M11 | I14 | conflict with STOP ("do not try another approach") | What state does STOP leave? | (a) the Operation stays in progress, never aborted; (b) abort on STOP | (a) **repo**: I14 |
 | M12 | I13 | R4: "new behaviour" | What counts as new? | (a) behaviour that neither side contains; (b) any line not taken verbatim | (a) |
+
+## Compact pass
+
+Pilot of the compact form. The defaults of `method` are left out: Pre lines that repeat the
+Post before them, the loop maximum, the STOP protocol. Step IDs are unchanged.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- a correction outside the conflicted files was not staged
+- `git rebase --continue` opened an editor
+- a modify/delete conflict leaves no marker

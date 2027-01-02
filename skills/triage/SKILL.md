@@ -59,6 +59,7 @@ outside `out-of-scope/`. `request` is the maintainer's words after `/triage`.
 2. For an `enhancement`, compare the current behaviour the issue states with the code.
 3. Report one result: "confirmed" with the code path, "failed", or "insufficient detail", which points to `needs-info`.
 - Post: the report holds exactly one result.
+- Next: the Outcome is `ready-for-agent` or `ready-for-human`, and the maintainer approved it before a "failed" or "insufficient detail" → S4.
 
 ### S6. Grill the issue
 1. Go to S7, unless the Outcome is `ready-for-agent` or `ready-for-human` and a section of the brief template ([AGENT-BRIEF.md](AGENT-BRIEF.md)) has no content yet.
@@ -103,7 +104,7 @@ outside `out-of-scope/`. `request` is the maintainer's words after `/triage`.
 
 ### S8. Confirm a quick override
 1. If the Outcome is `ready-for-agent` and no grilling ran in this session, ask whether to write an agent brief.
-2. If the Outcome is `wontfix` and `request` gives no reason, ask for the reason.
+2. If the Outcome is `wontfix`, ask for the reason if `request` gives none, and for the type if the issue has no `Type:`.
 3. State the `Status:` change, the comment you will write, and whether it is an Unusual transition.
 4. Wait for the maintainer's yes.
 - MUST NOT load `grill`.

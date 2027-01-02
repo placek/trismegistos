@@ -101,3 +101,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - "Maintained" now points at the question by its wording: `audit/DEPENDENCIES.md` has no section 5 since its own migration.
 - The ban on a codebase scan is in the lead and in "Diff"; `scan: not run` is never clean is in DONE.
 - Sub-step numbers above are those of the long version.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- gitleaks does not count merge commits: `--no-merges` on both sides
+- leaks were dropped when the counts differed
+- without `-v` gitleaks prints no file or line: `-v --redact`

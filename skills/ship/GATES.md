@@ -58,8 +58,8 @@ terms. The rules of S1 bind every step here; those of S2 bind from G5.
 ### G8. Record the plan
 1. If there is no `spec.md`, create it with a title and a `Status:` line (`issues`).
 2. Append the template below to it, with the branch of S2 and the real ticket count.
-3. Commit `docs/issues/` on the branch.
-- Post: the Ship log has `[x] plan`, and `git status --short docs/issues` prints nothing.
+3. Commit `docs/issues/<slug>/` on the branch, and nothing of another effort.
+- Post: the Ship log has `[x] plan`, and `git status --short docs/issues/<slug>` prints nothing.
 
 ```markdown
 ## Ship
@@ -105,7 +105,7 @@ inner red-green loop for each ticket in R4. `tdd` binds both.
 
 ### G12. Hold the acceptance Gate
 1. Hold the Gate on the list of tests and the red run: are these the right outcomes?
-2. If the user confirms, tick acceptance.
-- Post: the Ship log has `[x] acceptance`.
+2. If the user confirms, tick acceptance, and commit the tests and `docs/issues/<slug>/`. They are red on purpose: the one exception to `branching`.
+- Post: the Ship log has `[x] acceptance`, and `git status --short` names no Acceptance test.
 - Next: the user changed an outcome → G10.
 - Next: R1 in [`THE-RUN.md`](THE-RUN.md).

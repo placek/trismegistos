@@ -120,3 +120,13 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Deleted terms: "Load" (folded into "Full day"), "Proposal" (S3 Goal). I6, only this skill proposes a day: owned by `diurnus`, which S1.1 loads.
 - M9, 3 runs of S3: still written in S4 Next, because it counts runs and not repeats.
 - `RESTRUCTURE.md` stays (one branch reads it). Its split and merge facts, I58 and I59, are now S6.3 to S6.6 alone.
+
+## Fresh-reader check (S8.3)
+
+An agent that knew only the skill text found these. Corrected, unless marked open.
+
+- the backlog gave no `id`, so no day could be written: corrected in the plugin
+- a Restructure went on after a refused call, which could lose text: note first, stop at the first refusal
+- an uncommitted write counted as a success
+- the last day of the window always looked free
+- more than 50 items: "no undated item" was not proven
