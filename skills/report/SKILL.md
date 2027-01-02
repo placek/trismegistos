@@ -25,7 +25,7 @@ If the user passed arguments, treat them as the answers and skip the questions.
 
 ## 2. Write the headline first
 
-One sentence the reader would keep if they read nothing else. Then the **so-what**: why it matters to *them* (what they can now do, what changed for them, what it costs or saves). If you cannot write the headline, you do not yet know what you are reporting: reread the session.
+One sentence the reader would keep if they read nothing else. Then the **so-what**: why it matters to *them* (what they can now do, what changed for them, what it costs or saves). If you cannot write the headline, reread the session.
 
 ## 3. Build the inverted pyramid
 
@@ -35,7 +35,7 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 - **Plain language.** Use the project's own words from `CONTEXT.md` (the vocabulary the reader already shares) and nothing from the code: no file paths, function names, ticket numbers, branch names, tool names, or acronyms without a gloss. If a technical term is unavoidable, explain it once in a parenthesis.
 - **Honest status.** State plainly what is done, what is partly done, and what is not started. If something went wrong or slipped, it goes near the top, not sandwiched between wins. Yellow that never changes is red.
 - **One explicit ask, or none.** If you need a decision, information, or a review, say exactly what and by when, with a recommendation. If nothing is needed, say "no action needed."
-- **No hedging, no selling.** Cut "just", "really", "exciting", "we might possibly". Calibrate: confident where the work is verified, plain about what is untested.
+- **No hedging, no selling.** Confident where the work is verified, plain about what is untested.
 
 ## 4. Shapes
 
@@ -123,14 +123,12 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 - **<question>?** <answer>
 ```
 
-Adapt headings to the case; the structure matters more than the exact labels.
-
 ## 5. Cut, check, save
 
 - A first draft is usually a third too long. Remove every sentence that adds no information for *this* reader.
 - Reread as the recipient: is the headline understandable without the session in your head? Is anything missing that they need? Is anything present that they do not?
 - Redact secrets and personal data.
-- Save to `<shape>-<slug>.md` in the current directory unless the user named a place, and report the path. Offer to reshape it for the channel (email, chat message, slides) if asked.
+- Save to `<shape>-<slug>.md` in the current directory unless the user named a place, and report the path.
 
 ## Credits
 

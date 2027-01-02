@@ -88,13 +88,6 @@ grep -rL '^Status:' docs/issues                     # never triaged
 
 Take the lowest-numbered frontier ticket first.
 
-## Tickets are contracts
-
-A ticket is read later by someone with none of the conversation that produced
-it. Write it to the standard in `triage/AGENT-BRIEF.md`: behaviour not
-procedure, acceptance criteria that are each checkable, explicit scope
-boundaries, and module or type names where a file path would go stale.
-
 ## Where tasks are listed
 
 `docs/state/status.md` indexes the tickets in progress, next and blocked, one

@@ -29,15 +29,12 @@ The `docs/` folder layout and when to add files: [`LAYOUT.md`](LAYOUT.md).
 6. **Two readers.** Every file opens with a standalone summary; kebab-case names, descriptive titles and relative links keep it greppable. Archived originals in `docs/_archive/` are preserved as-is: their pre-migration link targets are reported, not fixed.
 7. **Record the why, not the diff.** Git holds the diff. Docs hold intent, outcomes, surprises and rejected alternatives.
 8. **Nothing sensitive, ever.** Docs carry public-class content only, as `security` defines it: placeholders such as `<db-host>` rather than hosts, IPs or internal URLs, variable names rather than values, and a pointer to where a secret is kept. Sensitive data met in existing notes is handled by kind: overwritable docs (state/, runbooks/) get the value masked to a placeholder as a mechanical fix, while append-only docs (log/, decisions/) are reported to the user, never edited.
-9. **Docs travel with code.** A change and the documentation of that change land on the same branch and merge together (see Git rules).
+9. **Docs travel with code.** A change and its documentation land on the same branch and merge together, before the merge, never as a follow-up (see Git rules).
 10. **One home for tasks.** Tickets and specs live in `docs/issues/`; `state/status.md` only indexes them and holds no task text of its own.
 
-## Front matter, README policy, ADRs, commits
+## Front matter and README policy
 
-Every file under `docs/` carries front matter whose `type` matches its folder, `README.md`
-is for a non-technical reader, a choice between real alternatives may deserve an ADR, and
-docs ship as their own `docs: …` commits on the branch of the code they describe. The
-rules: [`FILE-RULES.md`](FILE-RULES.md).
+[`FILE-RULES.md`](FILE-RULES.md).
 
 ## Workflows
 
@@ -45,11 +42,9 @@ rules: [`FILE-RULES.md`](FILE-RULES.md).
 
 Setting `docs/` up, auditing it, or migrating loose notes into it, plus every file
 template and the `AGENTS.md` pointer block: [`SETUP.md`](SETUP.md). Init refuses to
-overwrite an existing `docs/INDEX.md` — run Audit instead. When an audit turns up a
-loose file worth archiving, grep `docs/issues/` and `decisions/` first: the target
-path and the archive-vs-delete call are often already decided in a ticket's
-`What to build` or an ADR, so act on the recorded decision and repoint the file's
-references instead of inventing a new one.
+overwrite an existing `docs/INDEX.md` — run Audit instead. Before archiving a loose file
+found by an audit, grep `docs/issues/` and `decisions/`: if a ticket or ADR already
+decided its target or archive-vs-delete, act on that and repoint the references.
 
 ### B. Start of a task
 
@@ -74,9 +69,7 @@ Route each outcome to its home:
 | User-visible change (if CHANGELOG.md exists) | One line under `## Unreleased` |
 | A choice between alternatives with lasting consequences | **Ask the user** whether to record it as an ADR (see below) |
 
-Then run the six-point self-check on every file you created or changed
-([`FILE-RULES.md`](FILE-RULES.md)): front matter, index entry, links, no duplicated
-fact, nothing sensitive, no edited history.
+Then run the self-check in [`FILE-RULES.md`](FILE-RULES.md) on every file you created or changed.
 
 Commit the docs as `docs: <what changed>` (see Git rules).
 
