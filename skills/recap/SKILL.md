@@ -17,9 +17,8 @@ The reader is not technical and has not read the code. They get the **outcome**,
 to it. The author fills in details when somebody asks for them — the message is meant to
 provoke questions, not pre-empt them.
 
-Beside `report`, not instead of it. `report` starts from the session, asks who it is for and
-what shape it takes, and saves a document. `recap` starts from the **text of the report that
-came in**, has one shape, and hands back plain text to paste.
+Beside `report`, not instead of it: `report` starts from the session and saves a document;
+`recap` starts from the **text of the report that came in** and hands back plain text.
 
 ## Start from what was reported
 
@@ -37,15 +36,14 @@ The message covers **only** the tasks the author asked about when starting this 
 of it stay: the state of neighbouring reports, things discovered along the way, curiosities
 that fell out of the data, and fixes made in passing.
 
-A side fact goes in only when it explains a cause, a decision or the shape of the solution —
-and then on the same footing as a main fact, without announcing that it is a side one.
+A side fact goes in only when it explains a cause, a decision or the shape of the solution,
+without announcing that it is a side one.
 
 Every fact takes one test: **does it change what the reporter will see or decide?** If not,
 it stays with the author.
 
 A fact that passed is kept **whole** and written **broadly**: the reporter is to know that
-we were counting from the wrong date, without the name of the column we took it from. Every
-fact, broadly put — that is the whole difficulty of this message.
+we were counting from the wrong date, without the name of the column we took it from.
 
 ## Shape: before, after, what is needed
 
@@ -90,9 +88,8 @@ Identifiers and codes take backticks, and that is the end of the formatting.
 
 ## How it sounds
 
-A fragment of a finished message, for calibrating the register:
-[`EXAMPLE.md`](EXAMPLE.md). Read it before writing the first recap of a
-thread — it is a sample of the register, not a template.
+Read [`EXAMPLE.md`](EXAMPLE.md) before the first recap of a thread: a sample of the
+register, not a template.
 
 ## Before you hand the text over
 
@@ -100,13 +97,9 @@ A recap's first sentence is a **completion claim**, and `verify` binds it: "done
 reach a client only with evidence from this session. Without it, write the state you actually
 have.
 
-Then read the text and confirm that:
-
-- the first sentence says what the message is about, and whether the thing is done;
-- the before names the cause, not the symptom alone;
-- every fact passed the "see or decide" test;
-- file names, function names and migration numbers stayed with the author;
-- the whole formatting is paragraphs and backticks around identifiers.
+Then confirm that the first sentence says what the message is about and whether it is done,
+the before names the cause, every fact passed the "see or decide" test, and no file,
+function or migration name got in.
 
 Hand the text back in your answer, ready to copy. Save it to a file only when the author asks
 for that.

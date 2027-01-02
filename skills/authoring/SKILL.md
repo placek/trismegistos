@@ -9,7 +9,7 @@ metadata:
 
 # Authoring
 
-Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
+Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make the agent take the same _process_ every run.
 
 When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, language, invocation and router skills.
 
@@ -32,7 +32,7 @@ Every document and pointer you add spends one of two budgets:
 - **Context load** is the cost of always-loaded material on the agent's window: an `AGENTS.md` line, a skill description, anything sitting in context every turn, spending tokens and attention whether or not it fires.
 - **Cognitive load** is the cost on the human: which documents exist and when to reach for each. The human is the index. Not a cost to minimise: it is the price of human agency; spend it where human judgement matters, remove it where it does not.
 
-Material reached only through a pointer escapes context load at the price of the pointer's own line; material with no pointer at all rides entirely on cognitive load.
+Material behind a pointer escapes context load at the price of the pointer's line; material with no pointer rides entirely on cognitive load.
 
 ## Information hierarchy
 
@@ -44,19 +44,16 @@ A document is built from two content types: **steps** (the ordered actions the a
 
 Push too little down and the top bloats; push too much and you hide material the agent actually needs. That tension is the whole decision.
 
-**Progressive disclosure** is the move down the ladder (out of the main file and behind a pointer) so the top stays legible. Not primarily a token optimisation: it is how the hierarchy is protected. Branching is the cleanest disclosure test: inline what every branch needs, and push behind a pointer what only some branches reach. When a document has steps, in-file reference that should be disclosed buries them and turns attending to them into a coin-flip: a variance lever, not just a legibility one.
+**Progressive disclosure** is the move down the ladder (out of the main file and behind a pointer) so the top stays legible. It protects the hierarchy more than it saves tokens. Disclosure test: inline what every branch needs, push behind a pointer what only some branches reach. In-file reference that should be disclosed buries the steps and turns attending to them into a coin-flip.
 
-**Co-location** is the within-file companion: where the ladder decides _how far down_ a piece sits, co-location decides _what sits beside it_ once there. Keep a concept's definition, rules, and caveats under one heading rather than scattered, so reading one part brings its neighbours with it. The test: the document should read like documentation written for the agent. Grouped material reads that way; scattered material does not. (Distinct from duplication: that repeats one meaning in two places; scattering fragments one meaning across many.)
+**Co-location** is the within-file companion: where the ladder decides _how far down_ a piece sits, co-location decides _what sits beside it_ once there. Keep a concept's definition, rules, and caveats under one heading rather than scattered, so reading one part brings its neighbours with it. (Distinct from duplication: that repeats one meaning in two places; scattering fragments one meaning across many.)
 
-**Sprawl** is the failure mode here: a document simply too long, even when every line is live and unique. Attention thins across the excess, and every extra line is one more to keep relevant. The cure is the ladder: disclose reference behind pointers, and split by branch or sequence so each path carries only what it needs.
+**Sprawl** is the failure mode here: a document simply too long, even when every line is live and unique. Attention thins across the excess, and every extra line is one more to keep relevant. The cure is the ladder: disclose reference, and split by branch or sequence.
 
 ## Steps and completion criteria
 
-Every step ends on a **completion criterion**, and two properties make it a lever:
-**clarity** (can the agent tell done from not-done? a vague bound invites *premature
-completion*) and **demand** (how much it requires, which drives the legwork). Sharpen the
-bound before hiding later steps. That, and the two cuts worth splitting a document along:
-[`STEPS.md`](STEPS.md).
+Every step ends on a **completion criterion**; its clarity and demand, and when to split a
+document: [`STEPS.md`](STEPS.md).
 
 ## Updating an existing agent-instruction file
 
@@ -74,5 +71,5 @@ examples: [`REFACTORING.md`](REFACTORING.md).
 
 ## The body cap
 
-[`BODY-CAP.md`](BODY-CAP.md).
+Over the cap: [`BODY-CAP.md`](BODY-CAP.md).
 

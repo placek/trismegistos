@@ -1,8 +1,7 @@
 # How a recap sounds
 
-A fragment of a finished message, to calibrate the register — **not a template to fill
-in**. It is in Polish because the reporter wrote in Polish; the shape is what to copy, not
-the words.
+A fragment of a finished message, to calibrate the register. Polish because the reporter
+wrote in Polish; copy the shape, not the words.
 
 ```
 Punkt 2 z listy Tandemu jest zrobiony i od teraz działa.
@@ -25,8 +24,3 @@ takich przeglądów dla nowych aut, a nie chcemy zgadywać, bo pomyłka przesuni
 terminy całej flocie. Jak podadzą liczbę albo harmonogram, włączamy jednym
 wpisem, bez kolejnego wdrożenia.
 ```
-
-What to read out of it: the first sentence states where the matter stands; the before
-names the cause (counting from any workshop visit) rather than the symptom (a wrong date);
-the after follows the fix to its edge cases; and what is needed is a request to a named
-company, not a list of gaps. No table, column or file name appears anywhere in it.
