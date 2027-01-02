@@ -108,3 +108,23 @@ carried onto a normal feature branch by new commits.
 Merging several branches in an order, or scripting merges, follows
 [`MERGE-SCRIPTS.md`](MERGE-SCRIPTS.md): previewing conflicts, dry-running
 against a throwaway clone, and which refs a script merges.
+
+## 6. Session tags: where this session left off
+
+So work can be picked up without the session's conversation, a session marks
+the last place it worked: when it ends on a branch — merged or not — tag
+the branch tip with its own session id:
+
+```sh
+git tag -f session/<session-id> <branch>
+git push origin session/<session-id>
+```
+
+- `<session-id>` is this conversation's session id — the newest entry in
+  `session_search` (e.g. `20261219_085200_967ef587`).
+- Move the tag with `-f` each time the session lands another commit on the
+  branch; it always marks that session's last work, nothing older.
+- The tag is a pointer, not a decision: it says where the session stopped
+  (check it out and continue from there); merging is still section 3's
+  business, and a deleted branch takes its tag with it.
+- A session that ends without touching a branch tags nothing.
