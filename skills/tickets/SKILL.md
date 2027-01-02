@@ -9,66 +9,68 @@ metadata:
 
 # Tickets
 
-Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
+Numbered steps; `method` holds the defaults.
 
-Tickets live as markdown files in `docs/issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
+- `reference` (optional): path of a file that describes the work, e.g. `docs/issues/<feature-slug>/spec.md`.
+- `feature-slug` (default: `<feature>` of a `reference` that is `docs/issues/<feature>/spec.md`; otherwise a kebab-case name of the feature): tickets live in `docs/issues/<feature-slug>/`, next to `spec.md` when there is one.
+- `status` (default `ready-for-agent`): set another `Status:` value only when the user names one.
+- "Slice": a tracer-bullet ticket. It cuts a narrow, complete, vertical path through each layer its behaviour touches (schema, API, UI, tests). One layer alone is not a Slice.
+- "Blocker": a ticket that must be `Status: done` before another can start. A ticket with no Blocker can start at once.
+- "Prefactor": a ticket that changes the code first so that a Slice is easier to build. "Make the change easy, then make the easy change."
+- "Breakdown": the list of tickets in dependency order (each after all its Blockers), numbered from `01`.
 
-**A ticket is a contract, not a note to self.** Whoever picks it up — `claudius`, `heavy`, Claude Code, or you in three weeks — has none of this conversation, and the codebase may move under it. Write it to the standard in `triage/AGENT-BRIEF.md` (`skill_view`): durable over precise, behavioural over procedural, independently checkable acceptance criteria, stated scope boundaries.
+A ticket is a contract, not a note to self. Whoever picks it up (`claudius`, `heavy`, Claude
+Code, or you in three weeks) has none of this conversation, and the code can move first.
 
-## Process
+### S1. Gather context
+1. If `reference` is set, read the whole file, including its `## Comments`.
+2. Take the rest of the work's description from the conversation.
+- Post: you can state in one sentence what the finished work delivers.
 
-### 1. Gather context
+### S2. Explore the codebase
+1. Read each existing module that the work changes, unless you already did in this session.
+2. Read the domain glossary (`CONTEXT.md`) and the ADRs for those modules, where the project has them.
+3. List each Prefactor that makes the work easier to build.
+- Post: you have read the code of each module that the work changes.
 
-Work from whatever is already in the conversation context. If the user passes a reference (e.g. `docs/issues/<feature-slug>/spec.md`) as an argument, read the full file, including any `## Comments`.
+### S3. Draft the Breakdown
+Cut the work into tickets and give each one its Blockers. Criteria:
+1. Each ticket is a Slice, a Prefactor or a part of a wide-refactor sequence.
+2. A finished Slice is demoable or verifiable on its own.
+3. Each ticket fits one fresh context window.
+4. Each Prefactor is a Blocker of the Slices that it eases.
+5. A wide refactor is one mechanical change (rename a column, retype a shared symbol) that breaks call sites across the whole codebase, so no Slice can land green. Sequence it as [`WIDE-REFACTOR.md`](WIDE-REFACTOR.md) says.
+6. Titles and descriptions use the glossary's terms and respect the ADRs, where the project has them.
+7. Each change the user asked for in S4 is applied.
+- Post: each ticket comes after all its Blockers, and the criteria hold.
 
-### 2. Explore the codebase (optional)
+### S4. Quiz the user
+1. Present the Breakdown as a numbered list, with three fields for each ticket:
+   - **Title**: a short descriptive name.
+   - **Blocked by**: its Blockers, or none.
+   - **What it delivers**: the end-to-end behaviour that this ticket makes work.
+2. Ask: does the granularity feel right (too coarse / too fine)?
+3. Ask: does each ticket wait only for tickets that gate it?
+4. Ask: should any tickets be merged or split further?
+5. Wait for the user's answer.
+- MUST NOT write a ticket file before the user approves.
+- Post: the user's last message approves the Breakdown.
+- Next: the user asked for a change, and S4 has run fewer than 5 times → S3.
 
-If you have not already explored the codebase, do so to understand the current state of the code. Ticket titles and descriptions should use the project's domain glossary vocabulary, and respect ADRs in the area you're touching.
+### S5. Write the ticket files
+1. Read the `issues` skill (`skill_view`): it owns the layout, the fields and the `Status:` values.
+2. Read `triage/AGENT-BRIEF.md` (`skill_view`). Each ticket MUST meet its standard: durable over precise, behavioural over procedural, independently checkable acceptance criteria, stated scope boundaries.
+3. List `docs/issues/<feature-slug>/`. If it holds a `<NN>-*.md` file, go to STOP.
+4. Write each approved ticket to `<NN>-<slug>.md` there, from [`TEMPLATE.md`](TEMPLATE.md). `NN` is its Breakdown number.
+5. Set each `Blocked by:` line to the numbers of the ticket's Blockers, or `none`.
+6. Set each `Status:` line to `status`.
+- MUST write one ticket per file, never a single combined file.
+- MUST NOT change the spec, a parent issue file or any other file that sub-step 3 listed.
+- Post: the folder holds one file per approved ticket, each with a `Status:` and a `Blocked by:` line. No file that sub-step 3 listed changed.
 
-Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
+## STOP
+Write no more ticket files.
 
-### 3. Draft vertical slices
-
-Break the work into **tracer bullet** tickets.
-
-<vertical-slice-rules>
-
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
-- A completed slice is demoable or verifiable on its own
-- Each slice is sized to fit in a single fresh context window
-- Any prefactoring should be done first
-
-</vertical-slice-rules>
-
-Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
-
-**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. Start with the expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.
-
-### 4. Quiz the user
-
-Present the proposed breakdown as a numbered list. For each ticket, show:
-
-- **Title**: short descriptive name
-- **Blocked by**: which other tickets (if any) must complete first
-- **What it delivers**: the end-to-end behaviour this ticket makes work
-
-Ask the user:
-
-- Does the granularity feel right? (too coarse / too fine)
-- Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
-- Should any tickets be merged or split further?
-
-Iterate until the user approves the breakdown.
-
-### 5. Write the ticket files
-
-Write one file per approved ticket to `docs/issues/<feature-slug>/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's `Blocked by:` line lists the numbers of the tickets it depends on. Use the ticket template below: one ticket per file, never a single combined file. Set `Status: ready-for-agent` unless instructed otherwise; the tickets are agent-grabbable by construction.
-
-Work the **frontier**: any ticket whose blockers are all `Status: done`. For a purely linear chain that means top to bottom.
-
-Do NOT modify the spec or any parent issue file.
-
-The file's shape — the template, the two conditional sections (*Where it stands now*,
-*Key interfaces*), and why a ticket names modules rather than paths:
-[`TEMPLATE.md`](TEMPLATE.md).
-
+## DONE
+Report: the folder, each file with its `Blocked by:` value, and the frontier: the tickets
+whose Blockers are all `Status: done`. Work starts there; a purely linear chain runs top to bottom.

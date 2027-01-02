@@ -9,22 +9,51 @@ metadata:
 
 # Prototype
 
-A prototype is **throwaway code that answers a question**. The question decides the shape.
+Numbered steps; `method` holds the defaults. A prototype is throwaway code that answers one design question.
 
-## Pick a branch
+- "Kind": what the question asks.
+  - Logic, "Does this logic / state model feel right?": one shareable HTML file that a non-developer can drive ([LOGIC.md](LOGIC.md)).
+  - UI, "What should this look like?": several variants on one route, switched by a URL search param and a floating bottom bar ([UI.md](UI.md)).
+- "Verdict": the user's reply that settles the question, given after the hand-over.
 
-Identify which question is being answered, using the user's prompt, the surrounding code, or by asking if the user is around:
+### S1. Pick the Kind
+1. Write the question in one sentence, from the user's prompt and the code it concerns.
+2. If it fits one Kind, pick that Kind.
+3. If it fits both or neither, and a user message started this turn, ask the user.
+4. If none did, pick Logic for a backend module, UI for a page or component.
+5. If you did sub-step 4, state the assumption at the top of the prototype.
+- Post: The question is written and one Kind is chosen.
+- Next: The user gave a Verdict on a prototype that exists → S4.
+- Next: The user asked to change a prototype that exists → L2 (Logic) or U3 (UI).
+- Next: The Kind is Logic → L1 in `LOGIC.md`. The Kind is UI → U1 in `UI.md`.
 
-- **"Does this logic / state model feel right?"** → [LOGIC.md](LOGIC.md). Build a single shareable HTML file (free-play buttons plus tabbed guided walkthroughs) that pushes the state machine through cases that are hard to reason about on paper, and that a non-developer can drive.
-- **"What should this look like?"** → [UI.md](UI.md). Generate several radically different UI variations on a single route, switchable via a URL search param and a floating bottom bar.
+### S2. Check the prototype
+1. Test each Post line: yes or no.
+2. If a line is no, correct the prototype and test again.
+- Post: Each line is true.
+  - Place: each added file sits beside the module or page it is for, or where `UI.md` puts it. Its path contains `prototype`.
+  - Start: Logic opens by double-click. UI starts from one command in the project's task runner (`pnpm <name>`, `python <path>`, `bun <path>`).
+  - Memory: data lives in memory. Only a question that names a database uses a scratch one, or a file under the scratch root (`scratch`).
+  - No polish: no tests, no abstractions, no error handling beyond what it needs to run.
+  - Shown: after each action (Logic) it shows every field of the model. After each switch (UI) it shows the variant's key and name.
 
-If the question is genuinely ambiguous and the user isn't reachable, default to whichever branch better matches the surrounding code (a backend module → logic; a page or component → UI) and state the assumption at the top of the prototype.
+### S3. Hand over
+1. Logic: send the file to the user or open it for them. UI: give the URL and each `?variant=` key.
+2. Wait for the reply, and read it as "Reply" in the Kind's file says.
+- Post: The reply is a Verdict or a change request.
+- Next: It is a change request → L2 (Logic) or U3 (UI), at most 5 times, then STOP.
 
-## Rules that apply to both
+### S4. Capture the prototype
+1. Write the question, the Verdict and the branch name `scratch/<slug>` in the decision's issue in `docs/issues/`.
+2. If there is no such issue, write the question and the Verdict in the commit message body.
+3. Commit each file the prototype added or changed, by name, to `scratch/<slug>` (`branching`).
+- MUST NOT put the prototype into main.
+- Post: `git log -1 --stat scratch/<slug>` lists each of those files. The Verdict is in the issue or the commit.
 
-1. **Throwaway from day one, and clearly marked as such.** Locate the prototype code close to where it will actually be used (next to the module or page it's prototyping for) so context is obvious, but name it so a casual reader can see it's a prototype, not production. For throwaway UI routes, obey whatever routing convention the project already uses; don't invent a new top-level structure.
-2. **Trivial to run.** A UI prototype starts from one command in the project's task runner: `pnpm <name>`, `python <path>`, `bun <path>`, etc. A logic demo is a single HTML file the user double-clicks. Either way, no thinking required to start it.
-3. **No persistence by default.** State lives in memory. Persistence is the thing the prototype is _checking_, not something it should depend on. If the question explicitly involves a database, hit a scratch DB or a file under the scratch root, named as `scratch` prescribes.
-4. **Skip the polish.** No tests, no error handling beyond what makes the prototype _runnable_, no abstractions. The point is to learn something fast.
-5. **Surface the state.** After every action (logic) or on every variant switch (UI), print or render the full relevant state so the user can see what changed.
-6. **Capture it when done.** Fold any validated decision into the real code, then capture the prototype itself as a **primary source**: commit it to a `scratch/<slug>` branch (`branching`), out of main, and leave a context pointer to that branch on the implementation issue. Capture the answer too (the verdict and the question it settled) in the issue or a commit. The main branch keeps only the validated decision.
+### S5. Fold the decision
+1. If the Verdict validates a decision, write it into the real code as "Fold" in the Kind's file says.
+2. Remove every other part of the prototype from the feature branch (`branching`).
+- Post: `git status` and `git diff --stat` show the validated decision, if there is one, and no path of the prototype.
+
+## DONE
+Report: the question, the Kind, the path or URL, the Verdict, the `scratch/<slug>` branch and its commit hash, where the Verdict is written, and what S5 folded.

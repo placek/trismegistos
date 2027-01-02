@@ -9,27 +9,24 @@ metadata:
 
 # Wayfinder
 
-A loose idea has arrived, too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared epic** in the repo's `docs/issues/` directory, then works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
+Numbered steps; `method` holds the defaults.
 
-Naming the destination is the first act of charting: it shapes every ticket. It might be a spec to hand off, a decision to lock before planning starts, or a change made in place like a data-structure migration.
+- `idea` (optional): a loose idea, too big for one agent session. It starts chart mode.
+- `epic` (optional): an effort's directory or its `epic.md`. It starts work mode.
+- `ticket` (optional): the ticket that work mode resolves.
+- "epic": `docs/issues/<effort-slug>/epic.md`. It is an index: a decision lives in its ticket only, and the epic holds one line of gist and the link.
+- "ticket": `<NN>-<slug>.md` beside the epic, numbered from `01`; its number is its identity. It asks one question whose resolution is a decision, sized to one 100K-token agent session.
+- "kind": the ticket's `Kind:` line: `research`, `prototype`, `grill` (the default) or `task` (manual work that unblocks a decision). [`TICKET-TYPES.md`](TICKET-TYPES.md) says which to pick and how each is resolved.
+- "HITL": worked with a human who speaks for themselves in this session. "AFK": worked by the agent alone.
+- "fog of war": a decision that is coming but whose question you cannot state precisely now. The test is stating the question, not answering it. It is one item under Not yet specified.
+- "out of scope": work beyond the destination. It and fog of war in full: [`SCOPE.md`](SCOPE.md).
+- "clear": every ticket is `done` or `wontfix`, and Not yet specified is empty. A clear epic is done.
 
-## Plan, don't do
+Fields, `Status:` values, claiming, `Blocked by:` and the frontier follow `issues`. An unclaimed ticket is `ready-for-agent`, whatever its kind.
 
-Wayfinder is **planning** by default: each ticket resolves a decision, and the epic is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work signals the edge of the epic: hand off. An effort can override this in its **Notes**, carrying execution into the epic itself, but absent that, produce decisions, not deliverables.
+## Templates
 
-## Refer by name
-
-Every epic and ticket is a markdown file with a title, so it has a **name**. In everything the human reads (narration, the epic's Decisions-so-far), refer to it by that name, never by a bare number or slug; the name wraps its link (`[Pick the queue](./03-pick-the-queue.md)`).
-
-## The Epic
-
-The epic is a single file, `docs/issues/<effort-slug>/epic.md`, the canonical artifact. Its tickets are numbered files beside it: `docs/issues/<effort-slug>/<NN>-<slug>.md`, numbered from `01`.
-
-The epic is an **index**, not a store. It lists the decisions made and points at the tickets that hold their detail; a decision lives in exactly one place, its ticket, so the epic never restates it, only gists it and links.
-
-### The epic body
-
-The whole epic at low resolution, loaded once per session. Open tickets are **not** listed: they are the ticket files not yet `done`, found by scanning the directory.
+The epic, loaded once per session. Open tickets are not listed in it: W1 finds them in the directory.
 
 ```markdown
 # <Effort title>
@@ -57,9 +54,7 @@ The whole epic at low resolution, loaded once per session. Open tickets are **no
 <!-- see "Out of scope": work ruled beyond the destination; wontfix, never graduates -->
 ```
 
-### Tickets
-
-Each ticket is a file beside the epic; its number is its identity. Its body is the question, sized to one 100K token agent session:
+A ticket. Its `## Answer` is appended when it is resolved.
 
 ```markdown
 # <NN>: <Ticket title>
@@ -73,19 +68,22 @@ Blocked by: none
 <the decision or investigation this ticket resolves>
 ```
 
-Each ticket carries a `Kind:` line, one of `research`, `prototype`, `grill`, `task` (see [Ticket Types](#ticket-types)). Fields, `Status:` values, claiming, `Blocked by:` and the frontier follow the `issues` skill (`skill_view`); an epic ticket is `ready-for-agent` when unclaimed, whatever its kind. Take frontier tickets in number order.
+### S1. Select the mode
+1. Load `issues` (`skill_view`).
+2. If `epic` names an `epic.md` or its directory, select work mode.
+3. If there is an `idea` and no `epic`, select chart mode.
+4. Read [`MODES.md`](MODES.md): it holds the steps of both modes.
+- Post: one mode is selected.
+- Next: chart mode → C1.
+- Next: work mode → W1.
 
-The answer is appended on resolution under `## Answer` (see [Work through the epic](#work-through-the-epic)). Assets created while resolving a ticket are linked from it, not pasted in.
+In every step of both modes:
+- MUST NOT produce the deliverable: produce decisions. If only doing the work remains, STOP. Exceptions: a `task` ticket, and an epic whose Notes carry execution into it.
+- MUST NOT resolve more than one ticket per session. `research` tickets do not count.
+- In text the human reads, MUST name an epic or ticket by its title, as the text of its link (`[Pick the queue](./03-pick-the-queue.md)`), never by a bare number or slug.
 
-## Ticket Types
+## STOP
+Report also each ticket this session left `in-progress`.
 
-Four kinds, on the ticket's `Kind:` line: `research` (AFK), `prototype` (HITL), `grill` (HITL, the default), `task` (manual work that unblocks a decision). Which to pick, and what HITL forbids the agent from standing in for: [`TICKET-TYPES.md`](TICKET-TYPES.md).
-
-## Fog of war, and out of scope
-
-The epic is _deliberately_ incomplete. Decisions you can tell are coming but cannot yet phrase sharply are **fog of war**: they live in **Not yet specified** and graduate into tickets as the frontier clears them. The test is whether you can state the question precisely *now*, not whether you can answer it. Work past the destination is **out of scope**: `Status: wontfix`, one line in that section, never graduates. Both in full: [`SCOPE.md`](SCOPE.md).
-
-## Invocation
-
-Two modes, chart and work through: [`MODES.md`](MODES.md). Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
-
+## DONE
+Report: the mode, the epic, the destination, each ticket created, resolved or set to `wontfix` with its gist, each fog of war item added or removed, the ADR if one was written, the branch and the commit, and whether the epic is clear. A clear epic is ready to merge: say so.

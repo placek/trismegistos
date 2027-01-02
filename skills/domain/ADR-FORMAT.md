@@ -1,12 +1,18 @@
 # ADR Format
 
-ADRs live in `docs/decisions/` as `NNNN-slug.md` (sequential numbers: `0001-slug.md`, `0002-slug.md`). The `docs` skill owns the file's front matter, template, status values and index entry; follow it for every ADR. Create the directory lazily, when the first ADR is needed.
+ADRs live in `docs/decisions/` as `NNNN-slug.md` (sequential numbers: `0001-slug.md`, `0002-slug.md`). The `docs` skill owns the file's front matter, template, status values and index entry; follow it for every ADR.
 
 A short ADR is fine: when the context is obvious, Context, Decision and Consequences can be a sentence each. The value is in recording *that* a decision was made and *why*.
 
+## Decisions directory
+
+The decisions directory is `docs/decisions/` at the repo root. In a repo with a `CONTEXT-MAP.md`, a decision that concerns one context goes in that context's own `docs/decisions/` (for example `src/ordering/docs/decisions/`), and a system-wide decision goes in the root one. The trees are in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md).
+
+The directory is created when the first ADR is written, not before.
+
 ## Numbering
 
-Scan `docs/decisions/` for the highest existing number and increment by one.
+The number of a new ADR is the highest existing number in its decisions directory plus one. The first ADR in a directory is `0001`.
 
 ## When to offer an ADR
 

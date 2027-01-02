@@ -9,40 +9,75 @@ metadata:
 
 # Questionnaire
 
-Turn something the user can't answer alone into a **questionnaire**: a Markdown document they hand to one person to fill in async, or fill out together over a meeting. The recipient holds knowledge the user lacks; the questionnaire pulls it out of them.
+A Markdown document that one recipient, who holds knowledge the user lacks, fills in alone or
+in a meeting with the user. Numbered steps; `method` holds the defaults.
 
-**Grill the send, not the subject.** Interview the user only about the _send_, which they can answer from their own knowledge: who it goes to, and what they need back. The questions in the document then target the **gap** between what the recipient knows and what the user needs.
+- `topic` (required): the decision or question the user cannot fully answer.
+- "Expertise": what the recipient knows that the user does not.
+- "Need": one decision or fact the user cannot resolve alone and needs from the recipient.
 
+### S1. Identify the recipient
+- Pre: the request states `topic`.
+1. Ask the user, in one message, for the recipient's role, Expertise and relationship to the user.
+2. If the reply leaves one of these open, or names several people, ask for that, once.
+- MUST NOT, here or in S2, ask the user to answer `topic`: ask only who it goes to and what they need back.
+- Post: the replies state all three for one recipient.
 
-1. **Who is it going to?** Ask, in one exchange, the recipient's role, expertise, and relationship to the user. This fixes the questionnaire's tone and how much context it must carry. Done when you know who the recipient is and what they know that the user doesn't.
+### S2. List the Needs
+1. Ask the user, in one message, which decisions or facts they need from the recipient.
+2. If the reply holds no Need, or an item that is not one, ask for it, once.
+3. Write the Needs as a numbered list.
+- Post: the list has an item, and each item is a Need from the user's replies.
 
-2. **What do you need back?** Ask, in one exchange, the specific decisions or facts the user can't resolve alone and needs from this person. Done when you have a concrete list of what the user must walk away able to do or decide.
+### S3. Draft the questions
+1. For each Need, write the questions whose answers supply it, in the form of the example below.
+2. If a question asks for two or more answers, split it.
+3. Add the `_Why this matters_` line only where a question has two readings, or a one-word answer could close it without supplying its Need.
+4. If there are more than 5 questions, group them by theme. If not, use one theme, `Questions`.
+5. Put first the questions, and the themes holding them, whose answers the most Needs depend on. A tie keeps the user's order.
+- MUST NOT write a question that no Need depends on.
+- Post: each Need has a question, and each question asks for one answer.
 
-3. **Write the questionnaire.** Draft questions aimed at the gap from steps 1–2, following the Document structure below. Write it to `questionnaire-<slug>.md` in the current directory (slug from the topic) and report the path. Done when the file exists and every item the user named in step 2 is covered by a question.
+### S4. Fill the template
+1. Fill each `<placeholder>`, in the template's order, with one `##` section per theme.
+2. Write Context for a reader with the recipient's Expertise who did not see this session.
+3. Word it all as the user writes to a person in that relationship.
+- MUST NOT invent the deadline, the effort or the use of the answers: one the session does not state keeps its placeholder.
+- MUST NOT copy the template or example tags, or the example question.
+- Post: the document has every template section and every question of S3.
+
+### S5. Write the file
+1. Name it `questionnaire-<slug>.md`, in the current directory. The slug is `topic` in at most five lowercase ASCII words, hyphenated.
+2. If that file exists, ask the user for a yes to replace it.
+3. Write the file.
+- Post: `test -s` on it exits 0, and it holds a question for each Need.
+- Next: the file existed and the user did not say yes → STOP.
+
+## STOP
+Do not write the file.
+
+## DONE
+Report: the path, and each placeholder left unfilled.
 
 ## Document structure
-
-Frame the document as a **discovery questionnaire**: the user lacks context, the recipient holds it. Order questions most-important-first, since async means you may only get one pass, and group them under `##` headings by theme once there are more than a handful. Write it using the template below.
 
 <questionnaire-template>
 
 # <Questionnaire title>
 
-**Purpose:** why this questionnaire exists and the decision riding on it.
+**Purpose:** <what the user lacks and the recipient knows, and the decision that depends on it>
 
 **From:** <the user>, **To:** <the recipient>, **How your answers will be used:** <where they go>
 
 ## Context
 
-One paragraph orienting a recipient who wasn't in the user's head. Enough to answer well, not a page.
+<One paragraph: what the recipient must know to answer.>
 
 ## How to answer
 
-Deadline and rough effort. Partial answers and "I don't know" are useful: flag anything you're unsure of rather than skipping it.
+<Deadline.> <Effort, as a time estimate.> Partial answers and "I don't know" are useful: flag anything you're unsure of rather than skipping it.
 
 ## <Theme heading>
-
-One `##` section per theme. Under each, its questions, most-important-first. Every question is one idea, never compound, with an answer stub directly beneath, and a one-line _why this matters_ only where the question could be misread or invite a throwaway answer.
 
 <question-example>
 ### What load is the system expected to handle at launch?
@@ -54,6 +89,6 @@ _Why this matters: it decides whether we provision for burst traffic now or defe
 
 ## Anything else?
 
-A closing catch-all: anything we didn't ask that we should know?
+Is there anything we did not ask that we should know?
 
 </questionnaire-template>

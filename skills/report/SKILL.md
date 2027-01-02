@@ -9,39 +9,61 @@ metadata:
 
 # Report
 
-Like `handover`, but the reader is a **person**, not an agent: a product owner, a customer, a manager, a teammate who only follows this project from a distance. You are the one responsible for the work done in this session, reporting to someone with a stake in it but not in the code.
+Numbered steps; `method` holds the defaults.
 
-Work from what is already in the conversation and its artifacts (commits, diffs, `docs/issues/` files, specs, ADRs). Do **not** interview the user about the subject: you were there. Synthesise.
+- `reader` (required): a named person or one role, with a stake in the work, who does not read the code. For an agent: `handover`.
+- `shape` (required): `progress-report`, `change-summary`, `how-to` or `explainer`; each purpose is under Shapes.
+- `part` (required): the whole session, or one feature, decision or problem in it.
+- `place` (default: the current directory): a directory or file path that the user or a calling skill named.
 
-## 1. Pin the send
+### S1. Pin `reader`, `shape` and `part`
+1. Read the parameters from the arguments and the request.
+2. If the request states a purpose and no `shape`, pick the shape with that purpose.
+3. If a required parameter is open, ask for every open one in one message, once.
+- MUST NOT ask the user about the subject: you were there.
+- Post: `shape` and `part` are set, and `reader` is not a group ("stakeholders").
 
-Ask at most one round, and only for what the user's request left open:
+### S2. Write the headline
+1. Read `part` in the session and its artifacts: commits, diffs, `docs/issues/` files, specs, ADRs.
+2. Write the headline: the one sentence the reader would keep if they read nothing else.
+3. If you cannot, read the session again and retry, once.
+4. Write the so-what after it: what the reader can now do, what changed for them, or what it costs or saves.
+- Post: the headline states an outcome or a status of `part`, and the so-what follows it.
 
-- **Who is it for?** Name a person or role. "Stakeholders" is too vague: a customer and a product owner care about different things.
-- **What shape?** One of the shapes below. If the user described the purpose instead, pick the shape and say which.
-- **Which part?** The whole session, or one aspect of it (one feature, one decision, one problem).
+### S3. Write the draft
+1. Fill the template of `shape`. A section with nothing to say holds "None", or the template's words for that case.
+- Order: headline, so-what, body, risks and the ask, detail. Without a `**Headline:**` line, both open the first paragraph.
+- Outcomes, not activities: "Customers can now pay by invoice", not "implemented the invoice module". Activities are evidence, one line at most.
+- Use the project's own words: if `CONTEXT.md` exists, its terms; if not, the user's. Explain an acronym, or a term with no plain word, once in parentheses.
+- State what is done, partly done and not started. A failure or slip goes into the headline or the so-what, before the first finished outcome.
+- One ask at most: what exactly, by when, with your recommendation. Without one: "No action needed".
+- No hedge ("should", "probably") on an outcome a command run in this session showed to work. Call any other untested.
+- In a progress report, "At risk" again for the same risk, with nothing changed since the last one, is "Off track".
+- MUST NOT praise the work.
+- MUST NOT write a file path, function name, ticket number, branch name or tool name, except in a link the user or a calling skill asked for.
+- Post: the draft has every section of the template, and no such name outside such a link.
 
-If the user passed arguments, treat them as the answers and skip the questions.
+### S4. Cut and check
+1. From the bottom up, delete each sentence that tells this reader nothing new: usually a third of a draft.
+2. Reread as the reader. If a check in Post fails, correct the draft and reread.
+- Post: the headline is clear without the session; nothing the reader needs is missing; nothing else is present.
 
-## 2. Write the headline first
+### S5. Save
+1. Redact secrets and personal data (`security`).
+2. If `place` is a file, use it. If not, use `<shape>-<slug>.md` in it; the slug is the subject in at most five lower-case, hyphenated words.
+3. If that file exists, ask the user for a yes to replace it, or for another path.
+4. Write the report.
+- Post: `test -s <path>` exits 0, and the report holds no secret or personal data.
+- Next: the file existed and the user gave neither → STOP, file unchanged.
 
-One sentence the reader would keep if they read nothing else. Then the **so-what**: why it matters to *them* (what they can now do, what changed for them, what it costs or saves). If you cannot write the headline, reread the session.
+## DONE
+Report: the path, the reader, `part`, and the shape (say so if you picked it).
 
-## 3. Build the inverted pyramid
-
-Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: if the reader stops halfway, the important part has already landed.
-
-- **Outcomes, not activities.** "Customers can now pay by invoice" beats "implemented the invoice module and its tests." What you did is supporting evidence, one line at most.
-- **Plain language.** Use the project's own words from `CONTEXT.md` (the vocabulary the reader already shares) and nothing from the code: no file paths, function names, ticket numbers, branch names, tool names, or acronyms without a gloss. If a technical term is unavoidable, explain it once in a parenthesis.
-- **Honest status.** State plainly what is done, what is partly done, and what is not started. If something went wrong or slipped, it goes near the top, not sandwiched between wins. Yellow that never changes is red.
-- **One explicit ask, or none.** If you need a decision, information, or a review, say exactly what and by when, with a recommendation. If nothing is needed, say "no action needed."
-- **No hedging, no selling.** Confident where the work is verified, plain about what is untested.
-
-## 4. Shapes
+## Shapes
 
 **Progress report** (where things stand):
 
-```
+```text
 # <Project or feature>: progress, <date>
 
 **Status:** On track / At risk / Off track
@@ -68,7 +90,7 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 
 **Change summary** (what is different now and why):
 
-```
+```text
 # <What changed>
 
 **Headline:** <one sentence>
@@ -91,7 +113,7 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 
 **How-to** (instructions a reader can follow without help):
 
-```
+```text
 # How to <do the thing>
 
 <One paragraph: when you would do this and what you end up with.>
@@ -108,7 +130,7 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 
 **Explainer** (documentation of how something works, for reference):
 
-```
+```text
 # <Topic>
 
 <What it is and why it exists, two or three sentences.>
@@ -122,13 +144,6 @@ Headline, so-what, body, then risks and asks, then detail. Cut from the bottom: 
 ## Common questions
 - **<question>?** <answer>
 ```
-
-## 5. Cut, check, save
-
-- A first draft is usually a third too long. Remove every sentence that adds no information for *this* reader.
-- Reread as the recipient: is the headline understandable without the session in your head? Is anything missing that they need? Is anything present that they do not?
-- Redact secrets and personal data.
-- Save to `<shape>-<slug>.md` in the current directory unless the user named a place, and report the path.
 
 ## Credits
 

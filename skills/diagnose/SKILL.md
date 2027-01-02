@@ -9,73 +9,66 @@ metadata:
 
 # Diagnose
 
-A discipline for hard bugs. Skip phases only when explicitly justified.
+Numbered steps; `method` holds the defaults. S1 to S6 are here. S7 to S11 (hypotheses, probes, regression test, fix, clean-up) are in [`AFTER-THE-LOOP.md`](AFTER-THE-LOOP.md).
 
-When exploring the codebase, read `CONTEXT.md` (if it exists) to get a clear mental model of the relevant modules, and check ADRs in the area you're touching.
+- "Symptom": the failure the user described: the exact error message, wrong output or slow timing.
+- "Loop": one command that checks for the Symptom. A run is Red (non-zero exit) when the Symptom occurs, and Green (exit 0) when it does not.
+- "Count": `bash scripts/loop-runs.sh 3 <Loop>`, which prints `runs= red= green= slowest_seconds=`. Both Red and Green runs mean a flaky bug: from then on, a Count has 10 runs.
+- "Tight": the Loop is all four:
+  - Red-capable: it drives the bug's code path and asserts the Symptom, so it is Red on this bug and Green after the fix. "Runs without an error" is not enough.
+  - Deterministic: a Count is all Red or all Green. For a flaky bug, at least 5 of 10 runs are Red.
+  - Fast: one run takes under 60 seconds.
+  - Agent-runnable: you run it unattended. A human takes part only through `scripts/hitl-loop.template.sh`.
 
-## Redact
+In every step:
+- Redact each command, output and artifact before you show it (`security`, Redact rule). From a captured artifact, quote only the lines that carry the signal: a HAR file holds auth headers and cookies.
+- MUST NOT read code to form a hypothesis before the Loop is Tight. The one exception is the CI run in S6.
+- MUST NOT skip a step. Exception: S7 to S10, after you write the step ID and the reason to the user.
 
-This skill has you show commands, outputs and captured artifacts. Redact them first by the `security` skill's Redact rule (`skill_view`). Captured artifacts such as HAR files carry auth headers and cookies: quote only the lines that carry the signal.
+### S1. Record the Symptom
+1. Read `CONTEXT.md`, if it exists, and each ADR that covers the area of the failure.
+2. Write the Symptom.
+- Post: The Symptom is written.
 
-## Phase 1: Build a feedback loop
+### S2. Build the Loop (phase 1)
+1. Take the first way in [`LOOPS.md`](LOOPS.md) that can reach the bug.
+2. Write the Loop as one command: a script path, a test invocation or a curl.
+3. Run it once, and show the invocation and its output.
+- Post: The Loop ran, and its output is shown.
+- Next: No way in `LOOPS.md` gives a Loop → S6.
 
-**This is the skill.** Everything else is mechanical: bisection, hypothesis-testing and instrumentation all just consume a **tight** pass/fail signal that goes red on _this_ bug. Without one, staring at code will not save you. Spend disproportionate effort here.
+### S3. Tighten the Loop (phase 1)
+1. Do a Count.
+2. If the Loop is not Tight, apply one technique from "Tighten the Loop" in `LOOPS.md`, then Count again.
+- Post: The Loop is Tight.
+- Next: The Loop is not Tight after 5 techniques → S6.
 
-### Ways to construct one
+### S4. Reproduce (phase 2)
+1. Do a Count.
+2. Compare the failure of a Red run with the Symptom. A different failure nearby is the wrong bug.
+3. Record the exact output of one Red run: error message, wrong output or timing.
+- Post: All 3 runs are Red, or 5 of 10 for a flaky bug. The failure is the Symptom, and its output is recorded.
+- Next: Post is false → S2.
 
-Ten of them, in rough order — failing test, curl script, CLI with a fixture, headless
-browser, replayed trace, throwaway harness, property loop, bisection harness, differential
-loop, and a human-in-the-loop script as the last resort. Plus what to do when no loop can
-be built at all: [`LOOPS.md`](LOOPS.md).
+### S5. Minimise (phase 2)
+1. Keep a copy of the Loop with its original scenario.
+2. List the elements of the scenario: inputs, callers, config, data, steps.
+3. Remove one element, and only one, then run the Loop.
+4. If the run is Green, restore the element.
+5. Repeat sub-steps 3 and 4 once for each listed element.
+- Post: Each element that is left made the Loop Green when it alone was removed.
+- Next: S7.
 
-### Tighten the loop
+### S6. Ask for what a Loop needs
+1. Tell the user that you cannot build a Loop, and list each way you tried.
+2. If the Symptom shows only in a CI run you cannot run locally, apply "A CI run" in `LOOPS.md`.
+3. Ask the user for one of these, then wait:
+   - access to an environment that reproduces the Symptom
+   - a redacted captured artifact: HAR file, log dump, core dump, or screen recording with timestamps
+   - permission to add temporary production instrumentation
+- MUST NOT go to S7 or apply a fix without a Loop.
+- Post: The user gave one of the three.
+- Next: S2.
 
-Treat the loop as a product. Once you have _a_ loop, **tighten** it:
-
-- Can I make it faster? (Cache setup, skip unrelated init, narrow the test scope.)
-- Can I make the signal sharper? (Assert on the specific symptom, not "didn't crash".)
-- Can I make it more deterministic? (Pin time, seed RNG, isolate filesystem, freeze network.)
-
-### Non-deterministic bugs
-
-The goal is not a clean repro but a **higher reproduction rate**. Loop the trigger 100×, parallelise, add stress, narrow timing windows, inject sleeps. A 50%-flake bug is debuggable; 1% is not, so keep raising the rate until it's debuggable.
-
-### Completion criterion: a tight loop that goes red
-
-Phase 1 is done when the loop is **tight** and **red-capable**: you can name **one command** (a script path, a test invocation, a curl) that you have **already run at least once** (show the invocation and its output, redacted), and that is:
-
-- [ ] **Red-capable**: it drives the actual bug code path and asserts the **user's exact symptom**, so it can go red on this bug and green once fixed. Not "runs without erroring"; it must be able to _catch this specific bug_.
-- [ ] **Deterministic**: same verdict every run (flaky bugs: a pinned, high reproduction rate, per above).
-- [ ] **Fast**: seconds, not minutes.
-- [ ] **Agent-runnable**: you can run it unattended; a human in the loop only via `scripts/hitl-loop.template.sh`.
-
-If you catch yourself reading code to build a theory before this command exists, **stop: jumping straight to a hypothesis is the exact failure this skill prevents.** No red-capable command, no Phase 2.
-
-## Phase 2: Reproduce + minimise
-
-Run the loop. Watch it go red as the bug appears.
-
-Confirm:
-
-- [ ] The loop produces the failure mode the **user** described, not a different failure that happens to be nearby. Wrong bug = wrong fix.
-- [ ] The failure is reproducible across multiple runs (or, for non-deterministic bugs, reproducible at a high enough rate to debug against).
-- [ ] You have captured the exact symptom (error message, wrong output, slow timing) so later phases can verify the fix actually addresses it.
-
-### Minimise
-
-Once it's red, shrink the repro to the **smallest scenario that still goes red**. Cut inputs, callers, config, data, and steps **one at a time**, re-running the loop after each cut, and keep only what's load-bearing for the failure.
-
-Done when **every remaining element is load-bearing**: removing any one of them makes the loop go green.
-
-Do not proceed until you have reproduced **and** minimised.
-
-## Phases 3 to 6
-
-With a tight red loop and a minimised repro in hand, the rest is mechanical: **3** generate
-3-5 ranked falsifiable hypotheses and show the list before testing; **4** instrument one
-variable at a time, every debug line carrying a unique tag; **5** write the regression test
-at a correct seam before the fix (this is the `tdd` loop pointed at one bug), and if no
-correct seam exists, that is the finding; **6** clean up — repro gone, test passing,
-instrumentation grepped out, harnesses swept. In full:
-[`AFTER-THE-LOOP.md`](AFTER-THE-LOOP.md).
-
+## DONE
+Report: the Symptom, the Loop, the confirmed hypothesis, the fix, the regression test or the "no correct seam" finding, each skipped step with its reason. After a hand-over to `perf` (S8), report the ones that exist.

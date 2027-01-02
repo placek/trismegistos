@@ -25,8 +25,8 @@ the two disagree.
 | Category | Answers | Test | Shape |
 |---|---|---|---|
 | **Rule skill** | *What is always true here?* | It holds no steps to run, and it is the single home of one concern: other skills cite it instead of restating it | Flat reference, consulted whenever its concern is touched |
-| **Procedure** | *How do I do this one thing?* | One job, one run, one completion criterion; it holds no state that outlives the run | Ordered steps, plus the reference those steps need |
-| **Orchestrator** | *Which skill runs next?* | It decides order, holds the gates, and records where a run got to; it decides nothing a rule or a procedure already decides | Stages, each delegating to another skill |
+| **Procedure** | *How do I do this one thing?* | One job, one run, one completion criterion; it holds no state that outlives the run | Ordered steps in the strict format (`authoring/STRICT-FORMAT.md`), plus the reference those steps need |
+| **Orchestrator** | *Which skill runs next?* | It decides order, holds the gates, and records where a run got to; it decides nothing a rule or a procedure already decides | Stages in the strict format, each delegating to another skill |
 
 Two consequences bind every skill in this directory:
 

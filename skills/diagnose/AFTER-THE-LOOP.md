@@ -1,58 +1,62 @@
 # Phases 3 to 6: hypothesise, instrument, fix, clean up
 
-Reached from `diagnose` once the loop is tight and red and the repro is minimised.
-Mechanical by comparison with phase 1, and skipped only with an explicit reason.
+Reached from `diagnose` S5, once the Loop is Tight and Red and the scenario is minimised.
+Steps S7 to S11 of that skill: its terms, its "In every step" rules and its DONE hold here.
 
-## Phase 3: Hypothesise
+### S7. Rank the hypotheses (phase 3)
+1. Write 3 to 5 hypotheses, without any that S8 falsified, each in this format:
+   "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse."
+2. Sharpen or discard each one that states no such prediction.
+3. Rank them, the most likely cause first.
+4. Show the user the ranked list before you test any of them.
+5. Go on without waiting. If a reply re-ranks the list or rules one out, use the changed list.
+- Post: The list you showed holds 3 to 5 ranked hypotheses, each with a prediction.
 
-Generate **3–5 ranked hypotheses** before testing any of them. Single-hypothesis generation anchors on the first plausible idea.
+### S8. Test the hypotheses (phase 4)
+1. If the task is to reach a number the spec agreed, load `perf` (`skill_view`) and go to Next.
+   A regression stays here: it was fast, it is not, and nothing says why.
+2. Take the highest-ranked hypothesis that is not yet tested.
+3. Choose one probe that tests its prediction, the first of these that applies:
+   - Slow timing: a baseline measurement (timing harness, `performance.now()`, profiler or query plan), then a bisection against it.
+   - A debugger or a REPL is available: an inspection there. One breakpoint beats ten logs.
+   - Any other case: a targeted log at a boundary that separates the hypotheses.
+4. Start each debug log line with one tag for the whole run: `[DEBUG-<4 hex digits>]`, such as `[DEBUG-a4f2]`.
+5. Change one variable, and only one, then run the Loop.
+6. Record the hypothesis as confirmed or falsified.
+7. If it is falsified, repeat from sub-step 2 until each hypothesis on the list is tested.
+- MUST NOT add a probe that tests no prediction from S7, or "log everything and grep".
+- For slow timing, MUST measure before you fix. SHOULD NOT probe with a log, unless the environment has no timing harness, profiler or query plan.
+- Post: One hypothesis is recorded as confirmed by a run of the Loop.
+- Next: Sub-step 1 loaded `perf` → DONE.
+- Next: Every hypothesis is falsified → S7.
 
-Each hypothesis must be **falsifiable**: state the prediction it makes.
+### S9. Write the regression test (phase 5)
+1. Load `tdd` (`skill_view`). Its rules on seams, red before green and which tests to keep hold in full.
+2. Look for a correct seam: a test there exercises the real bug pattern as it occurs at the call site.
+3. If one exists, turn the minimised scenario into a test at that seam.
+4. Run the test.
+5. If none exists, record the finding "no correct seam": the architecture prevents locking this bug down.
+- MUST NOT test at a seam that cannot reproduce the callers or the chain that triggered the bug: it gives false confidence. Example: a single-caller test when the bug needs several callers.
+- MUST NOT apply the fix in this step.
+- Post: The test fails with the Symptom, or the "no correct seam" finding is recorded.
 
-> Format: "If <X> is the cause, then <changing Y> will make the bug disappear / <changing Z> will make it worse."
+### S10. Apply the fix (phase 5)
+1. Apply the fix.
+2. If S9 wrote a test, run it.
+3. Do a Count of the Loop with its original scenario (S5).
+4. If the test fails or a run is Red, correct the fix and repeat sub-steps 2 and 3.
+- Post: The Count prints `red=0`, and the test from S9 passes or S9 wrote no test.
 
-If you cannot state the prediction, the hypothesis is a vibe: discard or sharpen it.
-
-**Show the ranked list to the user before testing.** They often have domain knowledge that re-ranks instantly ("we just deployed a change to #3"), or know hypotheses they've already ruled out. Cheap checkpoint, big time saver. Don't block on it; proceed with your ranking if the user is AFK.
-
-## Phase 4: Instrument
-
-Each probe must map to a specific prediction from Phase 3. **Change one variable at a time.**
-
-Tool preference:
-
-1. **Debugger / REPL inspection** if the env supports it. One breakpoint beats ten logs.
-2. **Targeted logs** at the boundaries that distinguish hypotheses.
-3. Never "log everything and grep".
-
-**Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
-
-**Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second. A regression is this skill's: it was fast, it is not, and nothing says why. Work to a number the spec agreed belongs to `perf` instead (`skill_view`), which draws that line in full.
-
-## Phase 5: Fix + regression test
-
-This phase is the `tdd` loop (`skill_view`) pointed at one bug: seams, red before green, and what makes a test worth keeping are its rules, and they hold here in full. What a bug adds is one check on the seam.
-
-Write the regression test **before the fix**, but only if there is a **correct seam** for it.
-
-A correct seam is one where the test exercises the **real bug pattern** as it occurs at the call site. If the only available seam is too shallow (single-caller test when the bug needs multiple callers, unit test that can't replicate the chain that triggered the bug), a regression test there gives false confidence.
-
-**If no correct seam exists, that itself is the finding.** Note it. The codebase architecture is preventing the bug from being locked down. Flag this for the next phase.
-
-If a correct seam exists:
-
-1. Turn the minimised repro into a failing test at that seam.
-2. Watch it fail.
-3. Apply the fix.
-4. Watch it pass.
-5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
-
-## Phase 6: Cleanup
-
-Required before declaring done:
-
-- [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
-- [ ] Regression test passes (or absence of seam is documented)
-- [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
-- [ ] Throwaway harnesses and prototypes gone from the repo; what is left sits under the scratch root (`scratch`), which the session-end sweep clears
-- [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns
+### S11. Clean up (phase 6)
+1. Run `grep -rnF "<debug tag>" .` and remove each line it prints.
+2. Run the Loop with its original scenario.
+3. If S9 wrote a test, run it.
+4. Delete from the repo each throwaway harness and prototype that this run added, and no other file.
+5. Move a throwaway file you keep under the scratch root (`scratch`), which the session-end sweep clears.
+6. If a commit or a pull request carries the fix, write the confirmed hypothesis in its message.
+- Post: All five are true. They are required before DONE.
+  - The Loop is Green with its original scenario, or S10 was skipped.
+  - The regression test passes, or the "no correct seam" finding is recorded, or S9 was skipped.
+  - The grep of sub-step 1 prints nothing.
+  - `git status --short` lists no throwaway harness and no prototype.
+  - The confirmed hypothesis is in the commit or pull request message, or no commit carries the fix.

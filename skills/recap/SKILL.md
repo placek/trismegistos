@@ -9,97 +9,82 @@ metadata:
 
 # Recap
 
-A message back to the person who reported the task: a client, a PM, a PO. Ready to paste
-into a mail or a chat, written the way the author would write to a colleague rather than the
-way somebody files a report.
+A plain-text message back to the reporter: the client, PM or PO who reported the task. They
+are not technical and have not read the code. `report` starts from the session and saves a
+document; `recap` starts from the reported text.
 
-The reader is not technical and has not read the code. They get the **outcome**, not the road
-to it. The author fills in details when somebody asks for them — the message is meant to
-provoke questions, not pre-empt them.
+Numbered steps; `method` holds the defaults.
 
-Beside `report`, not instead of it: `report` starts from the session and saves a document;
-`recap` starts from the **text of the report that came in** and hands back plain text.
+- `tasks` (required): the tasks the author (the user) asked about when starting this skill, and nothing beside them.
+- `save_path` (default: none): the file the author asked to save the message to.
+- "Reported text": the reporter's original words: a pasted mail, a quote, a bug description.
+- "Side fact": the state of a task outside `tasks`, a discovery along the way, a curiosity from the data, a fix made in passing.
+- "Test": does this fact change what the reporter will see or decide?
+- "Code name": the name of a table, column, function, migration or file.
 
-## Start from what was reported
+### S1. Find the reported text
+1. Find the reported text for `tasks` in the conversation.
+2. If there is none, ask the author for it.
+- MUST NOT write a message from the change history alone.
+- Post: the reported text is in the conversation.
 
-Work from the original text: the pasted mail, the quote („Szymon pisał: …"), the bug
-description. Two things come out of it — what the reporter expected, and the words they
-described the symptom in. Their own numbers, dates and names go back into the message; that
-is how they recognise it is about their case.
+### S2. Read the reported text
+1. Note what the reporter expected.
+2. Note the words they used for the symptom.
+3. Note their own numbers, dates and names.
+4. If it has an identifier or names its source, note it.
+5. Note its language.
+- Post: you can quote the expectation and the symptom words, and name the language.
 
-With no reported text, ask for it and stop. A recap written from the change history alone
-describes the author's work rather than the reporter's problem.
+### S3. Select the facts
+1. List the facts of `tasks`: the cause, the fix, the state now, what is missing from outside.
+2. Put the Test to each fact.
+3. If a fact fails the Test, drop it: it stays with the author.
+4. If a side fact explains no cause, decision or shape of the fix, drop it.
+- Post: each kept fact passed 3 and 4.
 
-## Scope: one thread
+### S4. Write the message
+1. If you have not read [`EXAMPLE.md`](EXAMPLE.md), read it: a sample of the register, not a template.
+2. Write the message from the kept facts, in the language of S2.5.
+- Goal: the reporter gets the outcome, not the road to it. The message provokes questions; the author answers them later.
+- Content:
+  - The first sentence names the matter, with the identifier or source if there is one, and says where it stands: „zadanie 2 z listy Tandemu", „błąd `P-4471`", „to, co Mietek zgłaszał w Prospektorze".
+  - Then two paragraphs, Before and After, and a third if something is needed.
+  - Before: what was wrong, what the reporter got out of it, and the cause: not "the date was wrong" but "we were counting it from any old visit to the workshop". For a wish, the expectation goes here.
+  - After: what had to be done and how it looks now. Only here is detail a virtue: describe the mechanism to the end, edge cases included.
+  - What is needed: what is missing from outside, what we wait for, what happens when we get it. A request to a named person or company, not a list of gaps.
+  - Each kept fact is whole, but broad: that we counted from the wrong date, not which column it came from.
+  - The numbers, dates and names of S2.3 are in it. A side fact is not announced as one.
+- Register: as the author writes to a colleague, not as somebody files a report.
+  - First person, indicative. Plural for the team's work („liczyliśmy", „potrzebujemy"), singular where the author speaks for himself („wiem, że są harmonogramy takich przeglądów").
+  - Words the reporter would say when talking about this case: „system brał", „auto pokazuje", „to zależy od modelu i silnika".
+- Format: plain text, a blank line between paragraphs.
+  - A paragraph opens with a sentence, or with a lead-in of at most six words and a colon („Co było nie tak:"). The text runs on in the same line.
+  - The dash is `-`, the quote mark is `"`. An aside goes after a `-` or in brackets.
+  - The report's identifiers and codes take backticks. Nothing else is formatted.
+- MUST NOT put a Code name in the message.
+- Post: the message has a first sentence, a Before paragraph and an After paragraph.
 
-The message covers **only** the tasks the author asked about when starting this skill. Out
-of it stay: the state of neighbouring reports, things discovered along the way, curiosities
-that fell out of the data, and fixes made in passing.
+### S5. Check the message
+1. The first sentence is a completion claim: if it says "done" or "works" without evidence (`verify`), write the state you have evidence for.
+2. Confirm that it says what the message is about and whether that is done.
+3. Confirm that Before names the cause or says that it is not known yet, or for a wish the expectation.
+4. Confirm that every fact passed the Test.
+5. Confirm that the message holds no Code name.
+6. If a confirmation fails, correct the message and repeat 1 to 5.
+- Post: 2 to 5 are true, and the first sentence claims nothing without evidence.
 
-A side fact goes in only when it explains a cause, a decision or the shape of the solution,
-without announcing that it is a side one.
+### S6. Hand the message over
+1. Put the message in your answer, ready to copy into a mail or a chat.
+2. If the author asked for a file and named no path, ask for the path.
+3. If `save_path` exists already, ask for a yes to replace it, or for another path.
+4. If `save_path` is set, save the message to it.
+- MUST NOT save to a file the author did not ask for.
+- Post: the answer holds the message, and `test -f` finds `save_path` if it is set.
+- Next: `save_path` existed and the author gave neither → STOP, file unchanged.
 
-Every fact takes one test: **does it change what the reporter will see or decide?** If not,
-it stays with the author.
+## STOP
+Report what is missing, or which confirmation failed.
 
-A fact that passed is kept **whole** and written **broadly**: the reporter is to know that
-we were counting from the wrong date, without the name of the column we took it from.
-
-## Shape: before, after, what is needed
-
-The first sentence names what the recap is about and says where the matter stands.
-Descriptively, and with the report's identifier or source when it has one („zadanie 2 z listy
-Tandemu", „błąd `P-4471`", „to, co Mietek zgłaszał w Prospektorze").
-
-Then two or three paragraphs.
-
-**Before** — what was wrong and what the reporter got out of it. The **cause** belongs here,
-not the symptom alone: not "the date was wrong" but "we were counting it from any old visit
-to the workshop". When the report was a wish rather than a fault, this is where the
-expectations go.
-
-**After** — what had to be done and how it looks now. The mechanism of the fix described to
-the end, edge cases included. This is the one place where detail is a virtue: it is how the
-reporter works out whether their problem is really gone.
-
-**What is needed**, when something is — what is missing from outside, what we are waiting
-for, and what happens when we get it. As a request to a named person or company, not as a
-list of gaps.
-
-## Register
-
-First person. Plural where it is the team's work („liczyliśmy", „zmieniliśmy",
-„potrzebujemy"), singular where the author speaks for himself („wiem, że są harmonogramy
-takich przeglądów"). Indicative mood — you are writing about what is.
-
-The vocabulary of a conversation over coffee: „system brał", „auto pokazuje", „to zależy od
-modelu i silnika". Table, function, migration and file names stay with the author.
-
-**The reporter's language** — Polish if they wrote in Polish.
-
-## Writing the message
-
-Plain text, paragraphs separated by a blank line. A paragraph opens with a sentence, or with
-a short lead-in ending in a colon („Co było nie tak:", „Czego potrzebujemy od Tandemu:")
-after which the text runs on in the same line.
-
-The dash is `-`. The quote mark is `"`. An aside goes after a `-` or in brackets.
-Identifiers and codes take backticks, and that is the end of the formatting.
-
-## How it sounds
-
-Read [`EXAMPLE.md`](EXAMPLE.md) before the first recap of a thread: a sample of the
-register, not a template.
-
-## Before you hand the text over
-
-A recap's first sentence is a **completion claim**, and `verify` binds it: "done" and "works"
-reach a client only with evidence from this session. Without it, write the state you actually
-have.
-
-Then confirm that the first sentence says what the message is about and whether it is done,
-the before names the cause, every fact passed the "see or decide" test, and no file,
-function or migration name got in.
-
-Hand the text back in your answer, ready to copy. Save it to a file only when the author asks
-for that.
+## DONE
+Report: the message, and `save_path` if it is set.

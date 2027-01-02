@@ -9,61 +9,64 @@ metadata:
 
 # Domain Model
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. Merely reading `CONTEXT.md` for vocabulary is not this skill.
+Numbered steps; `method` holds the defaults. One pass through the steps serves one user message, and the number of passes has no maximum. Reading `CONTEXT.md` for vocabulary alone is not this skill.
 
-## File structure
+- "Context": one area of the project with its own `CONTEXT.md`. A repo with no `CONTEXT-MAP.md` at the root is one Context.
+- "Term": the one word for a concept that is specific to the Context, not a general programming concept.
+- "Resolved": the user stated or confirmed one meaning for the Term.
+- "Decision": a choice between alternatives that this session settled.
 
-Most repos have a single context:
+### S1. Choose the Context
+1. If `CONTEXT-MAP.md` exists at the root, choose the Context in it that the topic belongs to.
+2. If two or more Contexts fit the topic, or none fits, ask the user which one.
+3. If the Context has a `CONTEXT.md` that you have not read yet, read it.
+- MUST NOT create a file here. S3 and S6 create one when there is something to write.
+- Post: One Context is chosen, and its `CONTEXT.md` was read or does not exist.
+- Next: You asked the user which Context → S1, at the next message.
 
-```
-/
-├── CONTEXT.md
-└── docs/decisions/0001-event-sourced-orders.md
-```
+### S2. Challenge the message
+Put each challenge in the reply to the message that caused it.
+1. If the user gives a Term a meaning other than its entry, ask which one is right.
+   "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
+2. If a word can name two or more concepts, or its meaning is not fixed, propose one precise Term.
+   "You're saying 'account': do you mean the Customer or the User? Those are different things."
+3. If the user discusses how concepts relate, invent one concrete scenario that probes an edge case.
+4. Ask where the boundary between the concepts lies in that scenario.
+5. If the user states how something works, read the code that does it.
+6. If the code contradicts the statement, ask which is right.
+   "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
+- Post: Each condition that was true has its question, proposal or scenario in the reply.
+- Next: A Term is Resolved → S3.
+- Next: A Decision was settled → S4.
+- Next: The discussion ended, or the skill that loaded this one finished → DONE.
+- Next: Any other case → S1, at the next message.
 
-If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
+### S3. Write the Term
+1. If the Context has no `CONTEXT.md`, create it.
+2. Add or rewrite the entry of each Resolved Term, in the format of [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md).
+- MUST write the entry in the turn in which the Term is Resolved, not in a batch later.
+- `CONTEXT.md` is a glossary and nothing else. MUST NOT write a spec, a scratch note, or how the code does something: a file, function, type, library or algorithm.
+- Post: `grep -c '^\*\*<Term>\*\*:' <CONTEXT.md>` prints 1 for each Resolved Term.
+- Next: Post is true, and the same message settled a Decision → S4.
+- Next: S1, at the next message.
 
-```
-/
-├── CONTEXT-MAP.md
-├── docs/decisions/                   ← system-wide decisions
-└── src/ordering/
-    ├── CONTEXT.md
-    └── docs/decisions/               ← context-specific decisions
-```
+### S4. Test the Decision
+1. For each Decision of the message, answer the three tests in [ADR-FORMAT.md](./ADR-FORMAT.md), each with yes or no and one reason:
+   hard to reverse, surprising without context, the result of a real trade-off.
+- Post: Each Decision has three answers, each with a reason.
+- Next: No Decision has three times yes → S1, at the next message, with no ADR.
 
-Create files lazily: only when you have something to write. If no `CONTEXT.md` exists, create one when the first term is resolved. If no `docs/decisions/` exists, create it when the first ADR is needed.
+### S5. Offer the ADR
+1. Ask the user, once for each Decision with three times yes, whether to record it as an ADR.
+2. Read the answer in the next message.
+- Post: The user answered yes for at least one.
+- Next: Any other answer → S1, for the message that holds it, with no ADR.
 
-## During the session
+### S6. Write the ADR
+1. For each yes, choose the directory and the number as ADR-FORMAT.md states. Create the directory if it does not exist.
+2. Write the file and its index entry as `docs` directs.
+- Post: `ls <directory>/<NNNN>-*.md` prints each new file.
+- Next: S1, for the message that holds the answer.
 
-### Challenge against the glossary
-
-When the user uses a term that conflicts with the existing language in `CONTEXT.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
-
-### Sharpen fuzzy language
-
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
-
-### Discuss concrete scenarios
-
-When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
-
-### Cross-reference with code
-
-When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
-
-### Update CONTEXT.md inline
-
-When a term is resolved, update `CONTEXT.md` right there. Don't batch these up: capture them as they happen. Use the format in [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md).
-
-`CONTEXT.md` should be totally devoid of implementation details. Do not treat `CONTEXT.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
-
-### Offer ADRs sparingly
-
-Only offer to create an ADR when all three are true:
-
-1. **Hard to reverse**: the cost of changing your mind later is meaningful
-2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
-3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
-
-If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
+## DONE
+Report: each Term written with the path of its `CONTEXT.md`, each ADR path, each ADR offer the user declined.

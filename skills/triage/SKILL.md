@@ -9,79 +9,110 @@ metadata:
 
 # Triage
 
-Move issues in the `docs/issues/` directory through a small state machine of triage roles.
+Numbered steps; `method` holds the defaults. An issue is a markdown file under `docs/issues/`,
+outside `out-of-scope/`. `request` is the maintainer's words after `/triage`.
 
-An issue is a markdown file under `docs/issues/` (layout, fields, `## Comments`: the `issues` skill, via `skill_view`). Triage notes go under `## Comments`, newest last.
+- "Triage state": `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` or `wontfix`.
+- "Outcome": the Triage state, and the `Type:` (`bug` or `enhancement`) if any, that the maintainer last approved or named.
+- "New comment": a comment below the last `### Triage Notes` comment.
+- "Unusual transition": the `Status:` before the change is not: none, `needs-triage`, or `needs-info` with a New comment.
 
-## Reference docs
+### S1. Route the request
+1. Load `issues` with `skill_view`.
+2. If `request` names an issue, run `grep -c '^Status:' <file>`.
+- Post: sub-step 2 printed a number, or `request` names no issue.
+- Next: the number is above 1 → STOP.
+- Next: `request` names a `Status:` value that is not a Triage state → STOP.
+- Next: Post is true, and `request` names an issue and a Triage state → S8.
+- Next: Post is true, and `request` names an issue → S3.
 
-- [AGENT-BRIEF.md](AGENT-BRIEF.md): how to write durable agent briefs
-- [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md): how the `docs/issues/out-of-scope/` knowledge base works
+### S2. Show what needs attention
+1. Run `grep -rL '^Status:' docs/issues` and `grep -rl '^Status: needs-' docs/issues`.
+2. Bucket the issues: no status, `needs-triage`, `needs-info` with a New comment. Skip the rest.
+3. Sort each bucket oldest first: first-commit date, else file modification time.
+4. Show each bucket's count and one line per issue.
+5. Ask the maintainer to pick one issue.
+- Post: the maintainer picked an issue, or none.
+- Next: an issue → S1, with the pick as `request`. S2 runs at most 2 times.
+- Next: none → DONE.
 
-## Roles
+### S3. Gather context
+1. Read the whole issue file, and run `git log --follow -- <file>`.
+2. Mark each question in prior Triage Notes as answered or open.
+3. Explore the code the issue touches, using the project's glossary and the ADRs of that area.
+4. Search the code for the behaviour the issue asks for, by domain concept, not only by its words.
+5. Record each place searched, and whether an implementation exists.
+6. Record each `docs/issues/out-of-scope/` file that matches the issue by concept.
+- Post: your notes hold what sub-steps 2, 5 and 6 found.
+- Next: an out-of-scope file matches → OS1 in [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md).
 
-Triage sets `needs-triage`,
-`needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`; it never sets
-`in-progress` or `done`, which belong to whoever does the work.
+### S4. Recommend
+1. Tell the maintainer the `Type:` and the Triage state you recommend, with reasons.
+2. Summarise that code, where you searched, and whether the issue is already implemented.
+3. If prior Triage Notes exist, show which open questions the reporter answered.
+4. If the change is an Unusual transition, say so.
+5. Wait for the maintainer's direction.
+- Post: an Outcome exists.
 
-Every triaged issue should carry exactly one category role and one state role. If an issue has more than one `Status:` line, flag it and ask the maintainer before doing anything else.
+### S5. Verify the claim
+1. For a `bug`, run the reporter's steps.
+2. For an `enhancement`, compare the current behaviour the issue states with the code.
+3. Report one result: "confirmed" with the code path, "failed", or "insufficient detail", which points to `needs-info`.
+- Post: the report holds exactly one result.
+- Next: the Outcome is `ready-for-agent` or `ready-for-human`, and the maintainer approved it before a "failed" or "insufficient detail" → S4.
 
-State transitions: an issue with no `Status:` line normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time; flag transitions that look unusual and ask before proceeding.
+### S6. Grill the issue
+1. Go to S7, unless the Outcome is `ready-for-agent` or `ready-for-human` and a section of the brief template ([AGENT-BRIEF.md](AGENT-BRIEF.md)) has no content yet.
+2. Load `grill` and `domain` with `skill_view`.
+3. Run `grill` on the issue. `grill` owns the rounds and their limit.
+4. As each decision lands, update `CONTEXT.md` and the ADRs as `domain` states.
+- MUST NOT ask a question that Triage Notes or a comment already answers.
+- Post: each section of the brief template has content.
 
-The maintainer invokes `/triage` and says in natural language what they want.
+### S7. Apply the Outcome
+1. Find the Outcome's row. A `wontfix` needs its reason and the type (the Outcome's, else the issue's `Type:` line).
+2. If the row names OS2, go there before any edit.
+3. Set `Status:` to the Triage state, and `Type:` if the Outcome names one.
+4. Append the row's comment under `## Comments`, below the newest one.
 
-## Show what needs attention
+| Outcome | Comment |
+|---|---|
+| `ready-for-agent` | An agent brief ([AGENT-BRIEF.md](AGENT-BRIEF.md)). After S8, only if the maintainer asked for one. |
+| `ready-for-human` | The same structure, plus why it cannot be delegated (judgment calls, external access, design decisions, manual testing). |
+| `needs-info` | Triage Notes, from the template below. |
+| `wontfix`, already implemented | Where the implementation lives. MUST NOT write to `out-of-scope/`. |
+| `wontfix`, rejected `bug` | The reason, in at most three sentences. |
+| `wontfix`, rejected `enhancement` | None here: OS2 in [OUT-OF-SCOPE.md](OUT-OF-SCOPE.md) writes everything. |
+| `needs-triage` | Optional: what this run established. |
 
-Scan every markdown file under `docs/issues/` (for example `grep -rL '^Status:' docs/issues` and `grep -rl '^Status: needs-' docs/issues`) and present three buckets, oldest first (by git history, or file modification time):
-
-1. **No status**: never triaged.
-2. **`needs-triage`**: evaluation in progress.
-3. **`needs-info` with new comments since the last triage notes**: needs re-evaluation.
-
-Show counts and a one-line summary per item. Let the maintainer pick.
-
-## Triage a specific issue
-
-1. **Gather context.** Read the full issue file (body, roles, `## Comments`, and its git history). Parse any prior triage notes so you don't re-ask resolved questions. Explore the codebase using the project's domain glossary, respecting ADRs in the area. Run two checks against the codebase: (a) **redundancy**: search for an existing implementation of the requested behavior by domain concept (not just the request's wording), and report where you looked. If found, it's an already-implemented `wontfix` (step 5). (b) **prior rejection**: read `docs/issues/out-of-scope/*.md` and surface any that resembles this request.
-
-2. **Recommend.** Tell the maintainer your category and state recommendation with reasoning, plus a brief codebase summary relevant to the request (including whether it's already implemented). Wait for direction.
-
-3. **Verify the claim.** Before any grilling, check that the claim holds up. For a bug, reproduce it from the reporter's steps. Report what happened: confirmed (with code path), failed, or insufficient detail (a strong `needs-info` signal). A confirmed verification makes a much stronger agent brief.
-
-4. **Grill (if needed).** If the request needs fleshing out, load two skills with `skill_view` (`grill` and `domain`) and grill it into shape a round of questions at a time, sharpening domain terms and updating `CONTEXT.md`/ADRs inline as decisions land.
-
-5. **Apply the outcome** by editing the `Status:` and `Type:` lines, then:
-   - `ready-for-agent`: append an agent brief under `## Comments` ([AGENT-BRIEF.md](AGENT-BRIEF.md)).
-   - `ready-for-human`: same structure as an agent brief, but note why it can't be delegated (judgment calls, external access, design decisions, manual testing).
-   - `needs-info`: append triage notes (template below).
-   - For `wontfix`, the comment depends on *why*:
-     - **Already implemented**: the change already exists in the codebase. Point to where it lives; do **not** write to `docs/issues/out-of-scope/` (that KB is for *rejected* requests, not built ones).
-     - **Rejected (bug)**: append a short explanation.
-     - **Rejected (enhancement)**: write to `docs/issues/out-of-scope/` and link to it from a comment ([OUT-OF-SCOPE.md](OUT-OF-SCOPE.md)).
-   - `needs-triage`: set the role. Optional comment if there's partial progress.
-
-## Quick state override
-
-If the maintainer says "move login-timeout to ready-for-agent", trust them and set the role directly. Confirm what you're about to do (role changes, comment), then act. Skip grilling. If moving to `ready-for-agent` without a grilling session, ask whether they want to write an agent brief.
-
-## Needs-info template
+- MUST NOT set `in-progress` or `done`.
+- Post: `grep -c '^Status:' <file>` prints 1; that line holds the Triage state; the row's comment, if any, is last.
+- Next: no row matches → STOP.
+- Next: Post is true → DONE.
 
 ```markdown
 ### Triage Notes
 
 **What we've established so far:**
 
-- point 1
-- point 2
+- <each point the grilling resolved>
 
 **What we still need from you:**
 
-- question 1
-- question 2
+- <a question that asks for one fact the reporter can supply>
 ```
 
-Capture everything resolved during grilling under "established so far". Questions must be specific and actionable.
+### S8. Confirm a quick override
+1. If the Outcome is `ready-for-agent` and no grilling ran in this session, ask whether to write an agent brief.
+2. If the Outcome is `wontfix`, ask for the reason if `request` gives none, and for the type if the issue has no `Type:`.
+3. State the `Status:` change, the comment you will write, and whether it is an Unusual transition.
+4. Wait for the maintainer's yes.
+- MUST NOT load `grill`.
+- Post: the maintainer said yes to the stated change.
+- Next: Post is true → S7.
 
-## Resuming a previous session
+## STOP
+Also report the question for the maintainer. Change no file.
 
-If prior triage notes exist in the issue file, read them, check whether the reporter has answered any outstanding questions, and present an updated picture before continuing. Don't re-ask resolved questions.
+## DONE
+Report: the issue, its `Status:` before and after, the comment written, the S5 result, each out-of-scope file changed. After S2 with no pick: the bucket counts.

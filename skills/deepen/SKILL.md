@@ -9,67 +9,69 @@ metadata:
 
 # Deepen
 
-Surface architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
+Numbered steps; `method` holds the defaults.
 
-This command is _informed_ by the project's domain model and built on a shared design vocabulary:
+- `direction` (default: none): a module, a subsystem or a pain point that the user named.
+- "Candidate": a refactor that turns shallow modules into a deep one, for testability and
+  AI-navigability.
 
-- Load the `design` skill (`skill_view`) for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion.
-- The domain language in `CONTEXT.md` gives names to good seams; ADRs in `docs/decisions/` record decisions this command should not re-litigate.
+### S1. Load the vocabulary
+- Pre: the working directory is the codebase to scan.
+1. Load `design` (`skill_view`): its glossary and its principles.
+2. If `CONTEXT.md` exists, read it.
+3. If `docs/decisions/` exists, read each ADR in it.
+- Post: `design` is loaded.
 
-## Process
+### S2. Choose the scope
+1. If `direction` is set, it is the scope. Skip sub-steps 2 to 4.
+2. Run `git log --format= --name-only -200 | grep . | sort | uniq -c | sort -rn | head -20`.
+3. If 5 or more of those commits changed a file, the scope is each such file with its directory.
+4. If no file reaches 5, the scope is the whole codebase.
+- Post: the scope is `direction`, a list of paths, or "whole codebase".
 
-### 1. Explore
+### S3. Find the Candidates
+1. Count the files in the scope: `git ls-files -- <path> | wc -l`.
+2. If there are more than 50, send the scan as one `delegate` card. If not, read the code yourself.
+3. Record each friction below, with its paths:
+   - One concept needs many small modules to understand.
+   - A module is shallow: its interface is nearly as complex as its implementation.
+   - Pure functions were extracted only for testability, and the bugs are in how they are called (no locality).
+   - Tightly-coupled modules leak across their seams.
+   - Code is untested, or hard to test through its interface.
+4. Apply the deletion test (`design`) to each module recorded as shallow.
+5. If deleting it would only move the complexity, remove that friction.
+6. Write the Candidates that the remaining frictions support, in the exact terms of `design`.
+7. If a Candidate contradicts an ADR, keep it only with a one-sentence reason, from a friction, to reopen the ADR.
+- MUST NOT propose an interface before S6.
+- Post: each Candidate names its files and one friction or more.
+- Next: the scan found no Candidate → DONE.
 
-**Scope before you scan: YAGNI.** Deepening a module pays off by making future changes to it easier, so put extra weight on the parts of the codebase that have recently changed. Decide *where* to look before you look:
+### S4. Write the report
+1. Write `architecture-review-<timestamp>.html` in the scratch root (`scratch`), with `date +%Y%m%d-%H%M%S` as the timestamp.
+2. Follow [HTML-REPORT.md](HTML-REPORT.md): one card for each Candidate, then the Top recommendation.
+3. Name the domain in `CONTEXT.md` terms and the architecture in `design` terms.
+4. Open it: `xdg-open <path>` on Linux, `open <path>` on macOS, `start <path>` on Windows. If that fails, continue.
+5. Tell the user its absolute path.
+- MUST NOT write the report inside the repository.
+- Post: `test -s <path>` exits 0, and `git status --short` does not list the report.
 
-- If the user named a direction (a module, a subsystem, a pain point), take it, and skip the inference below.
-- Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
+### S5. Ask for the pick
+1. Ask the user: "Which of these would you like to explore?" Wait for the answer.
+- Post: the user named the Candidates to explore, or none.
+- Next: the user named none → DONE.
 
-Then walk the codebase yourself (a large codebase: one card through `delegate`). Explore organically and note where you experience friction:
+### S6. Grill one picked Candidate
+1. Load `grill` and `domain` (`skill_view`).
+2. Run `grill` on the Candidate: constraints, dependencies, shape of the deepened module, what sits behind the seam, which tests survive.
+3. During the grill, do each of these when its condition becomes true:
+   - The module is named after a concept that `CONTEXT.md` lacks: add the term (`domain`). Create the file if it does not exist.
+   - The conversation sharpens a fuzzy term: update `CONTEXT.md` at once.
+   - The user rejects the Candidate for a reason that a later run needs to not suggest it again: ask
+     "Want me to record this as an ADR so future architecture reviews don't re-suggest it?"
+     On a yes, write the ADR (`domain`). Do not ask for "not worth it right now" or a self-evident reason.
+   - The user asks for alternative interfaces: run the design-it-twice pattern of `design`.
+- Post: the `grill` frontier is empty, or the user rejected the Candidate.
+- Next: Post is true, and a picked Candidate has not been through S6 → S6, once for each Candidate.
 
-- Where does understanding one concept require bouncing between many small modules?
-- Where are modules **shallow**, with an interface nearly as complex as the implementation?
-- Where have pure functions been extracted just for testability, but the real bugs hide in how they're called (no **locality**)?
-- Where do tightly-coupled modules leak across their seams?
-- Which parts of the codebase are untested, or hard to test through their current interface?
-
-Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate complexity, or just move it? A "yes, concentrates" is the signal you want.
-
-### 2. Present candidates as an HTML report
-
-Write a self-contained HTML file into the scratch root (`scratch`), as
-`architecture-review-<timestamp>.html` so each run gets a fresh one and nothing lands in
-the repo. Open it for the user (`xdg-open <path>` on Linux, `open <path>` on macOS,
-`start <path>` on Windows) and tell them the absolute path.
-
-The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via CDN** for diagrams where a graph/flow/sequence reliably communicates the structure. Mix Mermaid with hand-crafted CSS/SVG visuals: use Mermaid when relationships are graph-shaped (call graphs, dependencies, sequences), and hand-built divs/SVG when you want something more editorial (mass diagrams, cross-sections, collapse animations). Each candidate gets a **before/after visualisation**. Be visual.
-
-For each candidate, render a card with:
-
-- **Files**: which files/modules are involved
-- **Problem**: why the current architecture is causing friction
-- **Solution**: plain English description of what would change
-- **Benefits**: explained in terms of locality and leverage, and how tests would improve
-- **Before / After diagram**: side-by-side, custom-drawn, illustrating the shallowness and the deepening
-- **Recommendation strength**: one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
-
-End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
-
-Name the domain in `CONTEXT.md` vocabulary and the architecture in `design` vocabulary: "the Order intake module", not "the FooBarHandler" or "the Order service".
-
-**ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007, but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
-
-See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
-
-Do NOT propose interfaces yet. After the file is written, ask the user: "Which of these would you like to explore?"
-
-### 3. Grilling loop
-
-Once the user picks a candidate, load the `grill` skill (`skill_view`) to walk the decision tree with them: constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
-
-Side effects happen inline as decisions crystallize; load the `domain` skill (`skill_view`) to keep the domain model current as you go:
-
-- **Naming a deepened module after a concept not in `CONTEXT.md`?** Add the term to `CONTEXT.md`. Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `CONTEXT.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing; skip ephemeral reasons ("not worth it right now") and self-evident ones.
-- **Want to explore alternative interfaces for the deepened module?** Load the `design` skill (`skill_view`) and use its design-it-twice parallel sub-agent pattern.
+## DONE
+Report: the scope; the number of Candidates; the absolute path of the report, if S4 wrote one; each picked Candidate, grilled or rejected; each change to `CONTEXT.md`; each ADR written.

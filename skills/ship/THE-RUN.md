@@ -1,53 +1,117 @@
 # The run after the last gate
 
-Reached from `ship` once the acceptance tests are red and approved: implement, verify,
-document, report, finish. A question becomes a ruling; only the four stops in `SKILL.md`
-stop the run.
+Reached from `ship` G12 or S2, once the Acceptance tests are red and approved: implement,
+verify, document, report, finish. [`SKILL.md`](SKILL.md) defines the terms, and the rules of S1
+and S2 hold: a question becomes a Ruling, and only a Stop condition stops the run.
 
-### 4. Implement
+## Hardening
 
-Load the `implement` skill (`skill_view`); it keeps ticket `Status:` lines current. Work the frontier in number order. Each ticket is the inner loop of `tdd`, driven by its acceptance tests:
+Acceptance tests are soft on detail and hard on outcome, from the acceptance Gate to DONE.
 
-- Run the ticket's acceptance tests; they are red. Take the first unit-level behaviour needed to move them: write the failing unit test, see it fail, write the minimum code, see it pass, commit. Repeat.
-- When the ticket's acceptance tests go green, the ticket is `done`, with its acceptance criteria ticked. Not before.
-- Refactoring waits for step 5. Acceptance-test changes are rulings (see Hardening).
+- When the work settles a detail the spec left open, update the test to match: an exact message, a field name, the shape of a fixture, the order of two steps.
+- MUST NOT loosen an assertion because the code works: that turns the frame into a tautology.
+- MUST log a Ruling for each change to an Acceptance test: `Ruling: acceptance 03 now expects net not gross - spec said "amount", chose net - cost if wrong: one column`. A silent edit is the one forbidden move.
 
-**Delegating tickets.** `implement` hands every ticket bigger than a surgical edit to `delegate`, one ticket per brief: the ticket file, its acceptance tests as the acceptance command, `spec.md`, `CONTEXT.md` if present, and an instruction to load `tdd`. Ship adds nothing to the delegation rules.
+### R1. Take the next ticket
+1. Load `implement` (`skill_view`). It keeps each `Status:` line current.
+2. Take the ticket a stopped run left `in-progress`. Without one, take the lowest-numbered on the frontier (`issues`).
+3. Run its Acceptance tests.
+- Post: one ticket is taken, or every ticket is `done`.
+- Next: every ticket is `done` → R6.
+- Next: its Acceptance tests are green → R5.
+- Next: it is bigger than a surgical edit (`delegate`) → R2.
+- Next: it is perf-scoped → R3.
+- Next: its Acceptance tests are red → R4.
 
-Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnose` rather than guessing. A perf-scoped ticket runs the `perf` skill (`skill_view`) as its inner loop instead of `tdd`: baseline before code, budget from the spec, one change per measurement.
+From R1 to R6:
+- MUST NOT refactor: that waits for R9.
+- A defect in the spec or a ticket is a Ruling when the spec, the tickets or the code support one path forward. With no such path it is Stop condition 4.
 
-Tick `implement` when every ticket is `Status: done`.
+### R2. Delegate the ticket
+1. Hand the ticket to `delegate`, one ticket per brief.
+2. Put in the brief: the ticket file, `spec.md`, and `CONTEXT.md` if it exists.
+3. Give the ticket's Acceptance tests as the acceptance command.
+4. Tell the receiver to load `tdd`, or `perf` for a perf-scoped ticket.
+- MUST NOT add a delegation rule: `delegate` owns them, and its card asks the user.
+- Post: the ticket's Acceptance tests are green in this checkout.
+- Next: R5.
 
-### 5. Verify
+### R3. Work a perf-scoped ticket
+1. Load `perf` (`skill_view`): it replaces `tdd` as the inner loop.
+2. Work the ticket by it: baseline before code, budget from the spec, one change per measurement.
+- Post: the ticket's Acceptance tests are green.
+- Next: R5.
 
-Load the `verify` skill (`skill_view`) and hold to it for the rest of the run. The gate command is the project's `check` target (`setup`).
+### R4. Work the ticket red to green
+1. If `tdd` is not loaded, load it (`skill_view`).
+2. Take the first unit-level behaviour that the Acceptance tests need next.
+3. Write its failing unit test and see it fail.
+4. Write the minimum code, see the test pass, and commit.
+5. If a test stays red and its output does not show the cause, load `diagnose`. MUST NOT guess.
+6. Repeat from 2 until the ticket's Acceptance tests are green, at most 20 times per ticket.
+- Post: the ticket's Acceptance tests are green.
 
-1. Run the project's full checks: typecheck, lint, test suite, build. All green, evidence in this session.
-2. Walk the spec's acceptance criteria and user stories one by one against the running code. Tick each in the ticket files; a criterion you cannot demonstrate is not met.
-3. Load `audit` (`skill_view`) against the branch's merge base; it runs `threats` over the same diff as its third axis. Fix every Standards, Spec, or security finding that would affect a person using the software: reproduce with a failing test, make it pass, rerun the full checks. A cleanup that touches one module and needs no new tests is made here (`refactor` for the steps); anything larger becomes a new ticket. Findings you decline become rulings. Minor polish is listed for the report, not fixed.
-4. Repeat 1-3 until a pass produces no fixes.
+### R5. Close the ticket
+1. Mark each acceptance criterion that a run in this session proves `[x]` in the ticket file. R8 settles the others.
+2. Set its `Status:` line to `done`, never while one of its Acceptance tests is red.
+- Post: `grep -c '^Status: done' <ticket file>` prints 1.
+- Next: R1, at most once per ticket.
 
-Tick `verify` with the commands and results (`tests 84/84, tsc clean, build ok`).
+### R6. Tick implement
+1. Tick implement.
+- Post: `grep -L '^Status: done' docs/issues/<slug>/[0-9]*.md` prints nothing, and the Ship log has `[x] implement`.
 
-### 6. Document
+### R7. Run the Check
+1. Load `verify` (`skill_view`) and hold to it until DONE.
+2. Run the Check: typecheck, lint, test suite, build.
+3. Correct a failure and run the Check again. If its output does not show the cause, load `diagnose`.
+- Post: the Check exits 0 in this session, and you read its output.
 
-Documentation is part of the change, not an afterthought.
+### R8. Walk the criteria
+1. Demonstrate each acceptance criterion and user story of the spec against the running code, one by one.
+2. Mark each one you demonstrated `[x]` in its ticket file.
+3. One you cannot demonstrate is not met: set its box to `[ ]`, and record it as a Spec finding for R9.
+- Post: each criterion is marked or recorded.
 
-- Update every doc the change made stale or incomplete: README, `docs/`, CHANGELOG, API reference, CLI help, config examples, comments that described the old behaviour. Add docs for anything a user needs to know to use the feature.
-- Load `domain` (`skill_view`) once more: any term the work introduced goes into `CONTEXT.md`; any decision that met the three ADR tests gets its ADR.
-- Load `docs` (`skill_view`) and route each outcome to its home, then commit the result as `docs: <what changed>` (`branching`).
+### R9. Audit the branch and fix the findings
+1. Load `audit` (`skill_view`) against the branch's merge base. It runs `threats` as its third axis.
+2. Take each Standards, Spec or security finding that would affect a person using the software.
+3. Reproduce it with a failing test, make the test pass, and run the Check again.
+4. Make a cleanup that touches one module and needs no new test here (`refactor`).
+5. Write a new ticket for a larger one, and list it under Left for later.
+6. Log a Ruling for each finding you decline.
+7. List minor polish for the report. Do not fix it.
+- Post: each finding is fixed, ticketed, ruled or listed, and the Check exits 0.
+- Next: R7 to R9 have run 5 times and this pass made a fix → STOP.
+- Next: this pass made a fix → R7.
 
-Tick `document`.
+### R10. Tick verify
+1. Tick verify, with the commands and results beside it: `tests 84/84, tsc clean, build ok`.
+- Post: the Ship log has `[x] verify` with the results.
 
-### 7. Report
+### R11. Update the docs
+1. Update each doc the change made stale or incomplete.
+   Check the README, `docs/`, CHANGELOG, API reference, CLI help, config examples, and comments on the old behaviour.
+2. Add docs for what a user must know to use the feature.
+3. Load `domain` (`skill_view`) and write each new term into `CONTEXT.md`.
+4. Write an ADR for each decision that met its three ADR tests.
+5. Load `docs` (`skill_view`) and route each outcome to its home. The `docs/log/` entry is the durable record of the work.
+6. Commit as `docs: <what changed>`, then tick document.
+- Post: the branch has a `docs:` commit, and the Ship log has `[x] document`.
 
-Load the `report` skill (`skill_view`) and write a **change summary** for the person who asked for the feature, saved to `docs/issues/<slug>/report.md`. The durable record of the work is the `docs/log/` entry written in the document stage; the report links to it. Issue folders are never deleted or moved (the `issues` skill). If the run stopped short (a spike, a blocker), write a progress report instead.
+### R12. Write the report
+- Pre: document is ticked, or the user ended the run after a STOP.
+1. Load `report` (`skill_view`) and write a change summary for the person who asked for the feature.
+2. If the run stopped short at a blocker, write a progress report instead.
+3. Save it as `docs/issues/<slug>/report.md`, with a link to the `docs/log/` entry.
+4. For a change summary, set the `Status:` of `spec.md` to `done`, tick report, and commit.
+- MUST NOT delete or move an issue folder (`issues`).
+- Post: `report.md` exists. For a change summary, report is ticked and `git status --short docs/issues/<slug>` prints nothing.
+- Next: Post is true, and it is a progress report → DONE.
 
-Set `spec.md`'s `Status:` to `done`, tick `report`, commit.
-
-### 8. Finish
-
-Run the full checks once more on the final tree (evidence, again). Then present exactly this and wait:
+### R13. Show the finish menu
+1. Run the Check on the final tree.
+2. If it exits 0, show the user exactly this, then wait:
 
 ```
 Shipped <feature> on feature/<slug>: N commits, all checks green, report at docs/issues/<slug>/report.md.
@@ -57,6 +121,12 @@ Shipped <feature> on feature/<slug>: N commits, all checks green, report at docs
 3. Leave the branch as it is
 ```
 
-Carry out the choice. For 1, merge as `branching` prescribes (`--no-ff`, summary message), then run the checks again on the merged result before deleting the branch. For 2, follow the repo's PR conventions and report the URL. Tick `finish`.
+- Post: the Check exits 0 in this session, and the user chose 1, 2 or 3.
 
-End with two lists in your final message, both exhaustive: **Rulings I made** (from the ship log, each with its cost if wrong) and **Left for later** (deferred review findings, follow-up ideas, remaining smells). They are the only place the decisions you took on the user's behalf reach them.
+### R14. Carry out the choice
+1. Tick finish and commit it, so that the merge or push carries it. If the choice then fails, untick it, commit, and STOP.
+2. For 1, merge as `branching` says: `--no-ff`, with a summary message.
+3. Run the Check on the merged result. Delete the branch only if it exits 0.
+4. For 2, push, open a pull request by the repository's conventions, and report its URL.
+5. For 3, leave the branch as it is.
+- Post: the choice is carried out, the Check exits 0 on a merged result, and the Ship log has `[x] finish`.

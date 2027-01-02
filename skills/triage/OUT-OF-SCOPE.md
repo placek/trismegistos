@@ -1,5 +1,8 @@
 # Out-of-Scope Knowledge Base
 
+Reached from `triage` S3 and S7. The terms, STOP and DONE are those of
+[SKILL.md](SKILL.md). The steps here are OS1 to OS3.
+
 The `docs/issues/out-of-scope/` directory in a repo stores persistent records of rejected feature requests. It serves two purposes:
 
 1. **Institutional memory**: why a feature was rejected
@@ -60,35 +63,31 @@ A short kebab-case name for the concept, recognisable without opening the file.
 
 The reason is substantive and durable: project scope, a technical constraint, or a strategic decision. Temporary circumstances ("too busy right now") are deferrals, not rejections.
 
-## When to check `docs/issues/out-of-scope/`
+### OS1. Surface a prior rejection
+- Pre: S3 recorded a file that matches by concept, not by keyword ("night theme" matches `dark-mode.md`).
+1. Show the maintainer the matching file and the reason it gives for the rejection.
+2. Ask whether the maintainer still agrees with that rejection.
+- Post: the maintainer answered Confirm, Reconsider or Disagree.
+- Next: Confirm, on a `bug` → S7, with the Outcome `wontfix`.
+- Next: Confirm, on an `enhancement` → OS2.
+- Next: Reconsider, the rejection no longer stands → OS3.
+- Next: Disagree, the two requests are related but distinct → S4.
 
-During triage (step 1), read all files in `docs/issues/out-of-scope/` and match the new issue by concept, not keyword ("night theme" matches `dark-mode.md`). On a match, surface it to the maintainer with the reason it was rejected and ask whether they still agree.
+### OS2. Record a rejected enhancement
+- Pre: the maintainer decided that an `enhancement` is out of scope, in OS1 or in S7.
+1. Look for an out-of-scope file that matches the concept of the issue.
+2. If a file matches, append the issue to its "Prior requests" list.
+3. If no file matches, create one: the concept name, the decision, the reason, the first prior request.
+4. Append a comment to the issue that explains the decision and names the out-of-scope file.
+5. Set the issue's `Status:` line to `wontfix`, and its `Type:` line if the Outcome names a type.
+- MUST NOT write to `docs/issues/out-of-scope/` for a `bug`.
+- MUST NOT write there for a `wontfix` that is already implemented: a record of a built feature would poison the deduplication check.
+- Post: one out-of-scope file lists the issue under "Prior requests"; `grep -c '^Status: wontfix' <file>` prints 1 for the issue; its last comment names that out-of-scope file.
+- Next: Post is true → DONE.
 
-The maintainer may:
-
-- **Confirm**: the new issue gets added to the existing file's "Prior requests" list, then set to `Status: wontfix`
-- **Reconsider**: the out-of-scope file gets deleted or updated, and the issue proceeds through normal triage
-- **Disagree**: the issues are related but distinct, proceed with normal triage
-
-## When to write to `docs/issues/out-of-scope/`
-
-Only when an **enhancement** (not a bug) is *rejected* as `wontfix`.
-
-Not for a `wontfix` that is **already implemented**: that is a built feature, and recording it would poison the dedup checks. The `wontfix` comment points to where it lives.
-
-The flow:
-
-1. Maintainer decides a feature request is out of scope
-2. Check if a matching `docs/issues/out-of-scope/` file already exists
-3. If yes: append the new issue to the "Prior requests" list
-4. If no: create a new file with the concept name, decision, reason, and first prior request
-5. Append a comment to the issue file explaining the decision and mentioning the `docs/issues/out-of-scope/` file
-6. Set the issue to `Status: wontfix`
-
-## Updating or removing out-of-scope files
-
-If the maintainer changes their mind about a previously rejected concept:
-
-- Delete the `docs/issues/out-of-scope/` file
-- The skill does not need to reopen old `wontfix` issues; they're historical records
-- The new issue that triggered the reconsideration proceeds through normal triage
+### OS3. Reconsider a rejection
+1. Ask the maintainer whether to delete the out-of-scope file or to change it, and to what.
+2. Delete it, or edit it, as the maintainer stated.
+- MUST NOT change the old `wontfix` issues that the file lists. They are historical records.
+- Post: the file is deleted, or it holds the stated change.
+- Next: Post is true → S4.

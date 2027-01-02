@@ -1,11 +1,12 @@
 # The ticket file
 
-Reached from `tickets` step 5, when writing the files. The template, the two conditional
+Reached from `tickets` S5, when writing the files. The template, the two conditional
 sections, and the rule on paths and snippets.
 
 # <NN>: <Ticket title>
 
 Status: ready-for-agent
+Type: <bug or enhancement>
 Blocked by: <ticket numbers, e.g. 01, 02, or "none">
 
 ## What to build

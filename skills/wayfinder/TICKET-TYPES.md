@@ -1,13 +1,35 @@
 # Ticket types
 
-Reached from `wayfinder` when a ticket is created or claimed: which of the four kinds it
-is, whether a human has to be in the loop, and which skill resolves it.
+Reached from `wayfinder` steps C4 and W6, to choose the kind of a new ticket, and from
+step W3, to resolve a ticket by its kind.
 
-## Ticket Types
+## HITL and AFK
 
-Every ticket is either **HITL** (human in the loop, worked _with_ a human who speaks for themselves) or **AFK**, driven by the agent alone. A HITL ticket only resolves through that live exchange; the agent never stands in for the human's side of it (a grilling agent that answers its own questions has broken this).
+Every ticket is HITL or AFK, as `SKILL.md` defines them. A HITL ticket resolves only through
+the live exchange with the human. The agent MUST NOT stand in for the human's side of it: a
+grilling agent that answers its own questions has broken this rule.
 
-- **Research** (AFK): Reading documentation, third-party APIs, or local resources like knowledge bases to surface a fact a decision waits on. Resolved by a pass that loads the `research` skill (a card through `delegate` when it is big).
-- **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete artifact to react to (an outline, a rough take, a stub, or UI/logic code) by loading the `prototype` skill. Links the prototype as an asset. Use when "how should it look" or "how should it behave" is the key question.
-- **Grill** (HITL): Conversation. The default case. Always load two skills with `skill_view`: `grill` and `domain`.
-- **Task** (HITL or AFK): Manual work that must happen before a _decision_ can be made: nothing to decide, prototype, or research, but the discussion is blocked until it's done. Signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen. This is the one type that _does_ rather than decides, and it earns its place by unblocking a decision, not by delivering the destination. The agent drives it alone where it can (AFK); otherwise it hands the human a precise checklist (HITL). Resolved when the work is done; the answer records what was done and any resulting facts (credentials location, new URLs, row counts) later tickets depend on.
+## The four kinds
+
+### `research` (AFK)
+- Pick it when: a decision waits on a fact that is found by reading documentation, third-party APIs, or local resources like knowledge bases.
+- Resolve it by: a pass that loads the `research` skill, as a card through `delegate` when it is big. `research` states which.
+- The answer records: the link to the findings file in `docs/findings/`.
+
+### `prototype` (HITL)
+- Pick it when: "how should it look" or "how should it behave" is the key question.
+- Resolve it by: loading the `prototype` skill. Make a cheap, rough, concrete artifact for the human to react to: an outline, a rough take, a stub, or UI or logic code. It raises the fidelity of the discussion.
+- The answer records: the decision, and the link to the prototype as an asset.
+
+### `grill` (HITL)
+- Pick it when: the decision is made in conversation. This is the default kind.
+- Resolve it by: loading two skills with `skill_view`, `grill` and `domain`. Always load both.
+- The answer records: the decision.
+
+### `task` (HITL or AFK)
+- Pick it when: manual work must happen before a decision can be made. There is nothing to decide, prototype or research, but the discussion is blocked until the work is done. Examples: signing up for a service so its API can be judged, provisioning access, moving data so its shape can be seen.
+- Resolve it by: doing the work. If the agent's tools and access can do every action, the agent does it alone (AFK). Otherwise the agent hands the human a checklist with one action per item (HITL). The ticket is resolved when the work is done.
+- The answer records: what was done, and each resulting fact that later tickets depend on (credentials location, new URLs, row counts).
+
+A `task` is the one kind that does the work and decides nothing. It earns its place by
+unblocking a decision, not by delivering the destination.

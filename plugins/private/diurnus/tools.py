@@ -118,6 +118,8 @@ def _resolve_day(value: Optional[str], today: date) -> Tuple[Optional[date], Opt
 
 def _payload(item: journal.Item) -> dict:
     out = {
+        # diurnus_edit and diurnus_drop take this back; without it nothing can be changed.
+        "id": item.id,
         "text": item.text,
         "spoken": item.spoken,
         "marker": config.MARKERS.get(item.marker, item.marker),

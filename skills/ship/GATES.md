@@ -1,40 +1,111 @@
 # The three gated stages
 
-Reached from `ship` at the start of a run: vision, plan, acceptance. Each ends by
-presenting and **stopping** for the user.
+Reached from `ship` S1 or S2: vision, plan and acceptance. [`SKILL.md`](SKILL.md) defines the
+terms. The rules of S1 bind every step here; those of S2 bind from G5.
 
-### 1. Vision
+### G1. Size the request
+1. Tell the user which size the request has, so that they can correct it.
 
-Size the request first and say the size out loud so the user can correct it:
+| Size | The request is | Next |
+|---|---|---|
+| Spike | a feasibility question | G2; ship ends there |
+| Small | a well-scoped change to a flow that already exists (a flag, a small endpoint, a one-file fix) | G3; one ticket, no spec |
+| Feature | everything else | G3 |
+| Too big | several independent subsystems, or more than one session of decisions | STOP: suggest `wayfinder`; ship one of its resolved slices later |
 
-- **Spike**: a feasibility question. Answer it cheaply, keep nothing, report the finding. Ship ends here.
-- **Small**: a well-scoped change to a flow that already exists (a flag, a small endpoint, a one-file fix). Grill briefly, then write a single ticket in step 2 instead of a spec and breakdown.
-- **Feature**: everything else. Full pipeline.
-- **Too big for one epic**: several independent subsystems, or more than one session's worth of decisions. Stop and suggest `wayfinder`; ship one of its resolved slices later.
+- Post: your last message names one size.
+- Next: the last column of its row.
 
-Load two skills with `skill_view` (`grill` and `domain`) and grill until the frontier is empty. Explore the codebase yourself for facts; the decisions are the user's. When you believe you have shared understanding, write it back in a few lines (what, for whom, done-when, out of scope) and **stop for the gate**: the user confirms or corrects.
+### G2. Answer the spike
+- Goal: answer the feasibility question with the least work that gives the answer.
+- Output: a progress report (`report`) that states the finding, at `docs/issues/<slug>/report.md`.
+- Post: `git status --short` lists no other file that the spike wrote.
+- Next: DONE.
 
-Tick `vision`.
+### G3. Reach a shared understanding
+1. Load `grill` and `domain` (`skill_view`).
+2. Look up each fact in the codebase yourself. MUST NOT take a decision for the user.
+3. Grill the user: for a Feature until the frontier is empty, for a Small change one round.
+4. Write the shared understanding in four lines: what, for whom, done-when, out of scope.
+- Post: your last message holds the four lines.
 
-### 2. Plan
+### G4. Hold the vision Gate
+1. Hold the Gate on the four lines. G8 ticks vision: there is no Ship log yet.
+- Post: the user confirmed or corrected.
+- Next: confirmed → S2, with the stage set to plan.
+- Next: corrected → G3.
 
-Load the `spec` skill (`skill_view`): synthesise the conversation into `docs/issues/<slug>/spec.md`. Then load `tickets`: break it into tracer-bullet tickets with `Blocked by:` edges. `tickets` already quizzes the user on the breakdown; their approval of it is the **second gate**. For a small change, write one ticket by hand from the `tickets` template and skip the quiz.
+### G5. Write the spec
+1. If the size is Small, skip this step.
+2. Load `spec` (`skill_view`) and write the conversation into `docs/issues/<slug>/spec.md`.
+3. Load `security` (`skill_view`) for the spec's *Security and data* section.
+4. Write there: assets, trust boundaries, data classes, top threats, one control per threat.
+- Post: `spec.md` has a *Security and data* section.
+- Next: the size is Small → G7.
 
-Load `security` (`skill_view`) for the spec's *Security and data* section: assets, trust boundaries, data classes, top threats, and a control per threat; each control becomes a ticket.
+### G6. Cut the tickets and hold the plan Gate
+1. Load `tickets` (`skill_view`) and break the spec into tracer-bullet tickets with `Blocked by:` edges.
+2. Include one ticket for each control in *Security and data*.
+3. Hold the Gate: it is the quiz that `tickets` runs on the breakdown.
+- Post: the user approved the breakdown, and each ticket is a file in `docs/issues/<slug>/`.
+- Next: G8.
 
-Append the `## Ship` section to `spec.md`, tick `plan` with the ticket count, commit `docs/issues/` on the branch.
+### G7. Write the single ticket
+1. Load `tickets` (`skill_view`) and write one ticket by hand from its template, in `docs/issues/<slug>/`.
+2. Hold the Gate on that ticket, without the `tickets` quiz.
+- Post: the user approved the ticket.
 
-### 3. Acceptance
+### G8. Record the plan
+1. If there is no `spec.md`, create it with a title and a `Status:` line (`issues`).
+2. Append the template below to it, with the branch of S2 and the real ticket count.
+3. Commit `docs/issues/<slug>/` on the branch, and nothing of another effort.
+- Post: the Ship log has `[x] plan`, and `git status --short docs/issues/<slug>` prints nothing.
 
-This is **outside-in TDD** (the double loop): an outer loop of acceptance tests written now from the spec, and an inner loop of unit-level red-green per ticket in step 4. Load the `tdd` skill (`skill_view`) for the seam vocabulary and the test rules; both loops follow them.
+```markdown
+## Ship
 
-**Acceptance tests** are the frame for the implementation: they say what the software must do for a person, at the highest seam, and they all start red. They are not a specification of the code's shape.
+Branch: feature/<slug>
 
-1. Pick the seam. The highest one available: the HTTP or CLI surface, the application service, the UI flow. The spec's Testing Decisions should name it. If the project has no seam an end-to-end test can drive cheaply (no integration harness, no test database, no app-level entry point), building that seam is the first ticket; do not fall back to unit tests and call them acceptance tests.
-2. Write one failing acceptance test per user story in the spec (one per ticket where stories are too coarse). Each asserts an **outcome** the story's actor can observe, in the domain's vocabulary, with expected values taken from the spec, never derived from the code. Mocks only at system boundaries.
-3. Run them. Every one must fail, for the right reason (the behaviour is missing, not a typo). Record which tests cover which tickets under `## Tests` in each ticket file.
-4. Show the list and the red run, and **stop for the gate**: the user confirms these are the right outcomes, or changes them.
+- [x] vision (shared understanding reached)
+- [x] plan (4 tickets approved)
+- [ ] acceptance
+- [ ] implement
+- [ ] verify
+- [ ] document
+- [ ] report
+- [ ] finish
 
-Tick `acceptance`.
+Ruling: ...
+```
 
-**Hardening.** Acceptance tests are soft on detail and hard on outcome. As implementation fixes the details the spec left open (an exact message, a field name, the shape of a fixture, the order of two steps), update the test to match; that is expected. Loosening an assertion because the code "works" is not: that turns the frame into a tautology. The rule that separates the two is that **every change to an acceptance test after the gate is a ruling** in the ship log (`Ruling: acceptance 03 now expects net not gross - spec said "amount", chose net - cost if wrong: one column`). A silent edit to an acceptance test is the one forbidden move.
+### G9. Pick the seam
+This is outside-in TDD: an outer loop of Acceptance tests, written now from the spec, and an
+inner red-green loop for each ticket in R4. `tdd` binds both.
+
+1. Load `tdd` (`skill_view`) for the seam vocabulary and the test rules.
+2. Take the seam that the spec's Testing Decisions name.
+3. If they name none, take the highest available and log a Ruling.
+4. If an end-to-end test has nothing to drive, make building that seam the first frontier ticket (`issues`). Nothing to drive means: no integration harness, no test database and no app-level entry point.
+- MUST NOT write unit tests and call them Acceptance tests.
+- Post: one seam is named: the HTTP or CLI surface, the application service, or the UI flow.
+
+### G10. Write the Acceptance tests
+1. Write one failing Acceptance test for each user story in the spec.
+2. If a story covers several tickets, or there are no stories (Small), write one per ticket.
+3. Assert an outcome that the story's actor can observe, in the domain's vocabulary.
+4. Take each expected value from the spec, never from the code.
+5. Mock only system boundaries.
+- Post: each user story, or each ticket, has an Acceptance test.
+
+### G11. Run them red
+1. Run the Acceptance tests.
+2. Correct a test that passes, or that fails for another reason than the missing behaviour. Run again.
+3. Write under `## Tests` in each ticket file which tests cover that ticket.
+- Post: every test fails because the behaviour is missing, and every ticket has `## Tests`.
+
+### G12. Hold the acceptance Gate
+1. Hold the Gate on the list of tests and the red run: are these the right outcomes?
+2. If the user confirms, tick acceptance, and commit the tests and `docs/issues/<slug>/`. They are red on purpose: the one exception to `branching`.
+- Post: the Ship log has `[x] acceptance`, and `git status --short` names no Acceptance test.
+- Next: the user changed an outcome → G10.
+- Next: R1 in [`THE-RUN.md`](THE-RUN.md).
