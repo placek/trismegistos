@@ -1,29 +1,20 @@
 # Wide refactor: expand–contract
 
-Reached from `tickets` S3, when the work holds a Wide refactor. It is the exception to
-vertical slicing: do not force it into a Slice (a tracer bullet). Sequence it as
-**expand–contract**.
-
-## Definitions
-- "Wide refactor": one mechanical change (rename a column, retype a shared symbol) that
-  breaks call sites across the whole codebase in a single edit, so no Slice can land green.
-- "Blast radius": the call sites that one edit breaks. For a Wide refactor it fans across
-  the whole codebase: thousands of call sites at once.
-- "Batch": a group of call sites sized by Blast radius: one package or one directory.
-- "Green": CI passes.
-
-## The sequence
+Reached from `tickets` S3, when the work holds a wide refactor: its blast radius is thousands
+of call sites at once. It is the exception to vertical slicing, so do not force it into a
+Slice. Sequence it as **expand–contract**. A batch is a group of call sites sized by blast
+radius: one package or one directory.
 
 | Order | Ticket | What it delivers | Blocked by |
 |---|---|---|---|
-| 1 | Expand | The new form exists beside the old form, so nothing breaks | no Ticket of this sequence |
-| 2 | Migrate: one Ticket per Batch | The call sites of that Batch use the new form. CI stays Green from Batch to Batch, because the old form still exists | the Expand |
-| 3 | Contract | The old form is deleted, once no caller remains | every Migrate Ticket |
+| 1 | Expand | The new form exists beside the old form, so nothing breaks | no ticket of this sequence |
+| 2 | Migrate: one ticket per batch | The call sites of that batch use the new form. CI stays green from batch to batch, because the old form still exists | the Expand |
+| 3 | Contract | The old form is deleted, once no caller remains | every Migrate ticket |
 
-## When a Batch cannot stay Green alone
+## When a batch cannot stay green alone
 
 Keep the sequence, and change two things:
 
-1. The Migrate Tickets share one integration branch.
-2. Every Migrate Ticket is a Blocker of one final Integrate-and-verify Ticket. Green is
-   promised only at that Ticket.
+1. The Migrate tickets share one integration branch.
+2. Every Migrate ticket is a Blocker of one final integrate-and-verify ticket. Green is
+   promised only at that ticket.

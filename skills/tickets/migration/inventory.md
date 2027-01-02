@@ -119,3 +119,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
   behaviour.
 - T8 ("note briefly", "just the important bits") is a judgment inside a reference file. It
   is unchanged.
+
+## Compact pass
+
+- Dropped terms: Ticket and Executor (opening lines), Wide refactor (S3 criterion 5), Explored (S2.1), Frontier (DONE).
+- S2.2 and S2.3 are one sub-step. S4.1 and S4.2 are one sub-step.
+- S5.3 holds the STOP for a folder that already has numbered tickets; S5.4 and S5.5 are one sub-step; the AGENT-BRIEF standard is in S5.2.
+- `WIDE-REFACTOR.md`: Blast radius and Batch are in its opening lines; the second copy of the Wide refactor definition is gone.
+- The maximum of 5 rounds in S4 stays written.
