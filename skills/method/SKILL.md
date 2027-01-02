@@ -60,6 +60,21 @@ Say in prose what the orchestrator will do and why, then let the gate ask. One y
 the whole tree you announced; a nested orchestrator does not ask again. A resumed run asks
 once, with where it stands.
 
+## Running numbered steps
+
+A skill with steps `S1`, `S2`, … states only what differs from these defaults:
+
+- **Order.** A step starts when the `Post` of the step before it is true. With no `Next`
+  that matches, go to the next step; after the last one, `DONE`.
+- **Next.** Check the `Next` lines that carry a condition first; the first match wins. A
+  `Next` without one (`Next: S6`) names the step that follows a true `Post`.
+- **Otherwise.** `Post` is false and no `Next` matches: `STOP`.
+- **Loops.** Repeat a correction or a step at most 3 times for the same item (one commit,
+  one ticket, one finding), then `STOP`.
+- **STOP.** Report the step, the last command and its output. Try no other approach. Wait
+  for the user; unattended, log a `Ruling:` and continue where the standing rules allow it.
+- **DONE.** Report the fields the skill names.
+
 ## The gate takes yes or no; the conversation takes the rest
 
 Through the gate: starting an orchestrator, an irreversible or destructive operation, a

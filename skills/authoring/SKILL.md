@@ -56,7 +56,8 @@ Every step ends on a **completion criterion**; its clarity and demand, and when 
 document: [`STEPS.md`](STEPS.md).
 
 A skill with steps (a procedure, an orchestrator) is written in the **strict format**:
-numbered steps, each with Pre, Do, Post and Next, under rules R1 to R10:
+numbered steps with a checkable Post each, writing only what differs from the defaults in
+`method`:
 [`STRICT-FORMAT.md`](STRICT-FORMAT.md). Converting an existing skill to it, without
 releasing a version that performs worse: [`MIGRATING.md`](MIGRATING.md).
 

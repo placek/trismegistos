@@ -139,9 +139,9 @@ When complete, go to S6.
 - **Pre:** S6 is complete.
 - **Do:**
   1. Copy the skeleton into `SKILL.md` on a new branch.
-  2. Fill Parameters and Definitions first.
+  2. Write the parameters and the terms first.
   3. Write one step for each outcome, and put its inventory IDs in `migration/inventory.md`.
-  4. Write Pre, Post and Next for each step.
+  4. Write a Post for each step, and a Pre or a Next only where it differs from the defaults in `method`.
   5. Move branch-only facts to `references/`, and name the file in the step that needs it.
 - **Constraints:**
   - You MUST NOT change `name` or `description`. They control when the skill triggers, so a change would distort the comparison in S9.
@@ -212,6 +212,8 @@ Strict wording reduces variation between runs, but it does not make a model dete
 
 ## In this repository
 
+- **This plan spells out every Pre and Next; a skill does not.** A skill leaves out what the
+  defaults in `method` cover (`STRICT-FORMAT.md`).
 - **Where the files go.** `migration/baseline.md` and `migration/inventory.md` sit in the
   skill's folder: `skills/<name>/migration/`. The test cases stay there after release.
 - **`references/`** in S5 and S7 means a reference file beside `SKILL.md`, the layout every
