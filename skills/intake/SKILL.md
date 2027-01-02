@@ -1,7 +1,8 @@
 ---
 name: intake
-description: "Turn recorded, pasted or sent material into candidate journal items in the Skrzynka inbox. Use for a transcript, a conversation or a document Paweł points at."
+description: "Use for recorded, pasted, or sent material: candidate journal items in the Skrzynka inbox."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

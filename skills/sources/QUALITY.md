@@ -25,7 +25,7 @@ the best answers link the documentation. As evidence it fails in predictable way
 - **Votes measure agreement, not correctness**, and the accepted answer is the asker's
   choice, not a review.
 - **Security is its weak spot.** Copied snippets repeatedly turn out to carry vulnerable
-  patterns (string-built queries, disabled TLS verification, weak crypto, `chmod 777`), and
+  patterns (string-built queries, disabled TLS verification, weak crypto, world-writable permissions), and
   published studies of code copied from it found many insecure results. Never take a
   security-relevant snippet from it as it stands.
 - **The code has a licence.** Posts are CC BY-SA, which asks for attribution and

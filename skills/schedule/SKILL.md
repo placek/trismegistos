@@ -1,7 +1,8 @@
 ---
 name: schedule
-description: "Propose days for undated backlog items, against the calendar and what is already dated there. Use for „zaplanuj”, „poukładaj backlog”."
+description: "Use for zaplanuj, poukładaj backlog: propose days for undated backlog items against the calendar."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

@@ -1,7 +1,8 @@
 ---
 name: headless
-description: "Drive a headless browser (playwright-cli) as a project's UI seam. Use when the acceptance seam is a rendered page; no browser is installed yet."
+description: "Use when the acceptance seam is a rendered page: drive a headless browser (playwright-cli) as the UI seam."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

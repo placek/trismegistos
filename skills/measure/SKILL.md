@@ -1,7 +1,8 @@
 ---
 name: measure
-description: "Deciding on measured premises: the rule written before the number, paired arms, spread, a guardrail. Use when evidence should settle a choice."
+description: "Use when evidence should settle a choice: the rule before the number, paired arms, spread, guardrail."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

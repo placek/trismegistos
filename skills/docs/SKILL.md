@@ -1,7 +1,8 @@
 ---
 name: docs
-description: "Keep docs/ navigable: state, decisions, log, findings, runbooks. Use after significant work, to record a decision, or to set up, migrate or audit docs."
+description: "Use after significant work, or to set up, migrate, audit docs: state, decisions, log, findings, runbooks."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

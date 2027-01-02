@@ -1,7 +1,8 @@
 ---
 name: diurnus
-description: "The journal's model: what an item is, the categories, what the app refuses, what the writer may put in the backlog. Use before reading or writing the journal."
+description: "Use before reading or writing the journal: items, categories, what the app refuses, what goes in the backlog."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

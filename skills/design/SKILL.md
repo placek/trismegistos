@@ -1,7 +1,8 @@
 ---
 name: design
-description: "Deep-module vocabulary: module, interface, depth, seam, adapter. Use when shaping a module's interface, placing a seam, or making code testable."
+description: "Use when shaping a module interface, placing a seam, or making code testable: deep-module vocabulary."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

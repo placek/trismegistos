@@ -1,10 +1,13 @@
 ---
 name: research
-description: "Investigate a question against primary sources as a pass of its own and save the findings as a cited Markdown file."
+description: "Use when investigating a question against primary sources: a pass of its own, findings as a cited Markdown file."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---
+
+# Research
 
 Research is its own pass: small questions run inline; one that needs many sources goes as a card through `delegate` (claudius first), so you keep working while it reads. "The agent" below is whoever runs the pass.
 

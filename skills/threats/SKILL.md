@@ -1,7 +1,8 @@
 ---
 name: threats
-description: "Threat-model a diff: injection, secrets, trust boundaries, dependencies. Use at ship's verify stage and on any change to input, auth, paths or deps."
+description: "Use at ship's verify stage, or on input, auth, paths, deps: threat-model a diff."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

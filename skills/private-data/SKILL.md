@@ -1,7 +1,8 @@
 ---
 name: private-data
-description: "What may leave a profile reading mail, the calendar or recordings, and what carries a result without the data. Use before writing, reporting or carding."
+description: "Use before writing, reporting, or carding: what may leave a profile reading mail, calendar, recordings."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

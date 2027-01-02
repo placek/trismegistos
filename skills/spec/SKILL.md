@@ -1,10 +1,13 @@
 ---
 name: spec
-description: "Turn the current conversation into a spec and save it to `docs/issues/`: no interview, just synthesis of what you've already discussed."
+description: "Use when turning the conversation into a spec in docs/issues/: no interview, just synthesis of what was discussed."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---
+
+# Spec
 
 This skill takes the current conversation context and codebase understanding and produces a spec. Do NOT interview the user; just synthesize what you already know.
 

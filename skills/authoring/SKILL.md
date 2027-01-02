@@ -1,10 +1,13 @@
 ---
 name: authoring
-description: Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md.
+description: "Use when writing skills, AGENTS.md or CLAUDE.md: how a document an agent consumes is built."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---
+
+# Authoring
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
 
@@ -13,6 +16,8 @@ When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-M
 ## Context pointers
 
 A **context pointer** is a reference held in the agent's context that names some out-of-context material and encodes the condition for reaching it. A skill's description is one; a line in `AGENTS.md` naming a doc is the same object. The pointer's _wording_, not its target, decides when the agent reaches the material, and how reliably. A must-have target behind a weakly worded pointer is a variance bug: sharpen the wording first, and inline the material only if sharpening fails.
+
+In Hermes the skill index truncates each description at ~57 characters, so a model-invoked skill's trigger has to fit in the first half of the line — a trigger past the cut never fires.
 
 A pointer does two jobs: state what the material is, and list the **branches** that should trigger reaching it (a branch is a distinct case the document handles, so different runs take different paths through it). Every word of an always-loaded pointer costs on every turn, so it earns even harder pruning than the body:
 

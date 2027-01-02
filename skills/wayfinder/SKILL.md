@@ -1,10 +1,13 @@
 ---
 name: wayfinder
-description: "Plan work too big for one session as an epic of decision tickets in docs/issues/, resolved one at a time until the way is clear."
+description: "Use when planning work too big for one session: an epic of decision tickets in docs/issues/, resolved one at a time."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [orchestrator]
 ---
+
+# Wayfinder
 
 A loose idea has arrived, too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared epic** in the repo's `docs/issues/` directory, then works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
 

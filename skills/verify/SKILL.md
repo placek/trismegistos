@@ -1,7 +1,8 @@
 ---
 name: verify
-description: Evidence before claims. Use before saying anything is done, fixed, passing, or ready, and before committing, merging, or opening a PR.
+description: "Use before saying done, fixed, passing, or ready, or before committing, merging, opening a PR: evidence before claims."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---
@@ -57,4 +58,4 @@ Only then make the claim.
 
 ## Credits
 
-Distilled from [`verification-before-completion`](https://github.com/obra/superpowers/blob/main/skills/verification-before-completion/SKILL.md) in obra/superpowers (MIT).
+Distilled from `verification-before-completion` in [obra/superpowers](https://github.com/obra/superpowers) (MIT).

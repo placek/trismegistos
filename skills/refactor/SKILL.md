@@ -1,7 +1,8 @@
 ---
 name: refactor
-description: 'Behaviour-preserving restructuring in small test-gated steps. Use on "refactor", "clean up", "simplify", or any ask to improve structure, not behaviour.'
+description: "Use on refactor, clean up, simplify, or any ask to improve structure, not behaviour: small test-gated steps."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

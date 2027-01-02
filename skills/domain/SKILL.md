@@ -1,7 +1,8 @@
 ---
 name: domain
-description: Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a CONTEXT.md, or recording or editing an ADR.
+description: "Use when discussing terms, editing CONTEXT.md, or an ADR: build and sharpen the domain model."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

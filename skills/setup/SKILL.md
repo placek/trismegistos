@@ -1,7 +1,8 @@
 ---
 name: setup
-description: "How a project runs: Nix file, .envrc, .env, Makefile. Use when changing tooling, dependencies, env, secrets or targets, and before running a command by hand."
+description: "Use when changing tooling, deps, env, secrets, or targets, and before running a command by hand: how a project runs."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---
