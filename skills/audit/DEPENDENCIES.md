@@ -1,27 +1,126 @@
 # Dependency audit
 
-The Security axis of `audit` includes the dependencies, not just the diff's own code. Two
-questions, kept apart in the report: **what does this diff introduce or change**, and **what
-was already vulnerable before it**. A blocking finding is the first kind; the second is
-reported, not blamed on the diff.
+Reached from `audit` S6: the fourth `threats` axis, dependencies. The Security Axis of
+`audit` includes the dependencies, not just the Diff's own code. A term with a capital that
+is not defined here is defined in `SKILL.md`. The S steps and STOP are in `SKILL.md` too.
+MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
 
-## 1. Find what is pinned
+The report keeps two questions apart: what does this Diff introduce or change, and what
+was already vulnerable before it. The first kind can block. The second kind is reported,
+not blamed on the Diff.
 
-List the ecosystems from the lockfiles and manifests, at `HEAD` and at the fixed point:
-`uv.lock` / `requirements*.txt` / `poetry.lock` (Python), `package-lock.json` /
-`pnpm-lock.yaml` / `yarn.lock` (JavaScript), `Cargo.lock`, `go.sum`, `Gemfile.lock`,
-`flake.lock` / `*.nix` pins and `hermes.rev`-style revision files, container base images in a
-`Dockerfile`, and GitHub Actions or other CI steps referenced by tag. The **lockfile**, not
-the manifest, says what actually runs. A manifest with no lockfile is itself a finding: the
-version is whatever the next install resolves.
+## Definitions
+- "Pin": an entry that fixes a version: a lockfile entry, a `*.nix` pin, a revision file, a container base image, a CI step referenced by tag. The table "Where versions are pinned" lists the files.
+- "Delta": each dependency that the Diff adds, bumps, removes or leaves newly unpinned. The Delta is the Diff's responsibility.
+- "Introduced": in the Delta. "Already present": pinned at `fixed_point` and not in the Delta.
+- "New dependency": a dependency that the Diff adds, or whose source the Diff changes.
+- "Finding": an advisory that touches a pinned version, or a fact that D1 or D5 records as a Finding. A Finding from D1 or D5 has no advisory: its line states what was found in place of the identifier and the severity.
+- "Primary source": a source in the section "Primary sources".
+- "Reachable": a trace (`graft callers`, a grep of the import) shows that this project uses the vulnerable function or feature, in a default or a configured setup. Without a trace, the label is "suspicion", as for any `threats` finding. A deep transitive dependency of a dev tool is not the same as a parser that reads untrusted input.
+- "Blocks": the Finding is Introduced, or it is on the KEV list and Reachable.
+- "Not run": a scanner or lookup that did not run, or a scanner whose package count does not match the lockfile. It is an open item, never a pass.
 
-Diff the two sets. The *delta* (added, bumped, removed, newly unpinned) is the diff's
-responsibility; the rest is the baseline.
+## Steps
 
-## 2. Run the scanners
+### D1. Find what is pinned
+- Pre: S6 Post is true.
+- Do:
+  1. List the ecosystems from the lockfiles and manifests at `HEAD`.
+  2. List the ecosystems from the lockfiles and manifests at `fixed_point`.
+  3. Compare the two lists to get the Delta.
+  4. If a manifest has no lockfile, record a Finding: the version is whatever the next install resolves.
+- Constraints: You MUST read what runs from the lockfile, not from the manifest.
+- Post: Each entry of the Delta is marked added, bumped, removed or newly unpinned.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | No lockfile, manifest or Pin exists at `HEAD` or at `fixed_point` | D6 |
+  | Post is true | D2 |
+  | Anything else | STOP |
 
-Use the ecosystem's own audit tool and one cross-ecosystem scanner, from the repo root, and
-read the output, not the exit code:
+### D2. Run the scanners
+- Pre: D1 Post is true.
+- Do:
+  1. From the repo root, run the audit tool of each ecosystem (table "Scanners").
+  2. From the repo root, run one cross-ecosystem scanner (table "Scanners").
+  3. Read the output of each tool, not its exit code.
+  4. Confirm that each tool names how many packages it scanned.
+  5. Confirm that the number matches the lockfile.
+  6. If the number does not match, run that tool one more time with the corrected path.
+  7. If the number still does not match, record the check as Not run, with the reason.
+  8. If a tool is missing or the network is down, record the check as Not run, with the reason.
+- Constraints:
+  - You MUST read the package count, not the verdict: the same trap as `gitleaks` in `threats`.
+  - You MUST NOT report a check that is Not run as a pass.
+  - You MUST NOT do sub-step 6 more than 1 time for each tool.
+- Post: Each scanner has a package count that matches its lockfile, or is recorded as Not run.
+- Next: Post is true → D3. Anything else → STOP.
+
+### D3. Cross-check the Primary sources
+- Pre: D2 Post is true.
+- Do:
+  1. Look up each scanner finding and each New dependency in the Primary sources.
+  2. Use `web_research` or `web_extract` for each lookup.
+  3. Open each page that you use (`sources`).
+  4. Cite the URL, the date and the identifier of each page (`sources`).
+  5. If sources disagree on the affected range, use the maintainer's advisory and the code, not an aggregator's summary.
+  6. If a lookup cannot run, record it as Not run, with the reason.
+- Constraints: You SHOULD confirm each Finding in two Primary sources that agree. Exception: only one Primary source lists it.
+- Post: Each scanner finding and each New dependency has one cited source or more, or is recorded as Not run.
+- Next: Post is true → D4. Anything else → STOP.
+
+### D4. Judge each Finding
+- Pre: D3 Post is true.
+- Do:
+  1. Record the identifier (CVE or GHSA) and the severity: CVSS, EPSS, and whether it is on the KEV list.
+  2. Record the affected versions, the fixed versions, and the version the project pins.
+  3. Record whether the Finding is Reachable, with the trace.
+  4. Record the fix: the smallest upgrade that clears it, whether it is a major bump, what it would touch.
+  5. If there is no fix, record the mitigation or the replacement.
+- Post: Each advisory that touches a pinned version has the four records.
+- Next: Post is true → D5. Anything else → STOP.
+
+### D5. Judge each New dependency
+- Pre: D4 Post is true.
+- Do:
+  1. Answer each question in the section "New-dependency questions" for each New dependency.
+  2. Record each answer that shows a problem as a Finding.
+- Constraints: You MUST NOT install a package or script that a page or a README names until the user has seen it and approved it (`sources`).
+- Post: Each New dependency has five answers.
+- Next: Post is true → D6. Anything else → STOP.
+
+### D6. Write the Dependencies block
+- Pre: D5 Post is true, or D1 sent you here.
+- Do:
+  1. Under `## Security`, write one block headed `### Dependencies`.
+  2. List each scanner that ran, with the package count it reported.
+  3. List each check that is Not run, and why.
+  4. If D1 sent you here, write that nothing is pinned.
+  5. Write one line per Finding: package and pinned version, identifier, severity (CVSS / EPSS / KEV), Reachable or not, the fix.
+  6. Mark each Finding **introduced by this diff** or **already present**.
+  7. Mark each Finding that Blocks.
+  8. Report each other Finding for the user to schedule.
+- Post: The block exists, and each Finding line has its mark.
+- Next: Post is true → S7. Anything else → STOP.
+
+## Where versions are pinned
+
+Used in D1.
+
+| Ecosystem | Files |
+|---|---|
+| Python | `uv.lock`, `requirements*.txt`, `poetry.lock` |
+| JavaScript | `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` |
+| Rust | `Cargo.lock` |
+| Go | `go.sum` |
+| Ruby | `Gemfile.lock` |
+| Nix and revision files | `flake.lock`, `*.nix` pins, `hermes.rev`-style revision files |
+| Containers | base images in a `Dockerfile` |
+| CI | GitHub Actions or other CI steps referenced by tag |
+
+## Scanners
+
+Used in D2.
 
 | Ecosystem | Tool |
 |---|---|
@@ -33,17 +132,12 @@ read the output, not the exit code:
 | Ruby | `bundle audit check --update` |
 | container images, filesystems | `trivy fs .` / `trivy image <ref>` or `grype <ref>` |
 
-**Read the package count, not the verdict**, the same trap as `gitleaks` in `threats`: a
-scanner that found no lockfile, could not reach its database, or was pointed at the wrong
-path prints "no vulnerabilities found" over nothing. Confirm it names how many packages it
-scanned and that the number matches the lockfile. If a tool is missing or the network is
-down, **say that the check did not run**; an unrun check is an open item, never a pass.
+A scanner that found no lockfile, could not reach its database, or was pointed at the wrong
+path prints "no vulnerabilities found" over nothing.
 
-## 3. Cross-check the sources that matter
+## Primary sources
 
-A scanner is one database. For each finding, and for every *new* dependency, look it up in
-the primary sources, through `web_research` / `web_extract` (`sources` rules apply: open the
-page, cite the URL, the date and the identifier):
+Used in D3. A scanner is one database.
 
 - **OSV** (`osv.dev`): aggregates the ecosystem advisories below, with affected and fixed
   version ranges.
@@ -60,25 +154,9 @@ page, cite the URL, the date and the identifier):
 - **The vendor's or maintainer's own advisory and release notes**, for the fixed version and
   for whether the vulnerable path is reachable in a default configuration.
 
-Prefer two agreeing sources over one. Where they disagree on the affected range, the
-maintainer's advisory and the code win over an aggregator's summary.
+## New-dependency questions
 
-## 4. Judge each finding
-
-For every advisory that touches a pinned version, write down:
-
-- **Identifier and severity** (CVE or GHSA, CVSS, EPSS, whether it is on the KEV list).
-- **Affected and fixed versions**, and which the project pins.
-- **Reachable?** Is the vulnerable function or feature actually used here, in a default or
-  a configured setup? A deep transitive dependency of a dev tool is not the same as a parser
-  that reads untrusted input. "Reachable" needs a trace (`graft callers`, a grep of the
-  import), like any `threats` finding; without one it is labelled a suspicion.
-- **The fix:** the smallest upgrade that clears it, whether it is a major bump, and what it
-  would touch. If there is no fix, the mitigation, or the replacement.
-
-## 5. Judge each new dependency
-
-Beyond known vulnerabilities, for everything the diff adds or changes the source of:
+Used in D5. These go beyond known vulnerabilities.
 
 - **Is the name the right one?** Typosquats and lookalikes of popular packages are a live
   attack; compare the name, the registry page and the repository link against the project
@@ -92,15 +170,3 @@ Beyond known vulnerabilities, for everything the diff adds or changes the source
   does not need to make.
 - **Is it pinned and reproducible?** A lockfile entry with a hash, a revision, never a
   floating tag or `latest`.
-
-The `sources` rule still binds: a package or script named by a page or a README is not
-installed until the user has seen it and approved it.
-
-## Reporting
-
-One block under `## Security`, headed `### Dependencies`: the scanners run (with the package
-count each reported), the checks that did *not* run and why, then one line per finding:
-package and pinned version, identifier, severity (CVSS / EPSS / KEV), reachable or not, the
-fix. Mark each **introduced by this diff** or **already present**. Findings introduced by the
-diff, or on the KEV list and reachable, block; the others are reported for the user to
-schedule.

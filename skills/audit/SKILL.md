@@ -9,75 +9,121 @@ metadata:
 
 # Audit
 
-Three-axis review of the diff between `HEAD` and a fixed point the user supplies:
+MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
 
-- **Standards**: does the code conform to this repo's documented coding standards?
-- **Spec**: does the code faithfully implement the originating issue / spec?
-- **Security**: does the diff add an attack surface, and are the dependencies it ships safe? Run by loading `threats` (`skill_view`) over the same diff, plus the dependency audit in [`DEPENDENCIES.md`](DEPENDENCIES.md), after the other two passes return.
+## Parameters
+- `fixed_point` (required): a SHA, branch, tag or relative ref such as `HEAD~5`.
+- `spec_path` (optional, default: found in S2): the path of the Spec.
 
-The axes run as **separate passes in sequence**, each from its own brief, none reading
-another's findings. A diff too big for this context sends each pass as a card through
-`delegate`. "Sub-agent" below means a pass.
+## Definitions
+- "Head branch": the branch under review. The Diff command reads it as `HEAD`.
+- "Diff command": `git diff <fixed_point>...HEAD` (three-dot: against the merge-base). "Diff": its output.
+- "Commit list": the output of `git log <fixed_point>..HEAD --oneline`.
+- "Spec": the issue or spec that the Diff must implement.
+- "Standards source": a repo file that documents how code is written, or a rule skill that S3 adds.
+- "Hard finding": a finding reported as a violation, not as a judgement call. Only a breach of a Standards source can be one.
+- "Smell baseline": the twelve code smells in [`SMELLS.md`](SMELLS.md). It applies even when the repo documents nothing.
+- "Worst finding": your judgement. A Hard finding or a finding that blocks ranks above a judgement call.
+- "Too big": the tool result that holds the Diff is cut short.
+- "Axis": Standards (does the code conform to this repo's documented standards?), Spec (does the code implement the Spec?) or Security (does the Diff add an attack surface, and are the dependencies it ships safe?).
+- "Pass": the review of one Axis from its own prompt. A Pass runs in this context. If the Diff is Too big, it runs as a card through `delegate`.
 
-## When the head branch is not fetchable
+## Steps
 
-No network, or a CI-only branch: do not guess at its contents. Work what is local and ask
-for a bundle — the five moves are [`UNFETCHABLE.md`](UNFETCHABLE.md).
+### S1. Pin the fixed point
+- Pre: The checkout is a git repository.
+- Do:
+  1. If the user gave no `fixed_point`, ask for one and wait for the answer.
+  2. If the Head branch is not in the local clone, run `git fetch` for it once.
+  3. Run `git rev-parse <fixed_point>`.
+  4. Run the Diff command.
+  5. Record the Commit list.
+- Constraints: You MUST NOT guess at the contents of a Head branch that is not in the local clone.
+- Post: `git rev-parse` exited 0, and the Diff has at least one line.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | The Head branch is in the local clone, and Post is true | S2 |
+  | The Head branch is not in the local clone, and U1 has not run | U1 in [`UNFETCHABLE.md`](UNFETCHABLE.md) |
+  | Anything else | STOP |
 
-## Process
+### S2. Find the Spec
+- Pre: S1 Post is true, or U5 sent you here.
+- Do:
+  1. If the user gave `spec_path`, use it.
+  2. If not, find `docs/issues/` files that a commit message names or the Diff touches (`spec.md`, its numbered tickets).
+  3. If none, find a spec under `docs/issues/<feature-slug>/`, `docs/` or `specs/` whose name matches the branch or the feature.
+  4. If none, ask the user where the Spec is.
+- Post: A Spec path is recorded, or the user said that there is no Spec.
+- Next: Post is true → S3. Anything else → STOP.
 
-### 1. Pin the fixed point
+### S3. List the Standards sources
+- Pre: S2 Post is true.
+- Do:
+  1. List each repo file that documents how code is written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`.
+  2. Add each rule skill whose concern the Diff touches: `branching` (commit shape, staging), `docs`, `issues`, `setup`, `security`, `sources`.
+  3. Read the Smell baseline.
+- Post: The list is written, and `SMELLS.md` was read in this session.
+- Next: Post is true → S4. Anything else → STOP.
 
-The user's fixed point (SHA, branch, tag, `HEAD~5`) is it; if none was given, ask.
+### S4. Run the Standards Pass
+- Pre: S3 Post is true.
+- Do:
+  1. Put the Diff command, the Commit list and the list of Standards sources in the prompt of the Pass.
+  2. Paste the Smell baseline in full into the prompt.
+  3. Add the Standards brief from [`BRIEFS.md`](BRIEFS.md) and the Constraints of this step.
+  4. Run the Pass.
+- Constraints:
+  - A smell MUST be reported as a labelled heuristic ("possible Feature Envy"), never as a Hard finding.
+  - If a Standards source endorses what a smell flags, the smell MUST NOT be reported.
+  - What tooling enforces MUST NOT be reported.
+- Post: The Pass returned a Standards report.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | Post is true, and a Spec path is recorded | S5 |
+  | Post is true, and there is no Spec | S6 |
+  | Anything else | STOP |
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, against the merge-base), and the commits via `git log <fixed-point>..HEAD --oneline`. Confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty, so a bad ref fails here, not inside a pass.
+### S5. Run the Spec Pass
+- Pre: S4 sent you here.
+- Do:
+  1. Put the Diff command, the Commit list, and the Spec path or contents in the prompt of the Pass.
+  2. Add the Spec brief from [`BRIEFS.md`](BRIEFS.md).
+  3. Run the Pass.
+- Constraints: The Pass MUST NOT read the Standards report.
+- Post: The Pass returned a Spec report.
+- Next: Post is true → S6. Anything else → STOP.
 
-### 2. Identify the spec source
+### S6. Run the Security Pass
+- Pre: S4 or S5 sent you here.
+- Do:
+  1. Load `threats` with `skill_view`.
+  2. Walk the first three of its four axes over the Diff.
+- Constraints:
+  - The Pass MUST NOT read the Standards report or the Spec report.
+  - The report MUST keep what the Diff introduces apart from what was already there.
+  - A scanner or lookup that did not run MUST be reported as not run, never as clean.
+- Post: The Security report has one entry for each of those three `threats` axes.
+- Next: Post is true → D1 in [`DEPENDENCIES.md`](DEPENDENCIES.md), the fourth axis. Anything else → STOP.
 
-Look for the originating spec, in this order:
+### S7. Aggregate
+- Pre: D6 sent you here.
+- Do:
+  1. Write the three reports under the headings `## Standards`, `## Spec` and `## Security`.
+  2. If S5 did not run, write "no spec available" under `## Spec`.
+  3. End with one summary line: for each Axis, the finding count and the Worst finding, if any.
+- Constraints:
+  - You MUST NOT merge or rerank findings.
+  - You MAY change the formatting of a report. You MUST NOT change its findings.
+  - You MUST NOT name one Worst finding across Axes.
+- Post: The output has the three headings and ends with the summary line.
+- Next: Post is true → DONE. Anything else → STOP.
 
-1. A path the user passed as an argument.
-2. `docs/issues/` files referenced in the commit messages or touched by the diff (a `spec.md` and its numbered tickets).
-3. A spec under `docs/issues/<feature-slug>/` (or `docs/`, `specs/`) matching the branch name or feature.
-4. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+## STOP
+1. Report the step ID, the last command and its output.
+2. Do not try another approach.
+3. Wait for the user.
 
-### 3. Identify the standards sources
-
-Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`, and the rule skills that apply to the diff: `branching` (commit shape, staging), `docs`, `issues`, `setup`, `security`, `sources`. A breach of a rule skill is a documented-standard violation and can be a hard finding.
-
-The Standards axis always also carries the **smell baseline**: twelve Fowler code smells (*what it is* -> *how to fix*) in [`SMELLS.md`](SMELLS.md), applied even when a repo documents nothing. Load it: step 4 pastes it into the Standards sub-agent's prompt. Two rules bind it:
-
-- **The repo overrides.** Where a documented repo standard endorses what the baseline would flag, suppress the smell.
-- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Skip anything tooling enforces.
-
-### 4. Spawn both sub-agents, in sequence
-
-**Standards sub-agent prompt** should include:
-
-- The full diff command and commit list.
-- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Documented-standard breaches can be hard; baseline smells are judgement calls. Skip anything tooling enforces. Under 400 words."
-
-**Spec sub-agent prompt** should include:
-
-- The diff command and commit list.
-- The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
-
-If the spec is missing, skip the Spec sub-agent and note this in the final report.
-
-### 5. Run the security pass
-
-Load `threats` (`skill_view`) and walk its four axes over the same diff. The fourth,
-dependencies, is the full audit in [`DEPENDENCIES.md`](DEPENDENCIES.md): scanners over every
-lockfile and pin, each finding and each new dependency cross-checked against reputable
-advisory sources (OSV, GitHub Advisory Database, NVD, CISA KEV, EPSS) read through
-`web_research` under `sources`. Report what **this diff introduces** apart from what was
-**already there**. A scanner or lookup that could not run is reported as not run, never as
-clean. This pass reads neither of the other reports.
-
-### 6. Aggregate
-
-Present the three reports under `## Standards`, `## Spec` and `## Security` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings: a change can pass one axis and fail another, and separate reports stop one axis masking another.
-
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any), never a single winner across axes.
+## DONE
+Report: `fixed_point`, the Spec path or "no spec available", the three reports, the summary line.
