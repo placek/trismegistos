@@ -117,3 +117,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M22 | F2, F5 | R6: "the best one", "natural clusters" | Are these two format rules made testable? | (a) no: they stay as judgment in `CONTEXT-FORMAT.md`, and the user corrects the entry; (b) add a test for each | (a) |
 | M23 | I22, I28 | one message can resolve a term and settle a decision | Which comes first? | (a) the term (S3), then the decision (S4); (b) the decision first | (a): the order of the original sections |
 | M24 | I12 | the whole skill has no stated report | What does DONE report? | (a) each Term written with its path, each ADR path, each offer declined; (b) nothing | (a) |
+
+## Compact pass
+
+The Definitions heading is gone; the terms sit under the title.
+- "Glossary" is now the `CONTEXT.md` of the Context. "Fuzzy word" is in S2.2, "Implementation detail" in the S3 constraint, "ADR-worthy" in S4.1.
+- The three wordings (I14, I16, I21) sit under S2.1, S2.2 and S2.6.
+- The numbering rule and the choice of directory (S6.1, S6.3) are both in S6.1.
+- One pass for each user message has no maximum, and the text says so, because the loop default is 3.
