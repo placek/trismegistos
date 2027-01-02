@@ -206,3 +206,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M33 | I32, IU46 to IU48 | R4: "main", "the main branch", "real code" | On which branch does the fold happen? | (a) on the feature branch that `branching` prescribes; "main" stays the name of the branch the prototype must not reach; (b) on main | (a). **repo**: `branching/SKILL.md` section 4 |
 | M34 | I3, I7, I9, I11 | R4: "branch" names the Logic or UI choice and also a git branch | Which word names the choice? | (a) "Kind" for the choice, "branch" for git only; (b) "Branch" with a capital letter for the choice | (a) |
 | M35 | IL9, IL10 | R4: "module" names the `<script>` block and also a module of the real code | Which word names the block? | (a) "Core" for the block and "Shell" for the page around it, "module" for real code only; (b) "Module" with a capital letter | (a) |
+
+## Compact pass
+
+The Definitions headings are gone; the terms sit under the title of each file.
+- Written out where used: "Question", "Attended" and "Default Kind" (S1), "Marked" and "State" (S2 Post), "Answer" and "Issue" (S4).
+- `LOGIC.md`: "Core shapes" is in L2.1, "Page layout" in L3.2 to L3.4, "Domain language" in L3.6, "Scenario" in L3.2.
+- `UI.md`: "N" is in U2.1, "Variant" in U3.1, the section "Switcher" in U5.
+- S3 Post now names a Verdict or a change request, so any other reply is STOP and does not fall through to S4.
+- Carried by the loop default (3, then STOP): the corrections in S2 and the redrafts in U3. S3 keeps its own 5.
