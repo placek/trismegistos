@@ -168,3 +168,12 @@ statement of this skill.
 | M25 | I3, I8, I12, I87 | conflict: "produce decisions, not deliverables" and a `task` that "does rather than decides" | Is a `task` an exception to the planning rule? | (a) yes, named beside the Notes exception; (b) no | (a) **repo**: I87 |
 | M26 | I63 | STOP after the claim leaves the Ticket `in-progress` | What does STOP do with a claimed Ticket? | (a) leave the Status and name the Ticket in the report; (b) set it back to `ready-for-agent` | (a) |
 | M27 | I52 | no "otherwise" branch | What if charting finds no decision precise enough for a Ticket? | (a) DONE: the Epic holds only Fog of war; (b) STOP | (a) |
+
+## Compact pass
+
+- Deleted terms: "Destination" (I2, I7) → C1.2 and the epic template; "Recorded" → W4 Post; "Chart mode", "Work mode" → parameters `idea`, `epic`; "Frontier" (I30, I31) → the line under the definitions.
+- "Name" (I13 to I15) → the third rule after S1. "Kind" now leaves HITL, AFK and the skill of each kind to `TICKET-TYPES.md`.
+- S1 Constraints → the rules after S1 Next. S1 Pre is gone: the paths say it.
+- C5.3, C5.5 to C5.7 (I111) → C5.2 and C5.4, which cites W4. The loop bound of C5 → C5.5.
+- C2.4 to C2.6 → C2.3. W2 Constraints → W2.2, W2.3. W4 Constraints → W4.2, W4.4. W6 Constraints → W6.3, W6.6, W6.7.
+- `SCOPE.md` and `TICKET-TYPES.md`: needless capitals undone, rules unchanged.
