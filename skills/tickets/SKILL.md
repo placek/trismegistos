@@ -9,18 +9,11 @@ metadata:
 
 # Tickets
 
-# Tickets
-
 Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
 
 Tickets live as markdown files in `docs/issues/<feature-slug>/`, next to the feature's `spec.md` if there is one. Layout, fields and `Status:` values are the `issues` skill's (`skill_view`).
 
-**A ticket is a contract, not a note to self.** Whoever picks it up has none of the conversation
-that produced it: a card read cold by `claudius` or `heavy`, Claude Code reading the file from
-its working directory, or you in three weeks. It may sit in `ready-for-agent` while the codebase
-moves under it. So it is written to the standard in `triage/AGENT-BRIEF.md` (`skill_view`): durable
-over precise, behavioural over procedural, acceptance criteria that are independently checkable,
-and scope boundaries stated rather than assumed.
+**A ticket is a contract, not a note to self.** Whoever picks it up — `claudius`, `heavy`, Claude Code, or you in three weeks — has none of this conversation, and the codebase may move under it. Write it to the standard in `triage/AGENT-BRIEF.md` (`skill_view`): durable over precise, behavioural over procedural, independently checkable acceptance criteria, stated scope boundaries.
 
 ## Process
 

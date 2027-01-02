@@ -10,18 +10,13 @@ metadata:
 # Headless Browser
 
 The highest seam for a browser project is the rendered page. This skill drives
-a real headless Chromium through **playwright-cli** (the CLI+skill form
-Microsoft recommends for coding agents over the MCP form: no tool schemas and
-no accessibility trees loaded into context — concise commands instead). The
-browser works on the accessibility tree, not pixels: no screenshots, no vision
-model.
+a real headless Chromium through **playwright-cli**. The browser works on the
+accessibility tree, not pixels: no screenshots, no vision model.
 
 ## Setup — lazy, and a ticket, not a drive-by
 
-**There is no browser yet.** The place prepared for it is `sandbox/Dockerfile`,
-which is where `terminal()` runs again (decision 0005), so the open question
-0004 raised — host or image — is closed: the image. When the first
-browser-facing project lands:
+**There is no browser yet.** It belongs in `sandbox/Dockerfile`, where
+`terminal()` runs. When the first browser-facing project lands:
 
 1. Open a ticket for it (`docs/issues/`): add a headless Chromium plus
    `playwright-cli` to `sandbox/Dockerfile`, rebuild with `make install`, and
@@ -44,7 +39,7 @@ browser-facing project lands:
   project has real UI tests, its login fixture is already this file — or is
   generated once by a scripted login. Credentials are a file in the sandbox with
   the same trust boundary as any fixture: never pasted into conversation, never
-  committed, deleted to wipe.
+  committed.
 - **One browser per run.** Sequential runs only (one slot, one browser); a
   second concurrent client needs its own isolated context or its own data dir.
 - **Idle timeout on.** The browser closes after inactivity (default 1 h

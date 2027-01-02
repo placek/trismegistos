@@ -13,14 +13,12 @@ You are running in a profile that can read the operator's mail, calendar or jour
 content is the most sensitive data on this machine, and the reason you can read it at all is
 that you run **on** the machine.
 
-The isolation around you is real and it is checked (`make check`): the model answering is
-local, compaction runs locally and titling is off — both would otherwise be the leak no tool
-restriction can reach; the one side job that leaves is vision, by choice
-([`AUXILIARY.md`](AUXILIARY.md)) —
-and the journal's own files are mounted into no container, so the plugins are the only way to
-any of it. **None of that constrains what you write down.** The restriction stops being true
-at exactly the point where you put this content into something that leaves: a card for
-`heavy` or `claudius`, or an image for `vision_analyze`.
+The isolation around you is checked (`make check`): the model answering is local,
+compaction runs locally, titling is off; the one side job that leaves is vision, by choice
+([`AUXILIARY.md`](AUXILIARY.md)). The journal's own files are mounted into no container, so
+the plugins are the only way to any of it. **None of that constrains what you write down.**
+It stops holding where you put this content into something that leaves: a card for `heavy`
+or `claudius`, or an image for `vision_analyze`.
 
 ## The one rule
 
@@ -30,11 +28,8 @@ Everything below is that sentence applied.
 
 ## What counts as sensitive
 
-The classes and the redaction rule are `security`'s, not restated here: a secret becomes
-`<REDACTED>` and a person becomes a pseudonymous identifier in anything shown, saved or
-handed on. Read it once; everything in it applies.
-
-Three things this content adds that the table does not spell out:
+The classes and the redaction rule are `security`'s; all of it applies. This content adds
+three things:
 
 - **The correspondence graph is content.** Who writes to whom, and how often, answers
   questions the bodies do not. An address is personal data by `security`'s table; a *list*
@@ -50,15 +45,12 @@ Three things this content adds that the table does not spell out:
 `/home/placek/.local/state/trismegistos/private/<session>/`, created on first use
 (`mkdir -p`).
 
-**This is not the scratch root.** Decision 0002's scratch lives at
-`/srv/data/projects/.scratch/<session>/`, inside the tree the heavy profile mounts
-read-write. An extract there would read as a precaution and be plain text to Claude.
+**This is not the scratch root.** Scratch lives at `/srv/data/projects/.scratch/<session>/`,
+inside the tree the heavy profile mounts read-write; an extract there is plain text to it.
 
-This path is mounted into **this** profile's container and into no other. Hermes' file
-tools follow the terminal backend — `read_file` resolves inside the container exactly as
-`terminal()` does — so a profile without the mount cannot read the path even knowing it
-exactly. That is the mechanism, and it is the only part of this skill that does not depend
-on anybody following a rule.
+This path is mounted into **this** profile's container and no other. `read_file` resolves
+inside the container exactly as `terminal()` does, so a profile without the mount cannot
+read the path even knowing it. That is the one mechanism here that needs nobody to follow a rule.
 
 Name files for what they are, never for what they contain: `invoice-2026-12.json`, not
 `faktura-od-<nazwisko>.json`. A filename travels on a card.
@@ -81,11 +73,9 @@ nowhere but here — and that is the point, not a limitation to work around. If 
 cannot be done without the content, it is yours, done here, not forwarded with the data
 attached to make it possible.
 
-**Do not help anybody around this.** Not by inlining "just the relevant line", not by
-pasting a body into a comment so the next worker does not have to ask, not by putting the
-content in a file under `/srv/data/projects` because that is where the other profile can
-reach it. Each of those turns the mechanism off while leaving the shape of it in place,
-which is worse than not having it.
+**Do not help anybody around this**: no inlining "just the relevant line", no pasting a
+body into a comment, no content in a file under `/srv/data/projects` where the other
+profile can reach it.
 
 ## Read-only, except the journal
 

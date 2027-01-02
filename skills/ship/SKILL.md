@@ -9,7 +9,7 @@ metadata:
 
 # Ship
 
-Drive one piece of work from a loose idea to a verified, documented, reported change, by running the other skills in order. Ship itself decides nothing about the code; it decides **which skill runs next**, records where you are, and holds the gates.
+Drive one piece of work from a loose idea to a verified, documented, reported change by running the other skills in order. Ship decides **which skill runs next**, records where you are, and holds the gates.
 
 ```
 vision  →  plan  →  acceptance  →  implement  →  verify  →  document  →  report  →  finish
@@ -46,8 +46,6 @@ On invocation, resolve the feature slug from the argument (or ask for one line d
 Before touching code, load `branching` (`skill_view`) and follow it to the merge: it pins the base, cuts `feature/<slug>`, and sets the shape of the commits. Never implement on `main`/`master`.
 
 ## Stages
-
-### The stages, and where their detail lives
 
 | Stage | Ends on | Detail |
 |---|---|---|

@@ -98,8 +98,6 @@ yourself. *Live-only checks* (a device, the phone, the running gateway): the tic
 
 ## Not this
 
-- An orchestrator started because the task looked big: the gate decides, not the size.
 - The gate asked an open question: three denials in a session trip a hard stop.
 - An orchestrator handed over on a card: a receiver runs one bounded slice.
 - Starting `audit` to *show* a diff: showing is `git diff`; `audit` judges a finished diff.
-- "Done" without `verify`, or with a line of the definition above quietly skipped.

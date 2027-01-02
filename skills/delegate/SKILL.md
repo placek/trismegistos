@@ -17,15 +17,13 @@ a card**, and there are exactly two receivers:
 | `claudius` | `claude -p` on Paweł's subscription, in a checkout, with its own tools and subagents | **first**, for work in a repository: it reads the tree, edits, runs the checks, commits |
 | `heavy` | Hermes on `claude-sonnet-5` through the Anthropic API, with the `coding` tools and the operator's signing key | when `claudius` failed or is locked out of the subscription; and for thinking over text (a design, a review) |
 
-Both are Claude and both can work in the repo; the difference is money. `claudius` spends
-subscription hours, `heavy` spends metered tokens, so **claudius goes first and heavy is the
-fallback**. A task that is pure reasoning over text, with nothing to run, can go straight to
-`heavy`.
+`claudius` spends subscription hours, `heavy` spends metered tokens, so **claudius goes
+first and heavy is the fallback**. Pure reasoning over text, with nothing to run, can go
+straight to `heavy`.
 
-`delegate_task` is **off** in this profile (`agent.disabled_toolsets`), and there is no child
-to spawn. Where older notes in this tree mention a child or a sub-agent, read "a card" if the
-work is big and "a pass of your own, inline" if it is small: big work is delegated, small
-work is not, and nothing runs in parallel on the one model slot.
+`delegate_task` is **off** in this profile (`agent.disabled_toolsets`). Where older notes
+mention a child or a sub-agent, read "a card" if the work is big and "a pass of your own,
+inline" if it is small; nothing runs in parallel on the one model slot.
 
 Mechanical work — commits, moving files, surgical edits — is yours. Do it; don't delegate it.
 Spawning a card for a typo is as much a failure as grinding a task that does not fit and
@@ -33,8 +31,8 @@ producing a half-change.
 
 ## 1. The artefact is a brief
 
-A card body is read cold, by a session that has none of this conversation. Same standard as a
-ticket, and for work that already has a `docs/issues/` ticket, name it rather than inline it:
+A card body is read cold. Same standard as a ticket; for work that already has a
+`docs/issues/` ticket, name it rather than inline it:
 
 ```
 Goal: <one sentence, the behaviour that must exist afterwards>
@@ -76,7 +74,7 @@ kanban_await(task=<id>)               # blocks up to 300 s, 380 s maximum
 ```
 
 Hermes abandons any tool call at 420 s, so a long run comes back `done: false` with the same
-id. That is not a failure: tell the user it is still going and call again. Two things follow:
+id. That is not a failure: tell the user it is still going and call again. Also:
 
 - **Say it out loud before you block.** A silent turn that lasts five minutes reads as a hang.
 - **A card you stop waiting for is marked**, and the robot reads its summary out loud when it

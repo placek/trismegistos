@@ -11,16 +11,7 @@ metadata:
 
 Move issues in the `docs/issues/` directory through a small state machine of triage roles.
 
-An issue is a markdown file: either a standalone `docs/issues/<slug>.md` or a file inside a feature directory `docs/issues/<feature-slug>/`. Its roles are plain lines under the title:
-
-```markdown
-# <Issue title>
-
-Status: needs-triage
-Type: bug
-```
-
-Discussion and triage notes are appended to the bottom of the file under a `## Comments` heading, newest last.
+An issue is a markdown file under `docs/issues/` (layout, fields, `## Comments`: the `issues` skill, via `skill_view`). Triage notes go under `## Comments`, newest last.
 
 ## Reference docs
 
@@ -29,8 +20,7 @@ Discussion and triage notes are appended to the bottom of the file under a `## C
 
 ## Roles
 
-The fields, the `Type:` values (`bug`, `enhancement`) and the `Status:` values
-live in the `issues` skill (`skill_view`). Triage sets `needs-triage`,
+Triage sets `needs-triage`,
 `needs-info`, `ready-for-agent`, `ready-for-human` and `wontfix`; it never sets
 `in-progress` or `done`, which belong to whoever does the work.
 
@@ -38,14 +28,7 @@ Every triaged issue should carry exactly one category role and one state role. I
 
 State transitions: an issue with no `Status:` line normally goes to `needs-triage` first; from there it moves to `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. `needs-info` returns to `needs-triage` once the reporter replies. The maintainer can override at any time; flag transitions that look unusual and ask before proceeding.
 
-## Invocation
-
-The maintainer invokes `/triage` and describes what they want in natural language. Interpret the request and act. Examples:
-
-- "Show me anything that needs my attention"
-- "Let's look at `docs/issues/login-timeout.md`"
-- "Move login-timeout to ready-for-agent"
-- "What's ready for agents to pick up?"
+The maintainer invokes `/triage` and says in natural language what they want.
 
 ## Show what needs attention
 
@@ -97,7 +80,7 @@ If the maintainer says "move login-timeout to ready-for-agent", trust them and s
 - question 2
 ```
 
-Capture everything resolved during grilling under "established so far" so the work isn't lost. Questions must be specific and actionable, not "please provide more info".
+Capture everything resolved during grilling under "established so far". Questions must be specific and actionable.
 
 ## Resuming a previous session
 

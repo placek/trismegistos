@@ -21,7 +21,6 @@ The end-to-end behaviour this ticket makes work, from the user's perspective, no
 
 - <the adjacent thing that must NOT change in this ticket>
 
-</ticket-template>
 
 Two sections are conditional. Add **Where it stands now** above *What to build* when the ticket changes behaviour that already exists, because "what happens today" is the half a fresh executor cannot infer. Add **Key interfaces** when specific types, function signatures or config shapes have to change — name them, so the executor can find them however the tree looks by then.
 

@@ -1,8 +1,7 @@
 # The three gated stages
 
 Reached from `ship` at the start of a run: vision, plan, acceptance. Each ends by
-presenting and **stopping** for the user — these are the only three stops the pipeline
-plans for, and `ship` runs to the end after them.
+presenting and **stopping** for the user.
 
 ### 1. Vision
 
@@ -38,4 +37,4 @@ This is **outside-in TDD** (the double loop): an outer loop of acceptance tests 
 
 Tick `acceptance`.
 
-**Hardening.** Acceptance tests are soft on detail and hard on outcome. As implementation fixes the details the spec left open (an exact message, a field name, the shape of a fixture, the order of two steps), update the test to match; that is the test hardening, and it is expected. Loosening an assertion because the code "works" is not: that turns the frame into a tautology. The rule that separates the two is that **every change to an acceptance test after the gate is a ruling** in the ship log (`Ruling: acceptance 03 now expects net not gross - spec said "amount", chose net - cost if wrong: one column`). A silent edit to an acceptance test is the one forbidden move.
+**Hardening.** Acceptance tests are soft on detail and hard on outcome. As implementation fixes the details the spec left open (an exact message, a field name, the shape of a fixture, the order of two steps), update the test to match; that is expected. Loosening an assertion because the code "works" is not: that turns the frame into a tautology. The rule that separates the two is that **every change to an acceptance test after the gate is a ruling** in the ship log (`Ruling: acceptance 03 now expects net not gross - spec said "amount", chose net - cost if wrong: one column`). A silent edit to an acceptance test is the one forbidden move.

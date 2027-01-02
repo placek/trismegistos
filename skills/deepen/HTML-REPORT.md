@@ -1,6 +1,6 @@
 # HTML Report Format
 
-The architectural review is rendered as a single self-contained HTML file in the scratch root (`scratch`). Tailwind and Mermaid both come from CDNs. Mermaid handles graph-shaped diagrams reliably; hand-built divs and inline SVG handle the more editorial visuals (mass diagrams, cross-sections). Mix the two: don't lean on Mermaid for everything, it'll start to look generic.
+The architectural review is rendered as a single self-contained HTML file in the scratch root (`scratch`). Tailwind and Mermaid come from CDNs. Mermaid for graph-shaped diagrams; hand-built divs and inline SVG for the editorial ones (mass diagrams, cross-sections). Mix them.
 
 ## Scaffold
 
@@ -56,7 +56,7 @@ No paragraphs of explanation. If the diagram needs a paragraph to be understood,
 
 ## Diagram patterns
 
-Pick the pattern that fits the candidate. Mix them. Don't make every diagram look the same. Variety is part of the point.
+Pick the pattern that fits the candidate; vary them.
 
 ### Mermaid graph (the workhorse for dependencies / call flow)
 
@@ -105,19 +105,4 @@ One larger card. Candidate name, one sentence on why, anchor link to its card. T
 
 ## Tone
 
-Plain English, concise, but the architectural nouns and verbs come straight from the `/design` skill. Concision is not an excuse to drift.
-
-**Use exactly:** module, interface, implementation, depth, deep, shallow, seam, adapter, leverage, locality.
-
-**Never substitute:** component, service, unit (for module) · API, signature (for interface) · boundary (for seam) · layer, wrapper (for module, when you mean module).
-
-**Phrasings that fit the style:**
-
-- "Order intake module is shallow: interface nearly matches the implementation."
-- "Pricing leaks across the seam."
-- "Deepen: one interface, one place to test."
-- "Two adapters justify the seam: HTTP in prod, in-memory in tests."
-
-**Wins bullets** name the gain in glossary terms: *"locality: bugs concentrate in one module"*, *"leverage: one interface, N call sites"*, *"interface shrinks; implementation absorbs the wrappers"*. Don't write *"easier to maintain"* or *"cleaner code"*, because those terms aren't in the glossary and don't earn their place.
-
-No hedging, no throat-clearing, no "it's worth noting that…". If a sentence could be a bullet, make it a bullet. If a bullet could be cut, cut it. If a term isn't in the `/design` glossary, reach for one that is before inventing a new one.
+Plain English, concise. Architectural terms come from the `design` glossary only (never component, service, API, boundary, layer, wrapper in their place). Wins bullets name the gain in glossary terms (*"locality: bugs concentrate in one module"*), never "easier to maintain" or "cleaner code". No hedging or throat-clearing; a sentence that could be a bullet is a bullet.

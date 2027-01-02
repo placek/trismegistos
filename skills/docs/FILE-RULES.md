@@ -32,7 +32,6 @@ When you notice a choice between real alternatives with lasting consequences, do
 The `branching` skill owns commits, branches and merges; this section adds only what is specific to docs.
 
 - **Docs get their own atomic commits**, subject `docs: <what changed>`, touching docs paths only. A change that needs docs lands as a code commit followed by its `docs:` commit on the same feature branch, so the merge carries both.
-- Write the docs before the final check and merge, never after the merge as a follow-up.
 - **Traceability:** a log entry cannot contain the hash of the commit that contains it. That commit is the one that adds the file: `git log --diff-filter=A -- docs/log/<file>`. In the entry's `Related` section list hashes of earlier related commits, plus PR and issue links when known; a PR link may be added after the merge.
 - Before merging, check `git log` and `git status`: if significant work has no `docs:` commit yet, write the docs first.
 
