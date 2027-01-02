@@ -17,7 +17,7 @@ Three-axis review of the diff between `HEAD` and a fixed point the user supplies
 
 The axes run as **separate passes in sequence**, each from its own brief, none reading
 another's findings. A diff too big for this context sends each pass as a card through
-`delegate`. Where the steps below say "sub-agent", read "pass".
+`delegate`. "Sub-agent" below means a pass.
 
 ## When the head branch is not fetchable
 
@@ -28,11 +28,9 @@ for a bundle — the five moves are [`UNFETCHABLE.md`](UNFETCHABLE.md).
 
 ### 1. Pin the fixed point
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it.
+The user's fixed point (SHA, branch, tag, `HEAD~5`) is it; if none was given, ask.
 
-Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
-
-Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside a pass.
+Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, against the merge-base), and the commits via `git log <fixed-point>..HEAD --oneline`. Confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty, so a bad ref fails here, not inside a pass.
 
 ### 2. Identify the spec source
 
@@ -47,14 +45,10 @@ Look for the originating spec, in this order:
 
 Anything in the repo that documents how code should be written, such as `CODING_STANDARDS.md` or `CONTRIBUTING.md`, and the rule skills that apply to the diff: `branching` (commit shape, staging), `docs`, `issues`, `setup`, `security`, `sources`. A breach of a rule skill is a documented-standard violation and can be a hard finding.
 
-On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
+The Standards axis always also carries the **smell baseline**: twelve Fowler code smells (*what it is* -> *how to fix*) in [`SMELLS.md`](SMELLS.md), applied even when a repo documents nothing. Load it: step 4 pastes it into the Standards sub-agent's prompt. Two rules bind it:
 
-- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
-- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
-
-The twelve smells, each as *what it is* -> *how to fix*, are
-[`SMELLS.md`](SMELLS.md) — load it: step 4 pastes the list into the Standards sub-agent's
-prompt, which has no other access to it.
+- **The repo overrides.** Where a documented repo standard endorses what the baseline would flag, suppress the smell.
+- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Skip anything tooling enforces.
 
 ### 4. Spawn both sub-agents, in sequence
 
@@ -62,7 +56,7 @@ prompt, which has no other access to it.
 
 - The full diff command and commit list.
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Documented-standard breaches can be hard; baseline smells are judgement calls. Skip anything tooling enforces. Under 400 words."
 
 **Spec sub-agent prompt** should include:
 
@@ -84,17 +78,6 @@ clean. This pass reads neither of the other reports.
 
 ### 6. Aggregate
 
-Present the three reports under `## Standards`, `## Spec` and `## Security` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the axes are deliberately separate (see _Why separate axes_).
+Present the three reports under `## Standards`, `## Spec` and `## Security` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings: a change can pass one axis and fail another, and separate reports stop one axis masking another.
 
-End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
-
-## Why separate axes
-
-A change can pass one axis and fail another:
-
-- Code that follows every standard but implements the wrong thing → **Standards pass, Spec fail.**
-- Code that does exactly what the issue asked but breaks the project's conventions → **Spec pass, Standards fail.**
-
-- Code that does what was asked and follows the conventions but passes an untrusted value to a shell → **Standards pass, Spec pass, Security fail.**
-
-Reporting them separately stops one axis from masking another.
+End with a one-line summary: total findings per axis, and the worst issue _within each axis_ (if any), never a single winner across axes.

@@ -34,7 +34,7 @@ When a value fits two classes, the stricter class governs.
   expire, OIDC from CI) over long-lived keys.
 - Secrets travel through environment variables or files with restricted
   permissions. Command-line arguments (visible in `ps`), URLs, image layers,
-  logs, tickets, docs, commit messages, chat and prompts to hosted models carry
+  logs, tickets, docs, commits, chat and prompts to hosted models carry
   names only.
 - When a secret turns up in a file you did not write, leave it where it is,
   copy nothing, and tell the user which file and what kind.
@@ -57,9 +57,7 @@ When a value fits two classes, the stricter class governs.
 
 ## Redact
 
-Anything shown, saved or handed on (command output, logs, captured requests,
-handoff documents, reports, tickets, prompts to hosted models) is redacted
-first: a secret becomes `<REDACTED>`, a person's data becomes a pseudonymous
+Anything shown, saved or handed on is redacted first: a secret becomes `<REDACTED>`, a person's data becomes a pseudonymous
 identifier (`user 4821`). Build commands against environment variables so the
 value stays in the environment, and quote only the lines of a captured artifact
 that carry the signal. When the redacted output cannot answer the question, say
@@ -86,10 +84,9 @@ A secret the implementation lacks reaches it without passing through this conver
    installation step moves it where it belongs and the original is deleted (`shred -u`).
    A path may be named in conversation; its contents may not.
 
-Keep every secret out of: chat and prompts, commits (even unpushed), command-line
-arguments (`ps` shows them), URLs, logs, tickets, and a hosted model's context. A secret
-that has been through any of those is exposed and rotates (below). When the user offers
-to paste one, name a channel above instead.
+A secret that has been through any place listed under *Store secrets* (or a commit, even
+unpushed) is exposed and rotates (below). When the user offers to paste one, name a
+channel above instead.
 
 ## Rotate after exposure
 
@@ -111,8 +108,7 @@ Security is decided where the feature is shaped, not at the review.
 - **Decisions:** a choice that trades security for something else (a longer
   token life, a shared account, an open port) is an ADR in `docs/decisions/`
   naming the residual risk and who accepted it.
-- **Verify:** `threats` runs over the diff, and `verify` runs the scan
-  target.
+- **Verify:** `threats` runs over the diff; `verify` runs the scan target.
 - **Docs:** `docs/state/architecture.md` lists the trust boundaries and where
   each class of data lives and flows; `docs/runbooks/` holds the rotation and
   incident steps for this project's secrets.

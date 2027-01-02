@@ -33,12 +33,11 @@ when its numbers prove it.
 
 ## In the pipeline
 
-`perf` is the inner loop for perf-scoped tickets, exactly as `tdd` is the inner
-loop for behaviour tickets: red is the baseline red against the budget; green
-is the measurement passing it. Refactoring a hot path for style is a `refactor`
-session, not this one.
+`perf` is the inner loop for perf-scoped tickets, as `tdd` is for behaviour tickets: red is
+the baseline against the budget; green is the measurement passing it. Refactoring a hot path
+for style is a `refactor` session.
 
-**Perf work or a diagnosis?** The question is whether the cause is known.
+**Perf work or a diagnosis?** Is the cause known?
 
 - **A budget to reach** — the spec names a number, the gap to it is the job:
   this skill, from the baseline on.
