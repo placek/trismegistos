@@ -113,3 +113,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M19 | I40 | R6: "half-sentence" | How long is the why? | (a) one clause; (b) a word limit | (a) |
 | M20 | I2 | R5: "starts" | What starts the pass? | (a) Paweł asks for it in the session; (b) a scheduled job may start it | (a) |
 | M21 | I3, I44, I50 and others | R4: "item" and "entry"; "date" and "day"; "he" and "Paweł"; "the inbox" and "the `Skrzynka` group" | Which term stays? | one of each pair | "item", "day" (`due` for the field), "Paweł", "Inbox item" |
+
+## Compact pass
+
+- Sub-step numbers above are those of the long version; the step IDs are unchanged.
+- Deleted terms: "Load" (folded into "Full day"), "Proposal" (S3 Goal). I6, only this skill proposes a day: owned by `diurnus`, which S1.1 loads.
+- M9, 3 runs of S3: still written in S4 Next, because it counts runs and not repeats.
+- `RESTRUCTURE.md` stays (one branch reads it). Its split and merge facts, I58 and I59, are now S6.3 to S6.6 alone.
