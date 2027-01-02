@@ -216,3 +216,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M32 | P23 | R10: "Prefer" is a SHOULD with no exception | What is the exception? | (a) only one Primary source lists the finding; (b) make it a MUST | (a) |
 | M33 | A53 | R6: "reputable advisory sources" | Which sources? | (a) the seven in "Primary sources"; (b) any source the agent trusts | (a) **repo**: P22 |
 | M34 | P33 to P38, P47 | R5: the answers for a new dependency have no place in the report | Where do they go? | (a) an answer that shows a problem is one Finding line; (b) one line for each new dependency; (c) nowhere | (a): D5.2. P7 already calls a fact with no advisory "a finding" |
+
+## Compact pass
+
+- `BRIEFS.md` is folded back into S4.3 and S5.2, word for word, and deleted.
+- Deleted terms, written out where used: "Head branch", "Spec", "Standards source", "Hard finding", "Smell baseline", "Worst finding", "Too big", "Axis" (S1 to S7; "Pass" holds the axis names and the cut-short test).
+- `UNFETCHABLE.md`: "Surrounding artifact", "Claim" and "External state" are in U1.2, U2.1 and U4.1.
+- `DEPENDENCIES.md`: "Pin" is the table "Where versions are pinned"; "Introduced", "Already present" and "Blocks" are in D6.5 and D6.6.
+- S1 has a new Next line: a head branch still not local after U1 is a STOP, which the default would let through.
+- Sub-step numbers above are those of the long version. The one rerun in D2 stays written.
