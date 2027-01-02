@@ -9,66 +9,84 @@ metadata:
 
 # Ship
 
-Drive one piece of work from a loose idea to a verified, documented, reported change by running the other skills in order. Ship decides **which skill runs next**, records where you are, and holds the gates.
+MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
 
-```
-vision  →  plan  →  acceptance  →  implement  →  verify  →  document  →  report  →  finish
- (gate)     (gate)     (gate)
-```
+## Parameters
+- `feature` (optional): a Slug, or one line that describes the work.
 
-Three gates stop for the user: after **vision** (shared understanding), after **plan** (tickets approved), and after **acceptance** (the acceptance tests that frame the work are written and red). From there ship runs to the end without check-ins. Only four things stop it: an irreversible or destructive operation; a security-sensitive action; a side effect outside the repo (a merge, a push, a publish) or a hand-off to `claudius` or `heavy` (each card asks the user once, on purpose: it spends a subscription or money); or a plan so broken that every path forward is a guess. Everything else is a **ruling**: decide, record it in the ship log as `Ruling: <what> - <why> - <cost if wrong>`, keep going.
+## Definitions
+- "Slug": the feature's folder name in `docs/issues/`: lower-case words joined by hyphens. The `spec.md` and the tickets that the other skills write are in that folder.
+- "Stage": one of the eight rows below, in that order.
+- "Ship log": the `## Ship` section at the end of `docs/issues/<Slug>/spec.md`: a `Branch:` line, one box for each Stage, the Ruling lines. Template: G8.
+- "Tick": set the Stage's box in the Ship log to `[x]`.
+- "Gate": show the Stage's result to the user, then wait. The user approves or corrects. After 5 corrections at one Gate, go to STOP.
+- "Ruling": a decision that you take without the user. Write it in the Ship log: `Ruling: <what> - <why> - <cost if wrong>`.
+- "Stop condition": one of four. (1) An irreversible or destructive operation. (2) A security-sensitive action: one on a secret or on personal data (`security`). (3) A side effect outside the repository (a merge, a push, a publish), or a hand-off to `claudius` or `heavy`: each card asks the user once, because it spends a subscription or money. (4) A plan so broken that every path forward is a guess.
+- "Acceptance test": a test at the highest seam that states what the software must do for a person. It starts red. It does not specify the shape of the code.
+- "Check": the project's `check` target (`setup`). Without one: its typecheck, lint, test suite and build commands.
 
-**Between gates, unattended means ruled, not asked.** Every skill ship loads runs without a user at hand. Where one says to ask or confirm (`tdd` confirming seams, `diagnose` showing its hypotheses), take its recommended option, log a ruling, and continue. The four stops stay stops.
+| Stage | Steps | Skills it runs | Ends when |
+|---|---|---|---|
+| vision | G1-G4 | `grill`, `domain` | the user confirms the shared understanding (Gate) |
+| plan | G5-G8 | `spec`, `security`, `tickets` | the user approves the tickets (Gate) |
+| acceptance | G9-G12 | `tdd` | the Acceptance tests are written and red, and the user approves them (Gate) |
+| implement | R1-R6 | `implement`, `delegate`, `tdd`, `perf`, `diagnose` | every ticket is `Status: done` |
+| verify | R7-R10 | `verify`, `refactor`, and the review that `THE-RUN.md` names (it asks for its own yes) | the Check is green and every criterion is walked |
+| document | R11 | `domain`, `docs` | the documents are in their homes, committed as `docs:` |
+| report | R12 | `report` | a change summary for the person who asked is committed |
+| finish | R13-R14 | `branching` | the user's choice (merge, pull request, or neither) is done |
 
-## State and resume
+G steps: [`GATES.md`](GATES.md). R steps: [`THE-RUN.md`](THE-RUN.md). Read the file when you enter the Stage. G1 gives the request a size before anything else: a spike ends there, a small change skips the spec, and work too big for one epic goes to `wayfinder`.
 
-Everything lives in `docs/issues/<feature-slug>/`, next to the `spec.md` and tickets the other skills write. Ship keeps its own section at the bottom of `spec.md`:
+## Steps
 
-```markdown
-## Ship
+### S1. Find the Slug and the Stage
+- Pre: The user started ship.
+- Do:
+  1. If `feature` is missing, ask the user for one line that describes the work.
+  2. If `docs/issues/<feature>/` exists, use `feature` as the Slug.
+  3. If it does not exist, derive the Slug from the line.
+  4. If `docs/issues/<Slug>/spec.md` has a Ship log, set the Stage to the first Stage without a Tick.
+  5. If there is no Ship log, set the Stage to vision.
+  6. Tell the user the position: "Resuming `<Slug>` at `<Stage>`, `<n>` of `<m>` tickets done."
+- Constraints (they hold for the whole run):
+  - You MUST NOT run a Stage that has a Tick again. This includes the grill of the vision Stage.
+  - You MUST NOT skip a Gate because the answer seems obvious. Show the result, then wait.
+- Post: Your last message names the Slug and the Stage.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | The Stage is vision | G1 |
+  | The Stage is a later Stage | S2 |
+  | Every Stage has a Tick | DONE |
+  | Anything else | STOP |
 
-Branch: feature/<slug>
+### S2. Enter the branch
+- Pre: The vision Gate is passed: G4 sent you here, or the Ship log has its Tick.
+- Do:
+  1. Load `branching` with `skill_view`.
+  2. If the Ship log has a `Branch:` line, check out that branch.
+  3. If there is no `Branch:` line, pin the base and cut `feature/<Slug>` (`branching`).
+- Constraints (they hold from here to DONE):
+  - You MUST follow `branching` for each commit, up to the merge.
+  - You MUST NOT implement on `main` or `master`.
+  - Outside a Gate, you MUST NOT ask the user. If a loaded skill says to ask or confirm (`tdd` confirming seams, `diagnose` showing its hypotheses), take its recommended option, log a Ruling and continue.
+  - Before an action under Stop condition 1, 2 or 3, you MUST have the user's yes. On a no, and under Stop condition 4, go to STOP. Anything else is a Ruling.
+  - You MUST NOT merge, push or publish before the user chooses it in R13.
+  - You MUST NOT fix a bug or refactor beyond the tickets, except the cleanup in R9. Anything else is a new ticket or a `refactor` session.
+- Post: `git branch --show-current` prints `feature/<Slug>`.
+- Next: Post is true → the first step of the Stage. Anything else → STOP.
 
-- [x] vision (shared understanding reached)
-- [x] plan (4 tickets approved)
-- [ ] acceptance
-- [ ] implement
-- [ ] verify
-- [ ] document
-- [ ] report
-- [ ] finish
+## STOP
+1. Report the step ID, the last command and its output.
+2. Do not try another approach. Leave the Ship log as it is.
+3. Wait for the user. A later run resumes at S1.
 
-Ruling: ...
-```
-
-On invocation, resolve the feature slug from the argument (or ask for one line describing the work and derive it). If `docs/issues/<slug>/spec.md` exists, read its `## Ship` section and resume at the first unchecked stage; do not redo checked stages. If it does not exist, start at vision. Announce where you are: "Resuming `invoice-payments` at implement, 2 of 4 tickets done."
-
-Before touching code, load `branching` (`skill_view`) and follow it to the merge: it pins the base, cuts `feature/<slug>`, and sets the shape of the commits. Never implement on `main`/`master`.
-
-## Stages
-
-| Stage | Ends on | Detail |
-|---|---|---|
-| 1. Vision | shared understanding, **gate** | [`GATES.md`](GATES.md) |
-| 2. Plan | tickets approved, **gate** | [`GATES.md`](GATES.md) |
-| 3. Acceptance | acceptance tests written and red, **gate** | [`GATES.md`](GATES.md) |
-| 4. Implement | every ticket `Status: done` | [`THE-RUN.md`](THE-RUN.md) |
-| 5. Verify | full checks green, every criterion walked | [`THE-RUN.md`](THE-RUN.md) |
-| 6. Document | docs routed to their homes, `docs:` committed | [`THE-RUN.md`](THE-RUN.md) |
-| 7. Report | a change summary for whoever asked | [`THE-RUN.md`](THE-RUN.md) |
-| 8. Finish | the user picks merge, PR, or leave it | [`THE-RUN.md`](THE-RUN.md) |
-
-Load the file for the stage you are entering — `GATES.md` while the user is still shaping
-the work, `THE-RUN.md` once stage 3's gate is passed. Size the request in stage 1 before
-anything else: a spike ends there, a small change skips the spec, and work too big for one
-epic goes to `wayfinder` instead.
-
-## What ship does not do
-
-- It does not re-grill on resume: a checked stage is done.
-- It does not skip a gate because the answer seems obvious. Present, then wait.
-- It does not merge, push, or publish without the user choosing it in step 8.
-- It does not fix bugs or refactor beyond the tickets, except the verify-stage cleanup above. Anything else is a new ticket, or a `refactor` session.
+## DONE
+Report: the Slug, the branch, the count of commits, the Check result, the path of the report.
+End the final message with two lists, both complete:
+- **Rulings I made**: each Ruling in the Ship log, with its cost if wrong.
+- **Left for later**: deferred review findings, follow-up ideas, remaining smells.
 
 ## Credits
 
