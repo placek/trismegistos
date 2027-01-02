@@ -65,7 +65,7 @@ definition (or parameter).
 | I55 | implicit | Confirm that the file was written before reporting its path. | action | strict step | S5 Post |
 
 The templates in `SHAPES.md` are the original lines 42-124, word for word. The only change
-is the fence: ` ``` ` became ` ```text `.
+is the language tag `text` on each code fence.
 
 Enforcement candidates (no hook exists; the constraint stays in the step until one does):
 I49 (a secret scan on the file that S5 writes), I54 (no write over an existing file without
@@ -87,7 +87,7 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M5 | I19 | R9: a reread loop with no maximum | How many rereads, and what then? | (a) one, then STOP; (b) three, then STOP; (c) write the Report with no headline | (a) |
 | M6 | I18 | R5: the so-what has no place in the templates | Where does the so-what go? | (a) the sentence directly after the Headline; (b) a new `**So what:**` line in each template | (a) |
 | M7 | I17, I40, I41 | conflict: "write the headline first", but the how-to and explainer templates have no Headline line | Where is the Headline in those two shapes? | (a) it opens the first paragraph; (b) add a `**Headline:**` line to both templates; (c) those shapes have no headline | (a) |
-| M8 | I25 | no "otherwise" branch | What if the project has no `CONTEXT.md`? | (a) use the user's own words; (b) STOP; (c) load `domain` and write one | (a) |
+| M8 | I25 | no "otherwise" branch | What if the project has no `CONTEXT.md`? | (a) use the words of the user; (b) STOP; (c) load `domain` and write one | (a) |
 | M9 | I28 | R6: "unavoidable" is not testable | When may a technical term stay? | (a) when no plain word states the same thing; (b) author's judgment | (a) |
 | M10 | I26 | conflict with `docs` and `ship`: "no file paths", but both say the report links to the `docs/log/` entry | Does that link break the rule? | (a) a link that the user or a calling skill asked for is allowed; (b) never a path, the caller adds the link | (a) **repo**: `skills/docs/SKILL.md:63`, `skills/ship/THE-RUN.md:44` |
 | M11 | I30 | R6: "near the top" is not testable | Where does a failure or slip go? | (a) before the first finished outcome; (b) in the Headline itself | (a) |
@@ -102,3 +102,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M20 | I51 | R5: "the user named a place" | Does a calling skill count, and may the place be a file? | (a) yes to both; (b) only the user, only a directory | (a) **repo**: `skills/ship/THE-RUN.md:44` names `docs/issues/<slug>/report.md` |
 | M21 | I2, I11, I32, I45 | R4: reader, recipient, person, "them"; ask, "needs from you"; session, conversation; draft | Which term for each concept? | (a) Reader, Ask, session, Draft (before saving), Report (the document); (b) keep the synonyms | (a) |
 | M22 | I38-I41 | no "otherwise" branch | What if a template section has nothing to say? | (a) keep the section and write "None", or the template's own words for that case; (b) leave the section out | (a) **repo**: original lines 63 and 89 give such words for two sections |
+
+## Compact pass
+
+- `SHAPES.md` is folded back into the section Shapes of `SKILL.md` and deleted: every run read it. Its rules for every template are now S3.1 and the S3 list.
+- Deleted terms: "Report", "Draft", "Reader" (parameter `reader`), "Shape" (parameter `shape` and Shapes), "Headline" (S2.2), "So-what" (S2.4), "Outcome", "Code word", "Verified" and "Ask" (the S3 list), "Slug" (S5.2).
+- S4.2 is joined to S4.1, and S4.3 and S4.4 are now S4.2.
+- The limit of 3 corrections in S4 is now carried by the loop default of `method`.
+- New S5 Next: an existing file with neither a yes nor another path is STOP. Its Post was true there, because the old file passes `test -s`.
