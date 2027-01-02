@@ -9,82 +9,106 @@ metadata:
 
 # Spec
 
-MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
+Numbered steps; `method` holds the defaults. The spec is `docs/issues/<feature-slug>/spec.md`;
+`feature-slug` defaults to the feature title in lower case, words joined by hyphens.
 
-## Parameters
-- `feature-slug` (optional, default: the feature title in lower case, words joined by hyphens): the folder of the Spec under `docs/issues/`.
-
-## Definitions
-- "Conversation": the current conversation and the files read in this session. It is the only source of the Spec.
-- "Spec": the file `docs/issues/<feature-slug>/spec.md`. Issues are markdown files in `docs/issues/` at the repository root. The Spec needs no triage.
-- "Template": [`TEMPLATE.md`](TEMPLATE.md). It holds the headings of the Spec and the rule for each section.
-- "Glossary": the project's domain glossary, a `CONTEXT.md` file.
-- "ADR": a decision record in `docs/decisions/`.
-- "Explored": in this session you read the code of each module that the feature changes.
 - "Seam": a public interface where a test observes the behaviour of the feature.
-- "Highest": of the Seams that can observe one behaviour, the Seam nearest the external caller.
-- "Interview": to ask the user a question other than the Seam question (S2) and the overwrite question (S3).
 
-## Steps
+Synthesise; do not interview. The conversation and the files read in this session are the
+only source. MUST NOT ask the user anything but the two questions in S2 and S3.
 
 ### S1. Explore the repository
-- Pre: The Conversation discusses a feature.
-- Do:
-  1. If the repository is not Explored, read the code that the feature changes.
-  2. If a Glossary exists, read it.
-  3. If `docs/decisions/` exists, read each ADR about the code that the feature changes.
-- Constraints: You MUST NOT Interview the user, in this step or in a later step.
-- Post: You can state the problem and the solution from the Conversation, and the repository is Explored.
-- Next:
-  | Result | Go to |
-  |---|---|
-  | A decision of the Conversation contradicts an ADR | STOP |
-  | Post is true | S2 |
-  | Anything else | STOP |
+1. Read the code of each module that the feature changes, unless you already did in this session.
+2. Read the domain glossary (`CONTEXT.md`), if there is one.
+3. Read each ADR in `docs/decisions/` about that code.
+- Post: you have read that code, and can state the problem and the solution from the conversation.
+- Next: a decision of the conversation contradicts an ADR → STOP.
 
 ### S2. Agree the Seams
-- Pre: S1 Post is true.
-- Do:
-  1. List each Seam for the tests of the feature: its name, existing or new, the behaviour it observes.
-  2. Ask the user if the list matches their expectations.
-  3. If the user names different Seams, replace the list with the Seams of the user.
-- Constraints:
-  - You SHOULD use an existing Seam. Exception: no existing Seam can observe the behaviour.
-  - You MUST use the Highest Seam, for an existing Seam and for a new Seam.
-  - You SHOULD list one Seam. Exception: one Seam cannot observe each behaviour of the feature.
-- Post: The user accepted the list, or named the Seams.
-- Next: Post is true → S3. Anything else → STOP.
+1. List each Seam for the tests: its name, existing or new, the behaviour it observes.
+2. Ask the user if the list matches their expectations. If they name different Seams, use theirs.
+- MUST use the Seam nearest the external caller that can observe the behaviour, existing or new.
+- SHOULD use an existing Seam. Exception: none can observe the behaviour.
+- SHOULD list one Seam. Exception: one cannot observe each behaviour of the feature.
+- Post: the user accepted the list, or named the Seams.
 
 ### S3. Prepare the folder
-- Pre: S2 Post is true.
-- Do:
-  1. Run `mkdir -p docs/issues/<feature-slug>` at the repository root.
-  2. If the Spec exists, ask the user to confirm that you overwrite it.
-- Post: The folder exists. The Spec does not exist, or the user confirmed the overwrite.
-- Next: Post is true → S4. Anything else → STOP.
+1. Run `mkdir -p docs/issues/<feature-slug>` at the repository root.
+2. If the spec exists, ask the user to confirm that you overwrite it.
+- Post: the spec does not exist, or the user confirmed the overwrite.
 
-### S4. Write the Spec
-- Pre: S3 Post is true.
-- Do:
-  1. Read the Template.
-  2. Load the `security` skill with `skill_view`.
-  3. Write the Spec: each section of the Template, in order, by the rule under its heading.
-  4. Put `Status: ready-for-agent` on line 3, under the title.
-  5. Write the Seams from S2 in Testing Decisions.
-  6. If the Conversation holds nothing for a section, write `None.` under its heading.
-- Constraints:
-  - You MUST NOT Interview the user. Write only what the Conversation and the repository state.
-  - You MUST use the term of the Glossary for each concept that the Glossary names.
-  - You MUST NOT write a decision that contradicts an ADR.
-  - You MUST NOT put file paths or code snippets in Implementation Decisions. The Template states the one exception.
-  - You MUST apply the two contract rules of the Template to each external interface and each breaking change.
-- Post: `sed -n 3p` on the Spec prints `Status: ready-for-agent`, and `grep -cxE '## (Problem Statement|Solution|User Stories|Implementation Decisions|Security and Data|Testing Decisions|Out of Scope|Further Notes)'` on the Spec prints 8.
-- Next: Post is true → DONE. Anything else → STOP.
+### S4. Write the spec
+1. Load the `security` skill with `skill_view`.
+2. Copy the title, `Status:` and `##` lines of the template. Replace each rule below them with its content.
+3. If the conversation holds nothing for a section, write `None.` under its heading.
+- MUST use the glossary's term for each concept it names.
+- MUST NOT write a decision that contradicts an ADR.
+- Post: `sed -n 3p` on the spec prints `Status: ready-for-agent`, and all eight `##` headings are there, in order.
+
+<spec-template>
+
+# <Feature title>
+
+Status: ready-for-agent
+
+## Problem Statement
+
+The user's problem, from the user's point of view.
+
+## Solution
+
+The solution, from the user's point of view.
+
+## User Stories
+
+A numbered list, one story for each behaviour the conversation names and each actor that uses it:
+
+1. As an <actor>, I want a <feature>, so that <benefit>
+
+## Implementation Decisions
+
+The decisions that were made: modules built or modified and their interfaces, technical
+clarifications from the user, architecture, schema changes, API contracts, specific interactions.
+
+- **An external interface is a contract, with examples.** For anything a caller outside the
+  change will touch (an endpoint, a CLI flag, a public function, a file format), write the
+  shape, the values, and one concrete request/response (or call/return) example.
+- **A breaking change is a named decision.** A removed field, a renamed flag, a changed
+  default, a stricter validation: list each as its own decision, with what breaks and what
+  replaces it, so the break is seen at the spec gate and not in the diff.
+
+No file paths or code snippets: they go out of date. A contract example is not a snippet.
+Exception: a prototype snippet that
+states a decision more precisely than prose can (a state machine, a reducer, a schema, a
+type shape). Put it in its decision, say it came from a prototype, and keep only the lines
+that state the decision.
+
+## Security and Data
+
+One line each: the assets worth taking; the actors and trust boundaries; the data classes
+touched (secret, personal, internal, public); each top threat, with its control. For each
+personal field: a purpose, a lawful basis, a retention period. If the feature touches no
+data and no boundary, write `none: <why>`.
+
+## Testing Decisions
+
+- The Seams from S2
+- What makes a good test: it tests external behaviour only, not implementation details
+- Which modules will be tested
+- Prior art: similar tests in the codebase, or `none`
+
+## Out of Scope
+
+What is out of scope for this spec.
+
+## Further Notes
+
+Any further notes about the feature.
+
+</spec-template>
 
 ## STOP
-1. Report the step ID, the reason, the last command and its output.
-2. Do not try another approach. Do not Interview the user.
-3. Wait for the user.
+Report the reason. Do not interview the user.
 
 ## DONE
-Report: the path of the Spec, the Seams from S2, and each section that holds `None.`.
+Report: the path of the spec, the Seams from S2, and each section that holds `None.`.
