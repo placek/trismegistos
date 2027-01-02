@@ -1,7 +1,8 @@
 ---
 name: recap
-description: "Where one reported task stands, written back to whoever reported it: a client, a PM, a PO. Plain text, ready to paste."
+description: "Use when writing back where one reported task stands: a client, PM, or PO, plain text ready to paste."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

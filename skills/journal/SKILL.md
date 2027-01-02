@@ -1,7 +1,8 @@
 ---
 name: journal
-description: "Write what Paweł just dictated into the diurnus backlog, after reading the list back to him. Fires on „zapisz to”, „zanotuj”, „dopisz do zadań”."
+description: "Use when Paweł dictates: zapisz, zanotuj, dopisz. Write it into the diurnus backlog, read the list back first."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

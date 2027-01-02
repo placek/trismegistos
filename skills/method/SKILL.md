@@ -1,7 +1,8 @@
 ---
 name: method
-description: Which skill to reach for, what starts itself, what needs the user's yes, and what "done" means.
+description: "Use when unsure which skill applies, what starts itself, what needs a yes, and what done means."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

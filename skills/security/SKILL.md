@@ -1,7 +1,8 @@
 ---
 name: security
-description: "Standing security rules. Use before handling a secret or personal data, when one may have leaked, and when planning a feature's security or GDPR."
+description: "Use before handling a secret or personal data, after a suspected leak, or planning a feature's security."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

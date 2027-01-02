@@ -1,7 +1,8 @@
 ---
 name: perf
-description: "Performance work: baseline before code, budget from the spec, one change per measurement. Use when the goal is latency, throughput or memory."
+description: "Use when the goal is latency, throughput, or memory: baseline before code, budget from the spec."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

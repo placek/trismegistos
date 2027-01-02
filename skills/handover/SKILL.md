@@ -1,10 +1,13 @@
 ---
 name: handover
-description: Compact the current conversation into a handoff document for another agent to pick up.
+description: "Use when compacting a conversation into a handoff document for another agent to pick up."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---
+
+# Handover
 
 Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save it into the scratch root (`scratch`), not the workspace, and give the next agent its absolute path.
 

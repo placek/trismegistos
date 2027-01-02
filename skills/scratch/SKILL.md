@@ -1,7 +1,8 @@
 ---
 name: scratch
-description: Where temporary scripts, extracts and harnesses live, how they are named, and when they die. Use before writing any throwaway file.
+description: "Use before writing any throwaway file: where temporary scripts, extracts, harnesses live, and when they die."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

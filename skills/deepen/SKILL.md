@@ -1,7 +1,8 @@
 ---
 name: deepen
-description: Scan a codebase for deepening opportunities, present them as a visual HTML report, then grill through whichever one you pick.
+description: "Use when scanning a codebase for deepening opportunities: an HTML report, then grill through the pick."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [orchestrator]
 ---

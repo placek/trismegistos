@@ -1,7 +1,8 @@
 ---
 name: branching
-description: "Git discipline for any change: pin the base, cut a feature branch, atomic commits, merge with a summary. Use before touching a checkout."
+description: "Use before touching a checkout: pin the base, cut a feature branch, atomic commits, merge with a summary."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

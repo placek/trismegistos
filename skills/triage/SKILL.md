@@ -1,7 +1,8 @@
 ---
 name: triage
-description: Move issues in `docs/issues/` through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.
+description: "Use when moving issues through the triage state machine: categorise, verify, grill if needed, write briefs."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

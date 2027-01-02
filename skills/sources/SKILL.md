@@ -1,7 +1,8 @@
 ---
 name: sources
-description: "How facts reach the work: web, code graph, API, database, file, document. Use before fetching, citing or trusting anything from outside."
+description: "Use before fetching, citing, or trusting outside material: web, code graph, API, database, file, document."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

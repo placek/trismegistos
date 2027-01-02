@@ -1,7 +1,8 @@
 ---
 name: ship
-description: "Run a feature end to end through the other skills: grill, spec, tickets, red acceptance tests, implement, verify, document, report. Resumable."
+description: "Use when running a feature end to end through the other skills: grill, spec, tickets, red tests, implement, verify, report. Resumable."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [orchestrator]
 ---

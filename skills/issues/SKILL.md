@@ -1,7 +1,8 @@
 ---
 name: issues
-description: "How tasks, features and epics are stored in docs/issues/. Use before creating, claiming, moving or closing one, and when finding the next piece of work."
+description: "Use before creating, claiming, moving, or closing an issue: how tasks live in docs/issues/."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [rule]
 ---

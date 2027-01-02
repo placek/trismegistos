@@ -1,10 +1,13 @@
 ---
 name: audit
-description: 'Review the diff since a fixed point on three axes: standards, spec, security (code and dependencies). Use for a branch, a PR, or "review since X".'
+description: "Use when auditing a branch, PR, or a review-since-X ask: the diff on standards, spec, security."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [orchestrator]
 ---
+
+# Audit
 
 Three-axis review of the diff between `HEAD` and a fixed point the user supplies:
 

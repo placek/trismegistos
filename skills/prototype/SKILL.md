@@ -1,7 +1,8 @@
 ---
 name: prototype
-description: "Build a throwaway prototype to answer one design question: does this state model feel right, or what should this UI look like."
+description: "Use when prototyping to answer one design question: the state model feel, or what a UI should look like."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

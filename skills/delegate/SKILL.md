@@ -1,7 +1,8 @@
 ---
 name: delegate
-description: "Hand work past a surgical edit to claudius (first) or heavy as a kanban card, wait for it, and verify what comes back."
+description: "Use when work is past a surgical edit: hand it to claudius first, heavy second, as a kanban card; verify what comes back."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

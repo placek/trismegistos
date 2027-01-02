@@ -1,7 +1,8 @@
 ---
 name: repo
-description: "Choose the repo this session works in: /repo, or 'work in acme/api'. Moves the session's working directory so the terminal, git status and diff run there."
+description: "Use with /repo, or work in acme/api: choose the repo this session works in and move the working directory there."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [procedure]
 ---

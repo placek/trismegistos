@@ -1,10 +1,13 @@
 ---
 name: implement
-description: "Implement a piece of work based on a spec or set of tickets."
+description: "Use when implementing a piece of work from a spec or set of tickets."
 metadata:
+  author: Paweł Placzyński
   hermes:
     tags: [orchestrator]
 ---
+
+# Implement
 
 Implement the work described by the user in the spec or tickets. These usually live in `docs/issues/<feature-slug>/`: a `spec.md` plus numbered ticket files.
 
