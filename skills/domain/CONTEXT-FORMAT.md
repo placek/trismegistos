@@ -33,7 +33,24 @@ _Avoid_: Client, buyer, account
 
 **Single context (most repos):** One `CONTEXT.md` at the repo root.
 
-**Multiple contexts:** A `CONTEXT-MAP.md` at the repo root lists the contexts, where they live, and how they relate to each other:
+```
+/
+├── CONTEXT.md
+└── docs/decisions/0001-event-sourced-orders.md
+```
+
+**Multiple contexts:** If a `CONTEXT-MAP.md` exists at the root, the repo has multiple contexts. The map lists the contexts, where they live, and how they relate to each other:
+
+```
+/
+├── CONTEXT-MAP.md
+├── docs/decisions/                   ← system-wide decisions
+└── src/ordering/
+    ├── CONTEXT.md
+    └── docs/decisions/               ← context-specific decisions
+```
+
+The map itself:
 
 ```md
 # Context Map
@@ -51,10 +68,10 @@ _Avoid_: Client, buyer, account
 - **Ordering ↔ Billing**: Shared types for `CustomerId` and `Money`
 ```
 
-The skill infers which structure applies:
+Which structure a repo has (the steps that act on it are S1 and S3 of [SKILL.md](./SKILL.md)):
 
-- If `CONTEXT-MAP.md` exists, read it to find contexts
-- If only a root `CONTEXT.md` exists, single context
-- If neither exists, create a root `CONTEXT.md` lazily when the first term is resolved
+- `CONTEXT-MAP.md` exists: multiple contexts, and the map lists them.
+- Only a root `CONTEXT.md` exists: a single context.
+- Neither exists: a single context with no glossary yet. The root `CONTEXT.md` is created when the first term is resolved, not before.
 
-When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.
+In a repo with multiple contexts, a term belongs to the context that the current topic relates to.
