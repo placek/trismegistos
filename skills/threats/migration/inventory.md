@@ -94,3 +94,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M21 | I38 | no "otherwise" branch: "the ship log" | Where does a Ruling go when no ship run is in progress? | (a) the report; with a ship run, also the `## Ship` section of its `spec.md`; (b) STOP | (a) **repo** for the place: `ship/SKILL.md`, "State and resume" |
 | M22 | I35 | R4: "finding" and "suspicion" in one count | Does a Suspicion count in "N findings"? | (a) no: it has its own line, labelled `suspicion`; (b) yes | (a) |
 | M23 | I39 | R5: "the fix" | Does this skill apply the fix? | (a) no: the report line names it; (b) yes | (a) **repo**: `ship/THE-RUN.md` step 3 does the fixing |
+
+## Compact pass
+
+- Deleted terms, written out where used: "Axis" (the lead), "Range" (S3, S4), "Sink" and "Closing transformation" (S2), "Trace" (in "Finding"), "Block" and "Ruling" (S7), "Entry point" (S5.1), "Full procedure" and "Maintained" (S6).
+- "Maintained" now points at the question by its wording: `audit/DEPENDENCIES.md` has no section 5 since its own migration.
+- The ban on a codebase scan is in the lead and in "Diff"; `scan: not run` is never clean is in DONE.
+- Sub-step numbers above are those of the long version.
