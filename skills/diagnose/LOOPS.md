@@ -1,8 +1,7 @@
 # Building the Loop, and what to do when you cannot
 
-Reached from `diagnose` phase 1, which is steps S2, S3 and S6: ten ways to construct a Loop,
-the techniques that make it Tight, and the two refinements for a Symptom that you cannot
-reproduce locally. Terms in capitals are defined in `SKILL.md`.
+Reached from `diagnose` S2, S3 and S6: ten ways to construct a Loop, the techniques that make
+it Tight, and the case of a Symptom that shows only in CI. `SKILL.md` defines the terms.
 
 ### Ways to construct one, in this order
 
@@ -26,18 +25,18 @@ S3 applies one technique per round. Take a technique for the part of Tight that 
 - **Not Red-capable.** Assert on the Symptom, not on "didn't crash".
 - **Not Deterministic.** Pin time, seed the RNG, isolate the filesystem, freeze the network.
 - **Not Fast.** Cache setup, skip unrelated init, narrow the test scope.
-- **Flaky, with a Reproduction rate under 5.** Loop the trigger 100 times, parallelise, add stress, narrow timing windows, inject sleeps. The goal is a higher Reproduction rate, not a clean reproduction: a bug that is Red in 5 of 10 runs is debuggable, and one that is Red in 1 of 100 is not.
+- **Flaky, with under 5 of 10 runs Red.** Loop the trigger 100 times, parallelise, add stress, narrow timing windows, inject sleeps. The goal is a higher reproduction rate, not a clean reproduction: a bug that is Red in 5 of 10 runs is debuggable, and one that is Red in 1 of 100 is not.
 
 ### A CI run
 
-S6 sub-step 3 applies this section when the Symptom shows only in a CI run that you cannot
+S6 applies this section when the Symptom shows only in a CI run that you cannot
 run locally, for example in a sandbox without Docker, Go or network.
 
 - The log of the failing step **is** the captured artifact. In the S6 request, ask for that log, and name the step and the assertion.
-- While you wait for the answer, you MAY write a ranked list of Hypotheses from the code alone. This is the one exception to "no Hypothesis before the Loop is Tight".
-  - Each Hypothesis MUST cite a file:line that you read.
-  - Each Hypothesis MUST carry the label "unverified".
-  - Show the list as a menu for the user, not as a conclusion. The user often knows which Hypothesis is already ruled out.
-- You MUST NOT fix anything against an unverified ranking.
+- While you wait for the answer, you may write a ranked list of hypotheses from the code alone. This is the one exception to "no hypothesis before the Loop is Tight".
+  - Each hypothesis MUST cite a file:line that you read.
+  - Each hypothesis MUST carry the label "unverified".
+  - Show the list as a menu for the user, not as a conclusion. The user often knows which hypothesis is already ruled out.
+- MUST NOT fix anything against an unverified ranking.
 
 Compose/service diff pitfall, for that list: when a diff swaps a service that was healthcheck-gated (`service_healthy`) for one with only `service_started`, flag the boot race. The case is strongest when a dependent resolves a resource **once at process start** (queue URL, config fetch, token) without retry. A one-shot startup resolution that races a slow sibling service is a top candidate for a Red run that appears only on a fresh stack boot or a CI stack boot.

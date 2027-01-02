@@ -185,3 +185,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M27 | A39 | R5: "throwaway harnesses and prototypes"; a deletion with no confirmation step | Which files are deleted, and is the user asked first? | (a) only files that this run added, with no question; (b) show the list and wait for a yes | (a) |
 | M28 | A40 | no "otherwise" branch | What if no commit or pull request carries the fix? | (a) the Hypothesis goes in the message when there is one, and always in the DONE report; (b) the skill makes a commit | (a) **repo**: `skills/README.md` gives commits to `branching` |
 | M29 | I22, I23 | R7: "tight", "deterministic" and "multiple runs" need a command to check them | How are the runs counted? | (a) a script, `scripts/loop-runs.sh`; (b) the agent counts by hand | (a) |
+
+## Compact pass
+
+The Definitions heading is gone; the terms sit under the title of `SKILL.md`.
+- "Reproduction rate" and "Flaky" are written out in "Count" and "Tight"; "Show" (redaction) and "Skip" are rules in "In every step".
+- "Hypothesis format" is in S7.1, "Budget work" in S8.1, "Debug tag" in S8.4, "Correct seam" in S9.2 and its constraint.
+- Carried by the loop default (3, then STOP): S4 to S2, S6 to S2, S8 to S7, and the corrections in S10. S3 keeps its own 5.
+- S11.1 greps with `-F`: as a pattern, a tag in square brackets is a character class and matches unrelated lines.
