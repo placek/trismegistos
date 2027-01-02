@@ -684,6 +684,22 @@ class TestTheSettingsFile:
         assert journal.is_xit(repo=tmp_path / "nope") is True  # absent: assume the normal one
 
 
+
+class TestWhatTheReadersHandOver:
+    """`_payload`: an item as the model sees it."""
+
+    def test_an_item_carries_the_identifier_the_writers_ask_for(self, repo, cats):
+        """`diurnus_edit` and `diurnus_drop` require the `id` "exactly as diurnus_backlog
+        returned it", so a payload without one leaves both tools uncallable."""
+        from diurnus import tools
+
+        (repo / config.BACKLOG).write_text(
+            '[ ] PLAY -> 2027-01-05 #repeat="FREQ=MONTHLY" #id=abc123\n'
+            "[ ] Przegląd NIU\n", encoding="utf-8")
+        items, _ = journal.read_backlog(repo, cats)
+        assert [tools._payload(i)["id"] for i in items] == ["abc123", "BACKLOG.xit:2"]
+
+
 class TestTheReadOnlySwitch:
     """`settings` plus `register`: which tools a profile gets, decided by its own home.
 
