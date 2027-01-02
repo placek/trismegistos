@@ -17,7 +17,7 @@ The architectural review is rendered as a single self-contained HTML file in the
     </script>
     <style>
       /* small custom layer for things Tailwind doesn't cover cleanly:
-         dashed seam lines, hand-drawn-feeling arrow heads, etc. */
+         dashed seam lines, hand-drawn-feeling arrow heads. */
       .seam { stroke-dasharray: 4 4; }
       .leak { stroke: #dc2626; }
       .deep { background: linear-gradient(135deg, #0f172a, #1e293b); }
@@ -46,11 +46,11 @@ Each candidate is one `<article>`:
 - **Title**: short, names the deepening (e.g. "Collapse the Order intake pipeline").
 - **Badge row**: recommendation strength (`Strong` = emerald, `Worth exploring` = amber, `Speculative` = slate), plus a tag for the dependency category (`in-process`, `local-substitutable`, `ports & adapters`, `mock`).
 - **Files**: monospaced list, `font-mono text-sm`.
-- **Before / After diagram**: the centrepiece. Two columns, side by side. See patterns below.
-- **Problem**: one sentence. What hurts.
+- **Before / After diagram**: the centrepiece. Two columns, side by side: the shallowness before, the deepening after. See patterns below.
+- **Problem**: one sentence. What hurts: why the current architecture causes friction.
 - **Solution**: one sentence. What changes.
-- **Wins**: bullets, ≤6 words each. e.g. "Tests hit one interface", "Pricing logic stops leaking", "Delete 4 shallow wrappers".
-- **ADR callout** (if applicable): one line in an amber-tinted box.
+- **Wins**: the benefits, in terms of locality and leverage, and how tests improve. Bullets, ≤6 words each. e.g. "Tests hit one interface", "Pricing logic stops leaking", "Delete 4 shallow wrappers".
+- **ADR callout** (only when the candidate contradicts an ADR): one line in an amber-tinted box, e.g. _"contradicts ADR-0007, but worth reopening because…"_. A refactor that an ADR forbids, with no such reason, gets no card.
 
 No paragraphs of explanation. If the diagram needs a paragraph to be understood, redraw the diagram.
 
@@ -105,4 +105,4 @@ One larger card. Candidate name, one sentence on why, anchor link to its card. T
 
 ## Tone
 
-Plain English, concise. Architectural terms come from the `design` glossary only (never component, service, API, boundary, layer, wrapper in their place). Wins bullets name the gain in glossary terms (*"locality: bugs concentrate in one module"*), never "easier to maintain" or "cleaner code". No hedging or throat-clearing; a sentence that could be a bullet is a bullet.
+Plain English, concise. Architectural terms come from the `design` glossary only (never component, service, API, boundary, layer, wrapper in their place), and domain names from `CONTEXT.md`: "the Order intake module", not "the FooBarHandler" or "the Order service". Wins bullets name the gain in glossary terms (*"locality: bugs concentrate in one module"*), never "easier to maintain" or "cleaner code". No hedging or throat-clearing; a sentence that could be a bullet is a bullet.
