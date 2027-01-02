@@ -184,4 +184,4 @@ An agent that knew only the skill text found these. Corrected, unless marked ope
 
 - a resumed run did not find its `in-progress` ticket
 - a ticket blocked by a `wontfix` one never reached the frontier
-- open: no step says whether and where to commit the epic
+- no step said whether and where to commit the epic. Owner's decision, 2027-01-02: at the end of each session, on its own branch `epic/<effort-slug>` (C3, W1, E1)

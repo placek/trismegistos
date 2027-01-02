@@ -21,10 +21,12 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 - Next: none is marked "ticket" or "fog of war", or the whole way fits one 100K-token session → STOP: no epic is needed. Ask the user how to proceed.
 
 ### C3. Create the epic
-1. Create `docs/issues/<effort-slug>/epic.md` from the template, under a slug that `docs/issues/` does not hold.
-2. Write the destination, and under Notes: the domain, the skills every session loads, the standing preferences.
-3. Write each "fog of war" decision as one item under Not yet specified.
-4. Write each "out of scope" decision as one line under Out of scope: the gist and the reason.
+1. Choose an `<effort-slug>` that `docs/issues/` does not hold.
+2. Load `branching` (`skill_view`) and cut `epic/<effort-slug>` from the base.
+3. Create `docs/issues/<effort-slug>/epic.md` from the template.
+4. Write the destination, and under Notes: the domain, the skills every session loads, the standing preferences.
+5. Write each "fog of war" decision as one item under Not yet specified.
+6. Write each "out of scope" decision as one line under Out of scope: the gist and the reason.
 - Post: `epic.md` has its five sections, with text under Destination and Notes and no line under Decisions so far.
 
 ### C4. Create the tickets
@@ -32,7 +34,7 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 2. Set its `Kind:` by [`TICKET-TYPES.md`](TICKET-TYPES.md).
 3. Set its `Blocked by:` to the tickets it waits on, or `none`.
 - Post: each of those decisions is one file with `Kind:`, `Status: ready-for-agent` and `Blocked by:` lines.
-- Next: Post is true, and no `research` ticket is on the frontier → DONE.
+- Next: Post is true, and no `research` ticket is on the frontier → E1.
 
 ### C5. Resolve the research tickets
 1. Load `research` (`skill_view`).
@@ -42,15 +44,16 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 5. Repeat from 2 while a `research` ticket is on the frontier, at most once per `research` ticket.
 - MUST NOT resolve a ticket of another kind: charting hand-resolves nothing.
 - Post: no `research` ticket is on the frontier, and each one that left it is recorded.
-- Next: DONE.
+- Next: E1.
 
 ## Work mode
 
 ### W1. Load the epic
-1. Read `epic.md`. MUST NOT read every ticket body.
-2. Run `grep -H -E '^(Kind|Status|Blocked by):' docs/issues/<effort-slug>/[0-9]*.md`.
-3. State the destination in one sentence.
-- Post: the destination is stated, and each ticket file printed a `Status:` line.
+1. Load `branching` (`skill_view`) and check out `epic/<effort-slug>`. If it does not exist, cut it from the base.
+2. Read `epic.md`. MUST NOT read every ticket body.
+3. Run `grep -H -E '^(Kind|Status|Blocked by):' docs/issues/<effort-slug>/[0-9]*.md`.
+4. State the destination in one sentence.
+- Post: `git branch --show-current` prints `epic/<effort-slug>`, the destination is stated, and each ticket file printed a `Status:` line.
 
 ### W2. Claim the ticket
 1. If `ticket` is given and is `ready-for-agent`, take it.
@@ -95,3 +98,12 @@ step. The user may run unblocked tickets in parallel, so expect other sessions t
 8. For each other ticket the decision invalidates, correct its question and `Blocked by:`. With no question left, set `wontfix`.
 - MUST NOT delete a ticket file (`issues`).
 - Post: no item under Not yet specified is also a ticket, and each ticket that is out of scope is `wontfix` with its line.
+
+## Both modes
+
+### E1. Commit the session
+1. Stage by name each file this session wrote: `epic.md`, tickets, findings, ADRs, the glossary.
+2. Commit them on `epic/<effort-slug>`; the subject names the decision (`branching`).
+- MUST NOT stage a ticket that another session has `in-progress`.
+- MUST NOT merge the branch before the user asks for it.
+- Post: `git status --short` names none of those files.

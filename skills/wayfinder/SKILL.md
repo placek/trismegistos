@@ -86,4 +86,4 @@ In every step of both modes:
 Report also each ticket this session left `in-progress`.
 
 ## DONE
-Report: the mode, the epic, the destination, each ticket created, resolved or set to `wontfix` with its gist, each fog of war item added or removed, the ADR if one was written, and whether the epic is clear.
+Report: the mode, the epic, the destination, each ticket created, resolved or set to `wontfix` with its gist, each fog of war item added or removed, the ADR if one was written, the branch and the commit, and whether the epic is clear. A clear epic is ready to merge: say so.
