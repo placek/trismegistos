@@ -107,3 +107,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 - Paths: S1 → S2 or STOP. S2 → S3, DONE or STOP. S3 → S4 or STOP. S4 → DONE or STOP.
   STOP 4 returns to S3 only on his instruction, and from there the path ends at DONE or STOP.
 - Sub-step 3 of S8 (the fresh reader) and S9 are not done.
+
+## Compact pass
+
+- Sub-step numbers above are those of the long version; the step IDs are unchanged.
+- Deleted terms: "Material", "Record" (now the parameter `material`), "Left out" (S2.2), "Reference date" (S3.1), "Source line" (S4.2), "Overflow" (written out as "more than 24 candidates" in S2 Next and STOP).
+- M3, one `corpus_show` call for each part: S1.5 ("once"). M15, one `diurnus_note` call for each batch: S4.4.
+- M16, no second call after a refusal: written in S4, because the default would allow 3 repeats.
