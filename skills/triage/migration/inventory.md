@@ -170,3 +170,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
   S1 → S3 → S4 → S5 → S6 → S7 → DONE. S3 → OS1 → OS2 → DONE. S3 → OS1 → OS3 → S4.
   S3 → OS1 → S4. S7 → OS2 → DONE. S1 → S8 → S7 → DONE or OS2. Every other exit is STOP.
 - Sub-step 3 of S8 (a fresh session lists its guesses) is not run here.
+
+## Compact pass
+
+- `OUTCOMES.md` is folded back into S7: the rows, the `wontfix` rule and the Triage Notes template. The file is deleted.
+- Dropped terms: Issue (opening lines), Underspecified (S6.1).
+- S3.1 and S3.2 are one sub-step, so S3.3 to S3.7 are now S3.2 to S3.6. S7.3 and S7.4 are now S7.3; the comment is S7.4.
+- S2 Post is now the pick of the maintainer: an unclear answer is STOP and does not fall through to S3.
+- S7 to DONE, S8 to S7, OS2 to DONE and OS3 to S4 need a true Post again.
+- The maximum of 2 runs of S2 stays written.
