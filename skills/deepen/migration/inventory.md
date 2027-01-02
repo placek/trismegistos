@@ -123,3 +123,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M25 | I58 | R6: "lazily" | When is `CONTEXT.md` created? | (a) at the moment the first Term is added; (b) in S1 | (a) **repo**: `skills/domain/SKILL.md`, "Create files lazily" |
 | M26 | I13 | R5: a pain point is not a path | What is the Scope for a pain point? | (a) `direction` itself; S3 finds the code; (b) ask the user for paths | (a) |
 | M27 | I7, I4 | R4: "domain language", "domain model", "vocabulary" and "terms" | Which term? | (a) "Term" for one word of either source; (b) two terms, one per source | (a) |
+
+## Compact pass
+
+- Deleted terms, written out where used: "Hot spot" (S2.3), "Large" (S3.2), "Friction" (the list in S3.3), "Report" (S4.1), "Load-bearing reason" and "ADR offer" (S6.3), "Scope" and "Term" (plain words).
+- S6.4 to S6.9 are the list in S6.3, each item done when its condition becomes true.
+- S6 runs once for each picked Candidate: the limit is in its Next line, not in a default.
+- Sub-step numbers above are those of the long version.
