@@ -98,5 +98,19 @@ calendar import. The writer composes first, re-parses after appending and rolls 
 committing; the cost of getting it wrong is the journal and the calendar, not one item. That
 is also why `terminal()` is not a way in: the checkout is mounted nowhere.
 
+## The app's sync
+
+When the app pauses sync and names day files, read those days with
+`diurnus_today`: with `pull: "ok"` the reader fetched fresh from the remote, so
+what you read IS the repository's state — even when this session's checkout of
+the repo is empty or unreachable. A day that comes back missing has no file in
+the repo; a day that reads clean exists and parses, so the app's flag on it is a
+content conflict between the phone's copy and the repo's, not a broken file.
+
+Day files are not writable from here — the tools stop at the backlog — so
+resolving the conflict is the app's sync UI and his decision: which side
+overwrites which. Before he picks an overwrite, read the side that would be
+replaced out loud: that is exactly what the choice loses.
+
 Material the items came from — a recording, a mail, a pasted conversation — stays where it
 is, and what may travel with an item is `private-data`'s rule.
