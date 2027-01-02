@@ -1,6 +1,6 @@
 # The ticket file
 
-Reached from `tickets` step 5, when writing the files. The template, the two conditional
+Reached from `tickets` S5, when writing the files. The template, the two conditional
 sections, and the rule on paths and snippets.
 
 # <NN>: <Ticket title>
