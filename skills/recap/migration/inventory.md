@@ -117,3 +117,10 @@ to I41), format (I45 to I49) and the three examples (I23, I26, I30) moved to `WR
 S4.2 reads that file on every run. `SKILL.md` keeps every step, definition and parameter,
 and the two rules a check needs: no Code name (S4 Constraints, S5.5) and the language
 (S2.5, S4 Output format).
+
+## Compact pass
+
+- `WRITING.md` is folded back into S4 (Register, Format, and the examples in Content) and deleted: every run read it.
+- Deleted terms: "Author" and "Reporter" (the introduction and `tasks`), "Message" (the introduction), "Thread" (`tasks`), "Evidence" (S5.1, by `verify`). "Lead-in" is written out in S4 Format.
+- S4.2 (read `WRITING.md`) is gone, and S4.3 is now S4.2. S4 Goal, Criteria and Output format are the lists Goal, Content, Register and Format.
+- The limit of 3 corrections in S5.6 is now carried by the loop default of `method`.
