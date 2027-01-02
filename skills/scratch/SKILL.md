@@ -9,25 +9,15 @@ metadata:
 
 # Scratch
 
-Work leaves traces: a script that pulled a CSV apart, a converted PDF, a harness that
-reproduced a bug, an HTML report. They belong in one place, under one lifecycle, so the
-repo stays clean and nothing survives that nobody meant to keep.
-
 ## The root
 
 `$TRISMEGISTOS_SCRATCH/<session>/`, defaulting to
 `/srv/data/projects/.scratch/${HERMES_SESSION_ID}/`. Create it on first use (`mkdir -p`).
 
-It sits **above every checkout**, so there is no `.gitignore` line to add and no way for
-`git add` to sweep it in; it is the **same path on the host and in the sandbox**, which
-only the mounted tree is; it is **session-scoped with a sweep**, so what you leave behind
-dies one session later (`on_session_end` moves it to `.last/`); and it is **executable**,
-which `/tmp` in the sandbox is not — `/tmp` is mounted `noexec`, so a venv built there
-dies on its first C extension, and the container is long-lived, so what you leave in
-`/tmp` outlives the session unseen.
-
-`/tmp` is for a file nothing will execute and nobody will look for twice. Everything else
-goes under the root.
+It sits above every checkout (nothing to ignore, nothing `git add` can sweep in), is the
+same path on the host and in the sandbox, and is executable. The sandbox's `/tmp` is
+`noexec` and outlives the session unseen: use it only for a file nothing will execute and
+nobody will look for twice. Everything else goes under the root.
 
 ## What lives there
 
@@ -43,10 +33,8 @@ name that says so, and is captured on a `scratch/<slug>` branch (`prototype`, `b
 
 ## Running it
 
-An unattended turn — one started by a background delegation result or a scheduled run, with
-no user present to approve — blocks script execution via shell heredoc as a dangerous
-command. Write the script to a scratch file with `write_file` and run the file; the same
-script, unblocked.
+An unattended turn (background delegation result, scheduled run) blocks a script run via
+shell heredoc. Write it to a scratch file with `write_file` and run the file.
 
 ## Naming
 
@@ -64,8 +52,7 @@ branch — and the work is not done while the answer exists only in a file nobod
 
 - Delete your own leftovers as you finish with them; say what you kept and where.
 - At session end the sweep moves `<root>/<session>/` to `<root>/.last/`, replacing the
-  previous generation (`plugins/trismegistos/gate/sweep.py`). So a session that died has
-  one session's grace, and nothing survives two.
+  previous generation (`plugins/trismegistos/gate/sweep.py`): nothing survives two sessions.
 - A file holding a secret is not the sweep's business: `shred -u` it the moment it has
   done its job (`security`).
 - Data pulled from a source is redacted before it is shown, saved or handed on, and

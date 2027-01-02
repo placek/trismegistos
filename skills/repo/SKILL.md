@@ -10,8 +10,7 @@ metadata:
 # Repo
 
 A session works in one repository, and its working directory is that repository. Only
-`repo_select` can move it: `cd` in a terminal call moves nothing the session owns, and the
-Desktop's branch and diff follow the session's directory, not a shell's.
+`repo_select` can move it: `cd` in a terminal call moves nothing the session owns.
 
 ## Steps
 
@@ -30,8 +29,7 @@ Desktop's branch and diff follow the session's directory, not a shell's.
 
 ## Boundaries
 
-- Only `<org>/<repo>` under `/srv/data/projects` is offered: the sandbox mounts that tree
-  and nothing else, so a directory outside it would silently be `/root` in the container.
+- Only `<org>/<repo>` under `/srv/data/projects` is offered: the sandbox mounts nothing else.
 - One repository per session. For work across repositories, open a session per repository;
   do not move this one back and forth mid-task.
 - This skill picks the folder and nothing more: git state, branches and commits stay with

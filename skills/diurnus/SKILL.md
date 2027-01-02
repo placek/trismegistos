@@ -10,15 +10,11 @@ metadata:
 # Diurnus
 
 Paweł's day runs on this journal, so what is in it has to be what he would have written
-himself. This skill is the one home for its model — the shape of an item, the categories,
-what the app refuses, and what the write surface can and cannot do. `journal`, `intake` and
-`schedule` cite it; none of them restates it.
+himself. This skill is the one home for its model; `journal`, `intake` and `schedule` cite it.
 
 The journal is a git repository in the `[x]it` format, read and written through five tools
 and no other path: `diurnus_today` and `diurnus_backlog` read; `diurnus_note` appends,
-`diurnus_edit` changes and `diurnus_drop` removes an entry already there. Marking a task done
-and putting one into today are the app's, by design. The checkout is
-mounted into no container.
+`diurnus_edit` changes and `diurnus_drop` removes an entry already there. The checkout is mounted into no container, so `terminal()` is no way in.
 
 ## What an item is
 
@@ -29,7 +25,7 @@ sprawy" is a heading, not an item.
 mamy". Nothing is translated into something tidier, and nothing is added that was not said:
 a missing detail is missing, not inferred.
 
-**Short.** 280 characters is the cap and well past the point where an item has become a plan.
+**Short.** 280 characters is the cap; past it an item has become a plan.
 
 ## Markers, categories, projects
 
@@ -50,8 +46,7 @@ a missing detail is missing, not inferred.
 
 ## Dictated or extracted
 
-The two origins carry different gates, and the difference is the whole reason `intake` may
-write without asking:
+The gates differ, which is why `intake` may write without asking:
 
 | Origin | Gate |
 |---|---|
@@ -78,8 +73,8 @@ refusal, not a write one line off. On an edit, a field you leave out stays as it
 empty one is cleared; a removal is the only destructive call here, and its commit is the only
 undo.
 
-Two things the tools still cannot do, to be said plainly rather than promised around: tick
-anything off, and put anything into **today**. A dated item waits in the backlog and the app
+The tools cannot tick anything off or put anything into **today**; say so rather than promise
+around it. A dated item waits in the backlog and the app
 brings it to the day at dawn, a day later when its hour is taken — the grid, and its refusal
 of a collision, belong to the app alone.
 
@@ -94,23 +89,17 @@ of a collision, belong to the app alone.
 ## One bad line
 
 The app refuses a **whole file** over one unparseable line, and that same file feeds the
-calendar import. The writer composes first, re-parses after appending and rolls back before
-committing; the cost of getting it wrong is the journal and the calendar, not one item. That
-is also why `terminal()` is not a way in: the checkout is mounted nowhere.
+calendar import. The writer re-parses after appending and rolls back before committing.
 
 ## The app's sync
 
-When the app pauses sync and names day files, read those days with
-`diurnus_today`: with `pull: "ok"` the reader fetched fresh from the remote, so
-what you read IS the repository's state — even when this session's checkout of
-the repo is empty or unreachable. A day that comes back missing has no file in
-the repo; a day that reads clean exists and parses, so the app's flag on it is a
-content conflict between the phone's copy and the repo's, not a broken file.
+When the app pauses sync and names day files, read those days with `diurnus_today`: with
+`pull: "ok"` what you read IS the repository's state. A day that comes back missing has no
+file in the repo; a day that reads clean parses, so the app's flag is a content conflict
+between the phone's copy and the repo's, not a broken file.
 
-Day files are not writable from here — the tools stop at the backlog — so
-resolving the conflict is the app's sync UI and his decision: which side
-overwrites which. Before he picks an overwrite, read the side that would be
-replaced out loud: that is exactly what the choice loses.
+Day files are not writable from here, so resolving it is the app's sync UI and his decision.
+Before he picks an overwrite, read the side that would be replaced out loud.
 
 Material the items came from — a recording, a mail, a pasted conversation — stays where it
 is, and what may travel with an item is `private-data`'s rule.

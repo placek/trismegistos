@@ -9,13 +9,13 @@ metadata:
 
 # Test-Driven Development
 
-TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
+TDD is the red → green loop. This skill is what makes it produce tests worth keeping; every section applies on every cycle.
 
 When exploring the codebase, read `CONTEXT.md` (if it exists) so test names and interface vocabulary match the project's domain language, and respect ADRs in the area you're touching.
 
 ## What a good test is
 
-Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
+Tests verify behavior through public interfaces, not implementation details. A good test reads like a specification ("user can checkout with valid cart") and survives refactors.
 
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
 
@@ -23,7 +23,7 @@ See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking g
 
 A **seam** is the public boundary you test at: the interface where you observe behavior without reaching inside. Tests live at seams, never against internals.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
+**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user. No test is written at an unconfirmed seam.
 
 Ask: "What's the public interface, and which seams should we test?" Unattended (inside `ship`, or working a delegated card), the spec's Testing Decisions name the seams: take them, and log a ruling for any seam the spec left open.
 
@@ -31,7 +31,7 @@ When the shape of that interface is itself in question (how deep the module is, 
 
 ## Two loops
 
-The red-green loop above is the **inner loop**. Outside-in TDD adds an **outer loop**: acceptance tests written first at the highest seam, one per user story, asserting an outcome the actor can observe, all red until the feature exists. The inner loop fills them in one slice at a time; a slice is done when its acceptance test goes green. The `ship` skill runs both loops; on its own this skill is the inner one. Acceptance tests may change as implementation settles details the spec left open, but never to loosen an outcome: that is the tautological test below.
+The red-green loop is the **inner loop**. Outside-in TDD adds an **outer loop**: acceptance tests written first at the highest seam, one per user story, asserting an outcome the actor can observe, all red until the feature exists. The inner loop fills them in one slice at a time; a slice is done when its acceptance test goes green. The `ship` skill runs both loops; on its own this skill is the inner one. Acceptance tests may change as implementation settles details the spec left open, but never to loosen an outcome: that is the tautological test below.
 
 ## Anti-patterns
 

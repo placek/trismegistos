@@ -29,17 +29,13 @@ concern.
   pins matter, `shell.nix` otherwise. Pin what Nix cannot pin (a base image, a
   git revision, a model) in a plain file such as `hermes.rev`, read by the
   Makefile.
-- Name each deliberate absence in a header comment: what the host provides
-  system-wide (a GPU driver, Docker, systemd) and what lives in a throwaway
-  venv instead, so a reader never adds it by reflex.
+- Name each deliberate absence in a header comment (what the host provides
+  system-wide, what lives in a throwaway venv) so a reader never adds it by reflex.
 - Entering the shell changes the environment and leaves the machine as it was:
   no downloads, no installs, no writes outside `.direnv/`.
 - Verify a Nix file by building it: `nix-shell --run 'command -v <tool>'` for each
-  declared tool, plus the version the project's targets expect. A file that
-  evaluates in one environment can name attributes that do not resolve in
-  another; a tool documented in the README (a CLI the reader is told to run) is
-  a tool the project needs even when no script invokes it — the host's copy of
-  the binary is not the shell's.
+  declared tool, plus the version the project's targets expect. A tool the README
+  tells the reader to run is a tool the project needs even when no script invokes it.
 
 ## Entry: `.envrc`
 
@@ -77,23 +73,18 @@ name, and proving a negation landed rather than trusting an exit code:
   that is worth repeating becomes a target; docs, tickets, CI and skills cite
   the target.
 - `make` with no arguments runs `help`, which lists each target with a
-  one-line description. Write the description beside the target so it cannot
-  drift from it. The recipe that prints them is silent when it does not match the
-  layout this Makefile already uses (inline after the target, or a `##` line above
-  it), when its character class misses a character a target name carries (a
-  hyphen), or where a target has no description line at all. So after adding
-  targets — a merge that brings in the other side's included — re-run `make` and
-  count: every target appears, with its own description.
-- Pin that default explicitly with `.DEFAULT_GOAL := help` in the root Makefile.
-  When the Makefile `include`s other files, make's default goal is the first
-  target defined in the first included file (parse order), not `help` — so a
-  bare `make` can silently run a clean or download target from an included
-  file. The declaration pins the entry point regardless of include order.
+  one-line description written beside the target so it cannot drift from it.
+  The help recipe silently skips targets that do not match the layout the Makefile
+  uses (inline, or a `##` line above) or whose name has a character its pattern
+  misses (a hyphen). After adding targets or merging in an included file, re-run
+  `make` and count: every target appears, with its description.
+- Pin the default with `.DEFAULT_GOAL := help` in the root Makefile: with
+  `include`s, make's default goal is the first target of the first included file,
+  so a bare `make` could run a clean or download target.
 - One aggregate target (`check`) runs every gate that must hold before work is
   called done: tests, lint, types, consistency rules. That target is the
   command the `verify` skill runs, and so the one `branching` relies on before
   and after a merge.
-- A test target invoking `node --test <dir>`: in the sandbox's node a bare directory argument is not expanded (it is loaded as a module and fails) — call it with a glob instead (`node --test test/*.test.js`).
 - Targets are idempotent: a second run is a no-op. Slow steps leave a stamp
   file keyed on their inputs (a version, a hash) so they rerun only when the
   input changes.
@@ -105,10 +96,8 @@ name, and proving a negation landed rather than trusting an exit code:
 
 ## Keeping the four in step
 
-- A new variable lands in `.env.example` in the same commit that reads it.
-- A new tool lands in the Nix file in the same commit as the target that calls
-  it.
-- A new target lands with its `help` line and, when it is part of the gate,
-  inside `check`.
+- A new variable lands in `.env.example` in the same commit that reads it, and a
+  new tool in the Nix file in the same commit as the target that calls it.
+- A new target lands with its `help` line and, when part of the gate, inside `check`.
 - `AGENTS.md` states the two or three commands an agent must know (`make test`,
   `make check`) and points here for the rest; it holds no list of targets.

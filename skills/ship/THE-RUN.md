@@ -1,9 +1,8 @@
 # The run after the last gate
 
 Reached from `ship` once the acceptance tests are red and approved: implement, verify,
-document, report, finish. No check-ins here — a question becomes a ruling
-(`Ruling: <what> - <why> - <cost if wrong>`), and only the four stops in `SKILL.md` stop
-the run.
+document, report, finish. A question becomes a ruling; only the four stops in `SKILL.md`
+stop the run.
 
 ### 4. Implement
 
@@ -15,7 +14,7 @@ Load the `implement` skill (`skill_view`); it keeps ticket `Status:` lines curre
 
 **Delegating tickets.** `implement` hands every ticket bigger than a surgical edit to `delegate`, one ticket per brief: the ticket file, its acceptance tests as the acceptance command, `spec.md`, `CONTEXT.md` if present, and an instruction to load `tdd`. Ship adds nothing to the delegation rules.
 
-Do not stop between tickets. Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnose` rather than guessing. A perf-scoped ticket runs the `perf` skill (`skill_view`) as its inner loop instead of `tdd`: baseline before code, budget from the spec, one change per measurement.
+Plan defects are rulings. If a test will not go green and the cause is not obvious, load `diagnose` rather than guessing. A perf-scoped ticket runs the `perf` skill (`skill_view`) as its inner loop instead of `tdd`: baseline before code, budget from the spec, one change per measurement.
 
 Tick `implement` when every ticket is `Status: done`.
 

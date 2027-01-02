@@ -11,15 +11,15 @@ metadata:
 
 A loose idea has arrived, too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared epic** in the repo's `docs/issues/` directory, then works its **decision tickets** (questions whose resolution is a decision, not slices of a build to execute) one at a time until the route is clear.
 
-The destination varies per effort, and naming it is the first act of charting: it shapes every ticket. It might be a spec to hand off and iterate on, a decision to lock before planning starts, or a change made in place like a data-structure migration. The epic is domain-agnostic: engineering work, course content, whatever fits the shape.
+Naming the destination is the first act of charting: it shapes every ticket. It might be a spec to hand off, a decision to lock before planning starts, or a change made in place like a data-structure migration.
 
 ## Plan, don't do
 
-Wayfinder is **planning** by default: each ticket resolves a decision, and the epic is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work is usually the signal you've reached the edge of the epic and it's time to hand off. An effort can override this in its **Notes**, carrying execution into the epic itself, but absent that, produce decisions, not deliverables.
+Wayfinder is **planning** by default: each ticket resolves a decision, and the epic is done when the way is clear, with nothing left to decide before someone goes and does the thing. The pull to just do the work signals the edge of the epic: hand off. An effort can override this in its **Notes**, carrying execution into the epic itself, but absent that, produce decisions, not deliverables.
 
 ## Refer by name
 
-Every epic and ticket is a markdown file with a title, so it has a **name**. In everything the human reads (narration, the epic's Decisions-so-far), refer to it by that name, never by a bare number or slug. A wall of `03, 04, 05` is illegible; names read at a glance. The number and path don't vanish; a name wraps its link (`[Pick the queue](./03-pick-the-queue.md)`), but they ride _inside_ the name, never stand in for it.
+Every epic and ticket is a markdown file with a title, so it has a **name**. In everything the human reads (narration, the epic's Decisions-so-far), refer to it by that name, never by a bare number or slug; the name wraps its link (`[Pick the queue](./03-pick-the-queue.md)`).
 
 ## The Epic
 
@@ -73,37 +73,19 @@ Blocked by: none
 <the decision or investigation this ticket resolves>
 ```
 
-Each ticket carries a `Kind:` line, one of `research`, `prototype`, `grill`, `task` (see [Ticket Types](#ticket-types)). Fields, `Status:` values and claiming follow the `issues` skill (`skill_view`); an epic ticket is `ready-for-agent` when it is unclaimed, whichever kind it is.
+Each ticket carries a `Kind:` line, one of `research`, `prototype`, `grill`, `task` (see [Ticket Types](#ticket-types)). Fields, `Status:` values, claiming, `Blocked by:` and the frontier follow the `issues` skill (`skill_view`); an epic ticket is `ready-for-agent` when unclaimed, whatever its kind. Take frontier tickets in number order.
 
-A session **claims** a ticket by setting `Status: in-progress` and saving the file, **first**, before any work, so concurrent sessions skip it. That line _is_ the claim: a `Status: ready-for-agent` ticket is unclaimed.
-
-Blocking is a `Blocked by:` line listing ticket numbers (`Blocked by: 01, 03`, or `none`). A ticket is **unblocked** when every ticket it lists is `Status: done`; the **frontier** is the `Status: ready-for-agent`, unblocked tickets, the edge of the known. Take them in number order.
-
-The answer isn't part of the question; it's appended on resolution under an `## Answer` heading (see [Work through the epic](#work-through-the-epic)). Assets created while resolving a ticket are linked from the ticket, not pasted in.
+The answer is appended on resolution under `## Answer` (see [Work through the epic](#work-through-the-epic)). Assets created while resolving a ticket are linked from it, not pasted in.
 
 ## Ticket Types
 
-Four kinds, carried on the ticket's `Kind:` line: **research** (AFK, a fact a decision
-waits on, resolved by a subagent loading `research`), **prototype** (HITL, a cheap
-artefact to react to, `prototype`), **grilling** (HITL, the default: conversation, `grill`
-plus `domain`), **task** (manual work that unblocks a decision). Which to pick, and what
-HITL forbids the agent from standing in for: [`TICKET-TYPES.md`](TICKET-TYPES.md).
+Four kinds, on the ticket's `Kind:` line: `research` (AFK), `prototype` (HITL), `grill` (HITL, the default), `task` (manual work that unblocks a decision). Which to pick, and what HITL forbids the agent from standing in for: [`TICKET-TYPES.md`](TICKET-TYPES.md).
 
 ## Fog of war, and out of scope
 
-The epic is _deliberately_ incomplete. Beyond the live tickets lies the **fog of war**: the
-decisions you can tell are coming but cannot yet phrase sharply; they live in **Not yet
-specified** and graduate into tickets as the frontier clears them. The test is whether you
-can state the question precisely *now*, not whether you can answer it. Work past the
-destination is **out of scope** instead: `Status: wontfix`, one line in that section, and it
-never graduates. Both in full: [`SCOPE.md`](SCOPE.md).
+The epic is _deliberately_ incomplete. Decisions you can tell are coming but cannot yet phrase sharply are **fog of war**: they live in **Not yet specified** and graduate into tickets as the frontier clears them. The test is whether you can state the question precisely *now*, not whether you can answer it. Work past the destination is **out of scope**: `Status: wontfix`, one line in that section, never graduates. Both in full: [`SCOPE.md`](SCOPE.md).
 
 ## Invocation
 
-Two modes. Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
-
-The steps for both modes — naming the destination, charting breadth-first, creating the
-epic and its first tickets, firing the research subagents; then claiming a ticket,
-resolving it, recording the answer and graduating the fog it cleared:
-[`MODES.md`](MODES.md).
+Two modes, chart and work through: [`MODES.md`](MODES.md). Either way, **never resolve more than one ticket per session**, with the exception of research tickets.
 
