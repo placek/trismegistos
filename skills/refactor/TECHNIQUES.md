@@ -1,7 +1,18 @@
 # Technique cheatsheet
 
-Reached from `refactor` step 2 or 3, when you have a smell and need the named operation
-that removes it.
+Reached from `refactor` S4 or S5, when you have a smell and need its Rank and the named
+Technique that removes it. A Technique is one named refactoring: "Extract Function",
+"Rename", "Move Method".
+
+## Ranks
+
+| Rank | Meaning | Examples |
+|---|---|---|
+| **Blocker** | prevents understanding or safe change | a 200-line function, a god class |
+| **Major** | real duplication, coupling, or complexity | |
+| **Minor** | naming, small structure | |
+
+## Smell to Technique
 
 | Smell | Technique |
 |---|---|
