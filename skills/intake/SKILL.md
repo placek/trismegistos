@@ -49,16 +49,19 @@ Numbered steps; `method` holds the defaults.
 
 ### S4. Write the candidates
 1. Split them into batches of at most 12.
-2. Give a candidate from a record `src: corpus:<id>` as its only `desc` line. Other material gets none.
-3. If the material names a category by slug or display name (`kpitech`, `zakupy`), set it on that candidate.
+2. Give a candidate from a record the `desc` line `src: corpus:<id>`.
+3. If the material names a category by slug or display name (`kpitech`, `zakupy`), add the `desc` line `kategoria: <name>`. He files it there when he reviews it.
 4. Call `diurnus_note` once for each batch, and read each answer before the next call:
    ```
    diurnus_note(items=[
      {"text": "Oddzwonić do przychodni w sprawie skierowania", "due": "2027-01-05",
       "desc": ["src: corpus:20261218-1001"]},
-     {"text": "Ustalić, kto robi przegląd NIU", "desc": ["src: corpus:20261218-1001"]},
+     {"text": "Ustalić, kto robi przegląd NIU",
+      "desc": ["src: corpus:20261218-1001", "kategoria: kpitech"]},
    ], category="skrzynka")
    ```
+- MUST write every candidate with `category="skrzynka"`. MUST NOT give a candidate its own `category`: it would skip his review.
+- MUST NOT put anything else in `desc`.
 - MUST NOT ask him to confirm: his review of the `Skrzynka` group in the app is the gate (`diurnus`).
 - MUST NOT put a quote, a transcript fragment or a third party's wording in a candidate (`private-data`).
 - MUST NOT repeat a call that was refused.

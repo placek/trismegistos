@@ -122,4 +122,5 @@ An agent that knew only the skill text found these. Corrected, unless marked ope
 - dictation has the read-back gate of `journal`
 - an uncommitted write counted as a success
 - the end of a long mail is cut off without a word
-- open: a category the material names overrides `skrzynka`, so the item skips the inbox. The original says so on purpose; the other texts say that the inbox is the gate
+- a category the material names made the item skip the inbox (I41, M12). Owner's decision, 2027-01-02: every candidate goes to `Skrzynka`, and the named category is a `desc` line
+- owner's decision, 2027-01-02: what he dictates goes through `journal`, not `intake`
