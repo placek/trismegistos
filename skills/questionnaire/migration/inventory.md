@@ -89,7 +89,7 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M16 | I36 | R6: "Enough to answer well, not a page" | What bounds Context? | (a) one paragraph, the bound I35 already gives; (b) a word limit | (a) |
 | M17 | I26 | R6: "frame" has no test | Where does the framing show? | (a) the Purpose line names what the user lacks and the Recipient holds; (b) delete; (c) the word "discovery" in the title | (a) |
 | M18 | I10, I19 | no "otherwise" branch | What if a Need lies outside the Recipient's Expertise? | (a) ask it all the same; (b) leave it out and report it; (c) STOP | (a) **repo**: this skill, I24 (every item is covered) and I38 ("I don't know" is useful) |
-| M19 | I2 | R5: "something the user can't answer alone" has no source | Where does the topic come from? | (a) the user's request, as parameter `topic`; without one S1 cannot run and ends at STOP; (b) ask the user for it | (a) |
+| M19 | I2 | R5: "something the user can't answer alone" has no source | Where does the topic come from? | (a) the request of the user, as parameter `topic`; without one S1 cannot run and ends at STOP; (b) ask the user for it | (a) |
 | M20 | I3 | a condition with no stated effect: "async, or … over a meeting" | Does the way of filling in change the document? | (a) no, one document serves both and the agent does not ask; (b) ask, and write two forms | (a) |
 | M21 | I44 | R5: the example and the tags have no stated role | Is the example copied into the document? | (a) no, it shows the form of one Question; (b) yes | (a) |
 | M22 | STOP | the original has no stop state | What does STOP leave? | (a) no File is written; (b) a partial File | (a) |
@@ -107,3 +107,10 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | S5, the write failed | STOP |
 
 No Next returns to an earlier step. The two follow-up questions (S1.2, S2.2) run once each.
+
+## Compact pass
+
+- Deleted terms: "Questionnaire" and "Recipient" (the introduction), "Send" (S1, the MUST NOT line), "Question" and "Compound" (S3.1, S3.2), "Fragile" (S3.3), "Rank" (S3.5), "Template" and "Placeholder" (S4), "Fact field" (S4, the MUST NOT line), "Slug" and "File" (S5.1).
+- S3.4 and S3.5 are now S3.4, and S3.6 is now S3.5.
+- S4.1, S4.3, S4.4 and S4.5 are now S4.1 and the MUST NOT line; S4.6 is now S4.3.
+- The S2 constraint is now in S1, which names S2.
