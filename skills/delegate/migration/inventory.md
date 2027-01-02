@@ -209,3 +209,12 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | H2 | S4, H4, H2, STOP (loop: one call for each user message, ends at `background_timeout_s`) |
 | H3 | H1 (once), DONE, STOP |
 | H4 | DONE, STOP |
+
+## Compact pass
+
+- Dropped terms: Receiver, Card, Child (plain words in the opening lines); Mechanical work and Own data (written out in S0); Text work (written out in S2); Acceptance command (plain words).
+- S2.1 to S2.3 choose the receiver in S2.1 and S2.2; the tried-by-claudius note is S2.3; both tool calls are S2.4 and S2.5.
+- S5 gained a STOP line: after a true Post, no matching move would otherwise fall through to DONE.
+- `HANDOFF.md`: Refusal and Workdir roots are written out in H1; the H3 steps, targets and meanings are one table.
+- `FACTS.md`: Definitions is now The receivers; the note on the 3-card limit is only in S5.
+- The STOP section is carried by the default. The limits of 24 calls and 3 cards stay written.
