@@ -80,3 +80,11 @@ uses. An answer marked **repo** is settled by a file in this repository, which i
 | M26 | I22 | R5: the commit is not named | Which commit holds the `docs/issues/` files? | (a) the one that `branching` prescribes; (b) the code commit | (a) **repo**: `skills/branching/SKILL.md` ("Docs are their own commits") |
 | M27 | I23 | no "otherwise" branch | What if there is no feature branch? | (a) follow `branching` to pin the base and reach the feature branch; (b) STOP | (a) **repo**: `skills/branching/SKILL.md` ("Before any change: pin the base") |
 | M28 | I4 | S5: finding the frontier gives the same output for the same input | Script or inline? | (a) inline: the `grep` that `issues` gives, then the agent reads each `Blocked by:` line; (b) a script in `skills/implement/scripts/` | (a) **repo**: `profile/config.yaml` runs `terminal()` in a docker sandbox that mounts `/srv/data/projects` only, and `Makefile` links the skills under `HERMES_HOME`, outside that mount, so a script beside the skill may be out of the sandbox's reach; `skills/issues/SKILL.md` owns "Finding work" |
+
+## Compact pass
+
+- Defaults: the limits of 3 corrections for one commit (S4) and for the Check (S6) are now the loop default of `method`.
+- Definitions "Ticket" (I2) → parameter `work`; "Frontier ticket" (I3, I4) → S2.2; "Surgical edit" (I8) → S2 Next.
+- Definitions "Handed back" (I11) → S3 Next; "Done" (I17) → DONE; "Under `ship`" (I19) → S6 Next.
+- S1 (I12, I20, I23): S1.2 loads `branching` and `tdd`, S1.3 pins the base. S4 (I14, I15, I21): S4.2 runs the checks, S4.4 commits.
+- The bound on the ticket loop (M7): S2 Constraints → S5 Next.
