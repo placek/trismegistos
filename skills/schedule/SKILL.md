@@ -9,71 +9,106 @@ metadata:
 
 # Schedule
 
-A pass Paweł starts: read the backlog against the calendar and propose **which day** each
-undated item should fall on. He accepts or changes the list; then it is written onto the
-items that are already there.
+MUST, MUST NOT, SHOULD and MAY have their RFC 2119 meanings.
 
-Proposing a date is right only here: `intake` and `journal` write one only when the material
-said it. The journal's model is `diurnus`'s; load it.
+## Parameters
+- `days` (optional, default 7, from 1 to 60): how many days ahead the Window reaches.
 
-## 1. Read all three, and all of the backlog
+## Definitions
+- "Window": the days from tomorrow to `days` days ahead. Today is not in it.
+- "Inbox item": an item in the `Skrzynka` group: an unreviewed candidate (`intake`). Find it by group, not by tag: the app strips the tag when it files the item.
+- "Undated item": a backlog task with no `due` that is not an Inbox item. A note takes no day (`diurnus`).
+- "Load": what a day already holds: its calendar events, each `due` on it, each repeat rule that falls on it.
+- "Full day": a day with an all-day event, or with a Load that you judge leaves no room. Its cause is the calendar or the backlog.
+- "Proposal": one day for one Undated item. Only this skill proposes a day: `intake` and `journal` write one only when the material said it.
+- "Restructure": a category for an item, a split of a vague item, or a merge of duplicates.
+- "Yes": a reply from Paweł that accepts lines of the list, a Restructure, or both. A reply that only changes lines is not a Yes.
+- "Accepted list": the lines and each Restructure that the Yes covers, with each change that the Yes states.
 
-- `diurnus_backlog(limit=50)` — the default is 12 and the real total is in `count`. Say the
-  number you worked from, and if `count` is larger, say that too.
-- `calendar_agenda(days=…)` — far enough ahead to cover the window you are proposing into.
-- `diurnus_today()` — what today already holds, because today is the one day you never plan
-  into.
+## Steps
 
-## 2. Leave the inbox alone
+### S1. Read the backlog, the calendar and today
+- Pre: Paweł asked for this pass.
+- Do:
+  1. Load `diurnus`: it owns the journal's model.
+  2. Call `diurnus_backlog(limit=50)`.
+  3. Record the number of items returned, and `count`: the real total.
+  4. Call `calendar_agenda(days=<days>)`.
+  5. Call `diurnus_today()`.
+- Constraints: In every step, you MUST NOT send backlog or calendar content to `heavy` or `claudius`: it is Paweł's own data (`private-data`).
+- Post: Each of the three calls returned its data.
+- Next: Post is true → S2. Anything else → STOP.
 
-Items in the **`Skrzynka`** group are unreviewed candidates (`intake`). Skip them, and say
-how many are waiting. They are found by **group, not by tag**: the app strips the tag when
-it files the item into the group.
+### S2. Set the Inbox items aside
+- Pre: S1 Post is true.
+- Do:
+  1. Count the Inbox items.
+  2. Record which items are Undated items.
+- Constraints: You MUST NOT change an Inbox item or propose a day for it.
+- Post: The count is recorded, and no Inbox item is recorded as an Undated item.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | Post is true, and at least one Undated item exists | S3 |
+  | Post is true, and no Undated item exists | DONE |
+  | Anything else | STOP |
 
-## 3. What makes a day full
+### S3. Propose the days
+- Pre: S2 Post is true, or S4 sent you here.
+- Do (loose step):
+  - Goal: give each Undated item one Proposal.
+  - Criteria:
+    1. The day is in the Window, and it is not a Full day.
+    2. The Proposal is a day, not an hour: the grid is the app's (`diurnus`).
+    3. If the item's own text states an hour (a meeting, an appointment), the Proposal carries that hour and no other.
+    4. If every day in the Window is a Full day, the item gets no Proposal. No Full day is packed.
+    5. Each change Paweł asked for in S4 is applied.
+  - Output format: one line for each item: the item in Paweł's words, the day or "no free day", and a why of one clause („w czwartek masz wolne popołudnie", „piątek jest zajęty przeglądem"). A why that names a Full day names its cause.
+- Post: Each Undated item has one line. No line names today or a day with an all-day event.
+- Next: Post is true → S4. Anything else → STOP.
 
-Two things; the proposal names which one it used:
+### S4. Show the list and get a Yes
+- Pre: S3 Post is true.
+- Do:
+  1. Say the number of items read.
+  2. If `count` is larger than that number, say `count` too.
+  3. Say the number of Inbox items that wait.
+  4. Show the S3 lines as one list.
+  5. You MAY propose a Restructure in the conversation, with its items named.
+  6. Wait for Paweł's reply.
+- Constraints: You MUST NOT call `diurnus_edit`, `diurnus_note` or `diurnus_drop` before a Yes.
+- Post: Paweł's reply is a Yes.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | Post is true, and the session has `diurnus_edit` | S5 |
+  | Post is true, and the session has no `diurnus_edit` | DONE |
+  | Paweł changed lines without a Yes, and S3 has run fewer than 3 times | S3 |
+  | Anything else | STOP |
 
-- **the calendar** — meetings, and an all-day event is a whole day gone, not an hour of one;
-- **what the backlog already dates into that day** — a `due` on another item, and a repeat
-  rule that falls there. A monthly bill on the 5th is not a suggestion.
+### S5. Write the accepted days
+- Pre: S4 sent you here.
+- Do:
+  1. Call `diurnus_backlog(limit=50)` again: an identifier can move (`diurnus`).
+  2. For each day on the Accepted list, call `diurnus_edit` once with the item's `id`, `expect` and `due`.
+  3. If the tool refuses a call, record the refusal and do not repeat the call.
+- Constraints:
+  - You MUST NOT create an item with `diurnus_note`: a missing item is `journal`'s job or Paweł's.
+  - You MUST NOT write into a day file.
+- Post: The tool refused no call.
+- Next:
+  | Result | Go to |
+  |---|---|
+  | Post is true, and the Accepted list holds a Restructure | S6 in [`RESTRUCTURE.md`](RESTRUCTURE.md) |
+  | Post is true | DONE |
+  | Anything else | STOP |
 
-When every day in the window is full, say so rather than packing one.
+## STOP
+1. Report the step ID, the last tool call and its output, and each day already written.
+2. Do not try another approach.
+3. Wait for Paweł.
 
-## 4. Days, never quarter-hours
-
-Propose **a day**. The grid is the app's (`diurnus`). An hour belongs in a proposal only when the material gave one (a meeting, an
-appointment), and then it is the hour that was given, not one you chose.
-
-Today is never proposed into, and nothing here writes into a day file.
-
-## 5. Show the list, get a yes
-
-One list, in his words: the item, the day you propose, and the half-sentence why („w czwartek
-masz wolne popołudnie", „piątek jest zajęty przeglądem"). He changes what he wants to change.
-
-Nothing is written before that yes.
-
-## 6. Write what he accepted
-
-A date lands on an item that **already exists**: `diurnus_edit`, one call per item, taking
-the identifier the backlog gave you and the text you read it as. Read the backlog again
-before writing a list you composed a while ago — an ordinal moves when anything above it
-changes, and the tool refuses on text that no longer matches rather than dating the wrong
-item.
-
-When the session has no tool that can change an entry (a profile that reads the journal
-read-only), say so and hand the accepted list back so he can set the dates in the
-app.
-
-Create no items here; a missing one is `journal`'s job or his.
-
-## What this does not do
-
-Categorising, splitting a vague item into real ones, merging duplicates: propose them in the
-conversation with the items named, and do them only on his yes. A split is the original
-edited plus `diurnus_note` for the rest; a merge is one item edited and the others dropped.
-Each step is its own commit, and `diurnus_drop` destroys something he wrote.
-
-Nothing here reaches `heavy` or `claudius`: the backlog and the calendar are his own data
-(`private-data`).
+## DONE
+Report each day written and each Restructure carried out, as the tool's answers state them, and each item with no free day.
+- If S2 sent you here, say that no Undated item exists, and say the numbers of S4.1 to S4.3.
+- If S4 sent you here, say that the session cannot change an item. Hand the Accepted list back, so that Paweł sets the days in the app.
