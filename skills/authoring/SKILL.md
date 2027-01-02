@@ -55,6 +55,11 @@ Push too little down and the top bloats; push too much and you hide material the
 Every step ends on a **completion criterion**; its clarity and demand, and when to split a
 document: [`STEPS.md`](STEPS.md).
 
+A skill with steps (a procedure, an orchestrator) is written in the **strict format**:
+numbered steps, each with Pre, Do, Post and Next, under rules R1 to R10:
+[`STRICT-FORMAT.md`](STRICT-FORMAT.md). Converting an existing skill to it, without
+releasing a version that performs worse: [`MIGRATING.md`](MIGRATING.md).
+
 ## Updating an existing agent-instruction file
 
 When the task is a merge into an existing `AGENTS.md` / `CLAUDE.md` rather than a fresh write: [`UPDATING.md`](UPDATING.md).

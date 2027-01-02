@@ -60,7 +60,8 @@ shapes it is — rule skill, procedure, orchestrator — and which concern it ow
 table, and the new skill goes in both tables, plus the README's skill index.
 Load `authoring` before writing one — it covers the description wording
 that decides whether the skill ever fires, and `SKILL-MECHANICS.md` beside it
-covers frontmatter.
+covers frontmatter. A skill with steps is written in the strict format
+(`STRICT-FORMAT.md` there), and an existing one is converted by `MIGRATING.md`.
 
 Two names to avoid: anything Hermes already owns as a built-in command (that is
 why `handoff` became `handover`, and why `review`, `status` and `plan` became
