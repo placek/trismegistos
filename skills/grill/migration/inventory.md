@@ -72,3 +72,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 
 - `skills/README.md` (ownership table) lists `grill` among the skills that `measure` binds.
   The original `grill` does not name `measure`, so the strict version does not either.
+
+## Compact pass
+
+The Parameters and Definitions headings are gone; the terms sit under the title.
+- "Decision", "Design tree" and "Prerequisite" are plain words, fixed in S1.1 and S1.2. "Fact" and "Lookup" are in S3, "Large survey" in S3.2, "Round" in S4, "Term" in S5.4.
+- "Act" and its one exception are the "In every step" rule, which also binds STOP.
+- S2 and S3 state their STOP (`max_rounds` reached; empty Frontier with no card), because a true Post would fall through.
+- `max_rounds` stays written: it is 20, not the default 3.
