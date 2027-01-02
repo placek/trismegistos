@@ -103,3 +103,11 @@ uses. An answer marked **repo** is settled by a file in this repository.
 | M18 | I17, I22 | R4: "entry", "item", "line" and "task" name two things | Which term for which thing? | (a) "Item" for a line to write, "Entry" for a line already in the journal; (b) one term for both | (a) |
 | M19 | I44 | R5: the three states have no test | How is a state read from the answer? | (a) from the answer's `pushed` and `committed` fields, with the three names the source gives; (b) from the wording of `spoken_confirmation` | (a) **repo**: `plugins/private/diurnus/tools.py`, `_confirmation` |
 | M20 | S2 of the plan | a skill of rules and prose sections, with the order only implied by its headings | Is the order compose, read back, write, report the one the owner means? | (a) yes; (b) the skill is a rule skill and stays flat | (a) **repo**: the front matter tag is `procedure`, and `skills/README.md` lists it under Procedures |
+
+## Compact pass
+
+- Sub-step numbers above are those of the long version; the step IDs are unchanged.
+- The gate table is now a sentence at the top; the table itself is owned by `diurnus`.
+- Deleted terms: "Dictation" (S1.2, S1 Post), "Item" (S2), "Entry" (S2), "Project item" (S2.2), "List", "Yes" (S3 Post), "Writer" (named as `diurnus_note`).
+- M3, 3 correction rounds: carried by the loop default of `method`.
+- I41, pull first and roll back: deleted, owned by `diurnus`, which S1.1 loads.
