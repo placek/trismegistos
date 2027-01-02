@@ -43,11 +43,7 @@ A LONG, numbered list of user stories. Each user story should be in the format o
 
 1. As an <actor>, I want a <feature>, so that <benefit>
 
-<user-story-example>
-1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
-</user-story-example>
-
-This list of user stories should be extremely extensive and cover all aspects of the feature.
+Cover all aspects of the feature.
 
 ## Implementation Decisions
 
@@ -66,9 +62,7 @@ Two contract rules bind the API-contract part of this section:
 - **An external interface is a contract, with examples.** Anything a caller
   outside the change will touch (an endpoint, a CLI flag, a public function,
   a file format) is written down as a contract: the shape, the values, and one
-  concrete request/response (or call/return) example. Prose that says "returns
-  the balance" is not a contract; a request with the fields and a response
-  with the numbers is.
+  concrete request/response (or call/return) example.
 - **A breaking change is a named decision.** If the change alters anything an
   existing caller depends on — a removed field, a renamed flag, a changed
   default, a stricter validation — it is listed as its own decision with what
